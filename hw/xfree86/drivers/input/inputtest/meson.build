@@ -1,20 +1,9 @@
-inputtestdrv_srcs = [
+xstans_inputtest = static_library(
+    'xstans_inputtest',
     'xf86-input-inputtest.c',
-]
-
-shared_module(
-    'inputtest_drv',
-    inputtestdrv_srcs,
-    name_prefix: '',
-
     include_directories: [inc, xorg_inc],
     c_args: xorg_c_args,
     dependencies: [common_dep],
-
-    install: true,
-    install_dir: join_paths(module_abi_dir, 'input'),
-
-    link_with: xserver_exec,
 )
 
 install_man(configure_file(

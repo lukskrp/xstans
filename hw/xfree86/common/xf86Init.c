@@ -85,6 +85,10 @@
 #include "xf86cmap.h"
 #include "mipointer.h"
 #include "xf86Extensions.h"
+#include "xstans_builtins.h"
+#ifdef GLXEXT
+#include "glx_extinit.h"
+#endif
 #include "xf86Xinput.h"
 #include "xf86InPriv.h"
 #include "xf86Crtc.h"
@@ -330,6 +334,7 @@ InitOutput(int argc, char **argv)
         xf86OSPMClose = xf86OSPMOpen();
 
         xf86ExtensionInit();
+        xstans_register_builtins();
 
         /* Load all modules specified explicitly in the config file */
         if ((modulelist = xf86ModulelistFromConfig(&optionlist))) {
@@ -1322,3 +1327,20 @@ ddxInputThreadInit(void)
     xf86OSInputThreadInit();
 }
 #endif
+
+void
+xstans_register_builtins(void)
+{
+#ifdef GLXEXT
+    xorgGlxCreateVendor();
+#endif
+#ifdef HAVE_MODESETTING_DRIVER
+    xstans_modesetting_register();
+#endif
+#ifdef XSTANS_BUILTIN_INPUTTEST
+    xstans_inputtest_register();
+#endif
+#ifdef XSTANS_BUILTIN_NULLINPUT
+    xstans_nullinput_register();
+#endif
+}

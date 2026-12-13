@@ -1,5 +1,7 @@
 option('xorg', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable Xorg X Server')
+       description: 'Enable xstans Linux KMS display server')
+option('xorg_compat_symlink', type: 'boolean', value: false,
+       description: 'Install X/Xorg compatibility symlinks pointing to xstans (off by default for side-by-side coexistence with XLibre)')
 option('glamor', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable glamor (default yes for Xorg builds)')
 option('xvfb', type: 'boolean', value: true,

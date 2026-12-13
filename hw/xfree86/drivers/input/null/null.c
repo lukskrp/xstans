@@ -82,26 +82,21 @@ static void nullinput_uninit(InputDriverPtr drv,InputInfoPtr pInfo, int flags)
     pInfo->dev->public.on = FALSE;
 }
 
-InputDriverRec NullInput = {
+#include "xstans_builtins.h"
+
+static InputDriverRec NullInput = {
     .driverVersion = 1,
     .driverName    = "null",
     .PreInit       = nullinput_preinit,
     .UnInit        = nullinput_uninit,
 };
 
-static void* nullinput_setup(void *mod, void *opt, int *errmaj, int *errmin)
+void
+xstans_nullinput_register(void)
 {
-    xf86AddInputDriver(&NullInput, mod, 0);
-    return mod;
+    static Bool registered = FALSE;
+    if (!registered) {
+        registered = TRUE;
+        xf86AddInputDriver(&NullInput, NULL, 0);
+    }
 }
-
-XF86_MODULE_DATA_INPUT(
-    nullinput,
-    nullinput_setup,
-    NULL,
-    "nullinput",
-    XORG_VERSION_MAJOR,
-    XORG_VERSION_MINOR,
-    XORG_VERSION_PATCH);
-
-XF86_MODULE_VERSION_SUFFIX(nullinput, PACKAGE_VERSION_SUFFIX);

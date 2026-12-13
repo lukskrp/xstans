@@ -1,13 +1,6 @@
-glamoregl_src = [
+xstans_glamor_egl = static_library(
+    'xstans_glamor_egl',
     'glamor_xf86_egl.c',
-    'glamor_eglmodule.c',
-    'glamor_ddxcomp_xf86.c'
-]
-
-shared_module(
-    'glamoregl',
-    glamoregl_src,
-
     include_directories: [inc, xorg_inc],
     c_args: xorg_c_args,
     dependencies: [
@@ -15,8 +8,5 @@ shared_module(
         libdrm_dep,
         gbm_dep,
     ],
-    link_with: [glamor ],
-
-    install: true,
-    install_dir: module_abi_dir,
+    link_with: [glamor, glamor_ddxcomp_internal],
 )

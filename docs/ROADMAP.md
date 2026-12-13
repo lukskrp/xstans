@@ -24,7 +24,8 @@
 
 ## Phase 2 — Breaking the Monolith in C17 (`v0.2.0-dev`)
 *Goal: Turn the pruned server into strictly bounded internal libraries with zero runtime `ProcVector` patching or global `screenInfo` coupling.*
-- [ ] Link `modesetting` + `glamor_egl` directly into `xstans-kms` and delete `hw/xfree86/loader/` + `sdksyms.sh` + `_X_EXPORT` SDK bloat (`1,418` -> `<50` internal boundary exports).
+- [x] **Wave 2A:** Statically linked `modesetting`, `glamor_egl`, `glx`, `shadow`, `inputtest`, and `null` directly into the `xstans` binary (`v0.2.0-dev`, `-Dxorg_compat_symlink=false` for side-by-side coexistence with XLibre), eliminated all 24 `LoaderSymbol`/`xf86LoadSubModule` indirections across `modesetting`/`glamor_egl`/`dixmods`, dropped `libxserver_wfb` & `libxorgserver.so`, and simplified `xf86AutoConfig.c` to DRM/KMS `modesetting` (`566/566` targets in `21 s`, 0 `.so` modules, `4/4` `xstans:*` tests PASS).
+- [ ] **Wave 2B:** Implement built-in native Linux `libinput` backend (`libxstans_input`) and delete `hw/xfree86/loader/`, `-Wl,--export-dynamic`, and `_X_EXPORT` SDK bloat.
 - [ ] Introduce explicit C17 context handles (`xstans_server`, `xstans_output`, `xstans_surface`, `xstans_client`) and incrementally migrate `screenInfo` (312 sites) and `ProcVector` (77 sites) out of global state.
 - [ ] Enforce strict subsystem library boundaries in Meson: `libxstans_core`, `libxstans_kms`, `libxstans_render`, `libxstans_input`, `libxstans_compat_x11`, and `libxstans_headless`.
 - [ ] Add optional Rust `staticlib` C-ABI Meson hook (`include/xstans/cap.h`) validated with a minimal unit-tested capability stub.

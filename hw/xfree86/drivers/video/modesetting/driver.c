@@ -75,6 +75,11 @@
 #endif
 
 #include "driver.h"
+#include "xstans_builtins.h"
+#ifdef GLAMOR
+#include "glamor.h"
+#include "glamor_egl.h"
+#endif
 #include "drmmode_bo.h"
 
 static void AdjustFrame(ScrnInfoPtr pScrn, int x, int y);
@@ -166,50 +171,13 @@ int ms_entity_index = -1;
 
 static DevPrivateKeyRec asyncFlipPrivateKeyRec;
 
-static MODULESETUPPROTO(Setup);
-
-static XF86ModuleVersionInfo VersRec = {
-    .modname      = "modesetting",
-    .vendor       = MODULEVENDORSTRING,
-    ._modinfo1_   = MODINFOSTRING1,
-    ._modinfo2_   = MODINFOSTRING2,
-    .xf86version  = XORG_VERSION_CURRENT,
-    .majorversion = XORG_VERSION_MAJOR,
-    .minorversion = XORG_VERSION_MINOR,
-    .patchlevel   = XORG_VERSION_PATCH,
-    .abiclass     = ABI_CLASS_VIDEODRV,
-    .abiversion   = ABI_VIDEODRV_VERSION,
-    .moduleclass  = MOD_CLASS_VIDEODRV,
-};
-
-_X_EXPORT XF86ModuleData modesettingModuleData = {
-    .vers = &VersRec,
-    .setup = Setup
-};
-
-XF86_MODULE_VERSION_SUFFIX(modesetting, PACKAGE_VERSION_SUFFIX);
-
-static void *
-Setup(void *module, void *opts, int *errmaj, int *errmin)
+void
+xstans_modesetting_register(void)
 {
-    static Bool setupDone = 0;
-
-    /* This module should be loaded only once, but check to be sure.
-     */
-    if (!setupDone) {
-        setupDone = 1;
-        xf86AddDriver(&modesetting, module, HaveDriverFuncs);
-
-        /*
-         * The return value must be non-NULL on success even though there
-         * is no TearDownProc.
-         */
-        return (void *) 1;
-    }
-    else {
-        if (errmaj)
-            *errmaj = LDR_ONCEONLY;
-        return NULL;
+    static Bool registered = FALSE;
+    if (!registered) {
+        registered = TRUE;
+        xf86AddDriver(&modesetting, NULL, HaveDriverFuncs);
     }
 }
 
@@ -1161,30 +1129,26 @@ FreeScreen(ScrnInfoPtr pScrn)
 static Bool
 load_glamor(ScrnInfoPtr pScrn)
 {
-    void *mod = xf86LoadSubModule(pScrn, GLAMOR_EGL_MODULE_NAME);
     modesettingPtr ms = modesettingPTR(pScrn);
 
-    if (!mod)
-        return FALSE;
-
-    ms->glamor.back_pixmap_from_fd = LoaderSymbolFromModule(mod, "glamor_back_pixmap_from_fd");
-    ms->glamor.block_handler = LoaderSymbolFromModule(mod, "glamor_block_handler");
-    ms->glamor.clear_pixmap = LoaderSymbolFromModule(mod, "glamor_clear_pixmap");
-    ms->glamor.egl_create_textured_pixmap = LoaderSymbolFromModule(mod, "glamor_egl_create_textured_pixmap");
-    ms->glamor.egl_create_textured_pixmap_from_gbm_bo = LoaderSymbolFromModule(mod, "glamor_egl_create_textured_pixmap_from_gbm_bo");
-    ms->glamor.egl_exchange_buffers = LoaderSymbolFromModule(mod, "glamor_egl_exchange_buffers");
-    ms->glamor.egl_get_gbm_device = LoaderSymbolFromModule(mod, "glamor_egl_get_gbm_device");
-    ms->glamor.egl_init2 = LoaderSymbolFromModule(mod, "glamor_egl_init2");
-    ms->glamor.finish = LoaderSymbolFromModule(mod, "glamor_finish");
-    ms->glamor.gbm_bo_from_pixmap = LoaderSymbolFromModule(mod, "glamor_gbm_bo_from_pixmap");
-    ms->glamor.init = LoaderSymbolFromModule(mod, "glamor_init");
-    ms->glamor.name_from_pixmap = LoaderSymbolFromModule(mod, "glamor_name_from_pixmap");
-    ms->glamor.set_drawable_modifiers_func = LoaderSymbolFromModule(mod, "glamor_set_drawable_modifiers_func");
-    ms->glamor.shareable_fd_from_pixmap = LoaderSymbolFromModule(mod, "glamor_shareable_fd_from_pixmap");
-    ms->glamor.supports_pixmap_import_export = LoaderSymbolFromModule(mod, "glamor_supports_pixmap_import_export");
-    ms->glamor.egl_get_driver_name = LoaderSymbolFromModule(mod, "glamor_egl_get_driver_name");
-    ms->glamor.egl_flush_fence_fd = LoaderSymbolFromModule(mod, "glamor_egl_flush_fence_fd");
-    ms->glamor.egl_syncobj_supported = LoaderSymbolFromModule(mod, "glamor_egl_syncobj_supported");
+    ms->glamor.back_pixmap_from_fd = glamor_back_pixmap_from_fd;
+    ms->glamor.block_handler = glamor_block_handler;
+    ms->glamor.clear_pixmap = glamor_clear_pixmap;
+    ms->glamor.egl_create_textured_pixmap = glamor_egl_create_textured_pixmap;
+    ms->glamor.egl_create_textured_pixmap_from_gbm_bo = glamor_egl_create_textured_pixmap_from_gbm_bo;
+    ms->glamor.egl_exchange_buffers = glamor_egl_exchange_buffers;
+    ms->glamor.egl_get_gbm_device = glamor_egl_get_gbm_device;
+    ms->glamor.egl_init2 = glamor_egl_init2;
+    ms->glamor.finish = glamor_finish;
+    ms->glamor.gbm_bo_from_pixmap = glamor_gbm_bo_from_pixmap;
+    ms->glamor.init = glamor_init;
+    ms->glamor.name_from_pixmap = glamor_name_from_pixmap;
+    ms->glamor.set_drawable_modifiers_func = glamor_set_drawable_modifiers_func;
+    ms->glamor.shareable_fd_from_pixmap = glamor_shareable_fd_from_pixmap;
+    ms->glamor.supports_pixmap_import_export = glamor_supports_pixmap_import_export;
+    ms->glamor.egl_get_driver_name = glamor_egl_get_driver_name;
+    ms->glamor.egl_flush_fence_fd = glamor_egl_flush_fence_fd;
+    ms->glamor.egl_syncobj_supported = glamor_egl_syncobj_supported;
 
     return TRUE;
 }
@@ -1614,22 +1578,13 @@ PreInit(ScrnInfoPtr pScrn, int flags)
     /* Set display resolution */
     xf86SetDpi(pScrn, 0, 0);
 
-    /* Load the required sub modules */
-    if (!xf86LoadSubModule(pScrn, "fb")) {
-        return FALSE;
-    }
-
+    /* fb and shadow are statically linked into xstans */
     if (ms->drmmode.shadow_enable) {
-        void *mod = xf86LoadSubModule(pScrn, "shadow");
-
-        if (!mod)
-            return FALSE;
-
-        ms->shadow.Setup        = LoaderSymbolFromModule(mod, "shadowSetup");
-        ms->shadow.Add          = LoaderSymbolFromModule(mod, "shadowAdd");
-        ms->shadow.Remove       = LoaderSymbolFromModule(mod, "shadowRemove");
-        ms->shadow.Update32to24 = LoaderSymbolFromModule(mod, "shadowUpdate32to24");
-        ms->shadow.UpdatePacked = LoaderSymbolFromModule(mod, "shadowUpdatePacked");
+        ms->shadow.Setup        = shadowSetup;
+        ms->shadow.Add          = shadowAdd;
+        ms->shadow.Remove       = shadowRemove;
+        ms->shadow.Update32to24 = shadowUpdate32to24;
+        ms->shadow.UpdatePacked = shadowUpdatePacked;
     }
 
     return TRUE;

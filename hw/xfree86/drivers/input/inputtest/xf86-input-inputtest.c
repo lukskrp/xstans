@@ -1096,7 +1096,9 @@ uninit(InputDriverPtr drv, InputInfoPtr pInfo, int flags)
     xf86DeleteInput(pInfo, flags);
 }
 
-InputDriverRec driver = {
+#include "xstans_builtins.h"
+
+static InputDriverRec inputtest_driver = {
     .driverVersion = 1,
     .driverName = "inputtest",
     .PreInit = pre_init,
@@ -1106,30 +1108,12 @@ InputDriverRec driver = {
     .capabilities = 0
 };
 
-static XF86ModuleVersionInfo version_info = {
-    .modname      = "inputtest",
-    .vendor       = MODULEVENDORSTRING,
-    ._modinfo1_   = MODINFOSTRING1,
-    ._modinfo2_   = MODINFOSTRING2,
-    .xf86version  = XORG_VERSION_CURRENT,
-    .majorversion = XORG_VERSION_MAJOR,
-    .minorversion = XORG_VERSION_MINOR,
-    .patchlevel   = XORG_VERSION_PATCH,
-    .abiclass     = ABI_CLASS_XINPUT,
-    .abiversion   = ABI_XINPUT_VERSION,
-    .moduleclass  = MOD_CLASS_XINPUT,
-};
-
-static void*
-setup_proc(void *module, void *options, int *errmaj, int *errmin)
+void
+xstans_inputtest_register(void)
 {
-    xf86AddInputDriver(&driver, module, 0);
-    return module;
+    static Bool registered = FALSE;
+    if (!registered) {
+        registered = TRUE;
+        xf86AddInputDriver(&inputtest_driver, NULL, 0);
+    }
 }
-
-_X_EXPORT XF86ModuleData inputtestModuleData = {
-    .vers = &version_info,
-    .setup = &setup_proc,
-};
-
-XF86_MODULE_VERSION_SUFFIX(inputtest, PACKAGE_VERSION_SUFFIX);

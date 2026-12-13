@@ -290,7 +290,6 @@ bswap_16(uint16_t x)
 		(dst) = bswap_16((src)); \
 	} while (0)
 
-extern void SwapShorts(short *list, unsigned long count);
 
 typedef struct _xPoint *DDXPointPtr;
 typedef struct pixman_box16 *BoxPtr;

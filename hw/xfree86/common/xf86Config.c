@@ -55,7 +55,6 @@
 #include "include/extinit.h"
 #include "os/log_priv.h"
 #include "os/osdep.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 #include "Xext/xkeyboard/xkbsrv_priv.h"
 #ifdef DPMSExtension
 #include "Xext/dpms/dpms_priv.h"
@@ -636,7 +635,6 @@ typedef enum {
     FLAG_DPMS_SUSPENDTIME,
     FLAG_DPMS_OFFTIME,
     FLAG_NOPM,
-    FLAG_XINERAMA,
     FLAG_LOG,
     FLAG_RENDER_COLORMAP_MODE,
     FLAG_IGNORE_ABI,
@@ -652,7 +650,6 @@ typedef enum {
     FLAG_MAX_CLIENTS,
     FLAG_IGLX,
     FLAG_DEBUG,
-    FLAG_ALLOW_BYTE_SWAPPED_CLIENTS,
     FLAG_SINGLE_DRIVER,
     FLAG_FONTSERVER,
 } FlagValues;
@@ -686,8 +683,6 @@ static OptionInfoRec FlagOptions[] = {
      {0}, FALSE},
     {FLAG_NOPM, "NoPM", OPTV_BOOLEAN,
      {0}, FALSE},
-    {FLAG_XINERAMA, "Xinerama", OPTV_BOOLEAN,
-     {0}, FALSE},
     {FLAG_LOG, "Log", OPTV_STRING,
      {0}, FALSE},
     {FLAG_RENDER_COLORMAP_MODE, "RenderColormapMode", OPTV_STRING,
@@ -715,8 +710,6 @@ static OptionInfoRec FlagOptions[] = {
     {FLAG_IGLX, "IndirectGLX", OPTV_BOOLEAN,
      {0}, FALSE},
     {FLAG_DEBUG, "Debug", OPTV_STRING,
-     {0}, FALSE},
-    {FLAG_ALLOW_BYTE_SWAPPED_CLIENTS, "AllowByteSwappedClients", OPTV_BOOLEAN,
      {0}, FALSE},
     {FLAG_SINGLE_DRIVER, "SingleDriver", OPTV_BOOLEAN,
      {0}, FALSE},
@@ -765,14 +758,6 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
     xf86GetOptValBool(FlagOptions, FLAG_IGNORE_ABI, &xf86Info.ignoreABI);
     if (xf86Info.ignoreABI) {
         LogMessageVerb(X_CONFIG, 1, "Ignoring ABI Version\n");
-    }
-
-    Bool bv = FALSE;
-    if (xf86GetOptValBool(FlagOptions, FLAG_ALLOW_BYTE_SWAPPED_CLIENTS, &bv)) {
-        dixSettingAllowByteSwappedClients = bv;
-    }
-    if (dixSettingAllowByteSwappedClients) {
-        LogMessageVerb(X_CONFIG, 1, "Allowing byte-swapped clients\n");
     }
 
     if (xf86IsOptionSet(FlagOptions, FLAG_AUTO_ADD_DEVICES)) {
@@ -972,18 +957,6 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
                i, MAX_TIME_IN_MIN);
 #endif
 
-#ifdef XINERAMA
-    from = X_DEFAULT;
-    if (PanoramiXIsEnabled())
-        from = X_CMDLINE;
-    else if (xf86GetOptValBool(FlagOptions, FLAG_XINERAMA, &value)) {
-        noPanoramiXExtension = !value;
-        from = X_CONFIG;
-    }
-    if (PanoramiXIsEnabled()) {
-        LogMessageVerb(from, 1, "Xinerama: enabled\n");
-    }
-#endif /* XINERAMA */
 
 #ifdef DRI2
     xf86Info.dri2 = FALSE;

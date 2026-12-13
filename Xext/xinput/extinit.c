@@ -71,7 +71,6 @@ SOFTWARE.
 #include "gcstruct.h"           /* pointer for extnsionst.h */
 #include "extnsionst.h"         /* extension entry   */
 #include "exglobals.h"
-#include "swaprep.h"
 #include "privates.h"
 #include "protocol-versions.h"
 
@@ -337,97 +336,6 @@ ProcIDispatch(ClientPtr client)
  * This function swaps the DeviceValuator event.
  *
  */
-
-static void
-SEventDeviceValuator(deviceValuator * from, deviceValuator * to)
-{
-    int i;
-    INT32 *ip;
-
-    *to = *from;
-    swaps(&to->sequenceNumber);
-    swaps(&to->device_state);
-    ip = &to->valuator0;
-    for (i = 0; i < 6; i++) {
-        swapl(ip + i);
-    }
-}
-
-static void
-SEventFocus(deviceFocus * from, deviceFocus * to)
-{
-    *to = *from;
-    swaps(&to->sequenceNumber);
-    swapl(&to->time);
-    swapl(&to->window);
-}
-
-static void
-SDeviceStateNotifyEvent(deviceStateNotify * from, deviceStateNotify * to)
-{
-    int i;
-    INT32 *ip;
-
-    *to = *from;
-    swaps(&to->sequenceNumber);
-    swapl(&to->time);
-    ip = &to->valuator0;
-    for (i = 0; i < 3; i++) {
-        swapl(ip + i);
-    }
-}
-
-static void
-SDeviceKeyStateNotifyEvent(deviceKeyStateNotify * from,
-                           deviceKeyStateNotify * to)
-{
-    *to = *from;
-    swaps(&to->sequenceNumber);
-}
-
-static void
-SDeviceButtonStateNotifyEvent(deviceButtonStateNotify * from,
-                              deviceButtonStateNotify * to)
-{
-    *to = *from;
-    swaps(&to->sequenceNumber);
-}
-
-static void
-SChangeDeviceNotifyEvent(changeDeviceNotify * from, changeDeviceNotify * to)
-{
-    *to = *from;
-    swaps(&to->sequenceNumber);
-    swapl(&to->time);
-}
-
-static void
-SDeviceMappingNotifyEvent(deviceMappingNotify * from, deviceMappingNotify * to)
-{
-    *to = *from;
-    swaps(&to->sequenceNumber);
-    swapl(&to->time);
-}
-
-static void
-SDevicePresenceNotifyEvent(devicePresenceNotify * from,
-                           devicePresenceNotify * to)
-{
-    *to = *from;
-    swaps(&to->sequenceNumber);
-    swapl(&to->time);
-    swaps(&to->control);
-}
-
-static void
-SDevicePropertyNotifyEvent(devicePropertyNotify * from,
-                           devicePropertyNotify * to)
-{
-    *to = *from;
-    swaps(&to->sequenceNumber);
-    swapl(&to->time);
-    swapl(&to->atom);
-}
 
 static void
 SDeviceLeaveNotifyEvent(xXILeaveEvent * from, xXILeaveEvent * to)
@@ -1064,71 +972,6 @@ MakeDeviceTypeAtoms(void)
         dev_type[i].type = dixAddAtom(dev_type[i].name);
 }
 
-/*****************************************************************************
- *
- *	SEventIDispatch
- *
- *	Swap any events defined in this extension.
- */
-#define DO_SWAP(func,type) (func) ((type *)from, (type *)to)
-
-static void _X_COLD
-SEventIDispatch(xEvent *from, xEvent *to)
-{
-    int type = from->u.u.type & 0177;
-
-    if (type == DeviceValuator)
-        DO_SWAP(SEventDeviceValuator, deviceValuator);
-    else if (type == DeviceKeyPress) {
-        SKeyButtonPtrEvent(from, to);
-        to->u.keyButtonPointer.pad1 = from->u.keyButtonPointer.pad1;
-    }
-    else if (type == DeviceKeyRelease) {
-        SKeyButtonPtrEvent(from, to);
-        to->u.keyButtonPointer.pad1 = from->u.keyButtonPointer.pad1;
-    }
-    else if (type == DeviceButtonPress) {
-        SKeyButtonPtrEvent(from, to);
-        to->u.keyButtonPointer.pad1 = from->u.keyButtonPointer.pad1;
-    }
-    else if (type == DeviceButtonRelease) {
-        SKeyButtonPtrEvent(from, to);
-        to->u.keyButtonPointer.pad1 = from->u.keyButtonPointer.pad1;
-    }
-    else if (type == DeviceMotionNotify) {
-        SKeyButtonPtrEvent(from, to);
-        to->u.keyButtonPointer.pad1 = from->u.keyButtonPointer.pad1;
-    }
-    else if (type == DeviceFocusIn)
-        DO_SWAP(SEventFocus, deviceFocus);
-    else if (type == DeviceFocusOut)
-        DO_SWAP(SEventFocus, deviceFocus);
-    else if (type == ProximityIn) {
-        SKeyButtonPtrEvent(from, to);
-        to->u.keyButtonPointer.pad1 = from->u.keyButtonPointer.pad1;
-    }
-    else if (type == ProximityOut) {
-        SKeyButtonPtrEvent(from, to);
-        to->u.keyButtonPointer.pad1 = from->u.keyButtonPointer.pad1;
-    }
-    else if (type == DeviceStateNotify)
-        DO_SWAP(SDeviceStateNotifyEvent, deviceStateNotify);
-    else if (type == DeviceKeyStateNotify)
-        DO_SWAP(SDeviceKeyStateNotifyEvent, deviceKeyStateNotify);
-    else if (type == DeviceButtonStateNotify)
-        DO_SWAP(SDeviceButtonStateNotifyEvent, deviceButtonStateNotify);
-    else if (type == DeviceMappingNotify)
-        DO_SWAP(SDeviceMappingNotifyEvent, deviceMappingNotify);
-    else if (type == ChangeDeviceNotify)
-        DO_SWAP(SChangeDeviceNotifyEvent, changeDeviceNotify);
-    else if (type == DevicePresenceNotify)
-        DO_SWAP(SDevicePresenceNotifyEvent, devicePresenceNotify);
-    else if (type == DevicePropertyNotify)
-        DO_SWAP(SDevicePropertyNotifyEvent, devicePropertyNotify);
-    else {
-        FatalError("XInputExtension: Impossible event!\n");
-    }
-}
 
 /**********************************************************************
  *
@@ -1172,23 +1015,23 @@ XInputExtensionInit(void)
         if (!RT_INPUTCLIENT)
             FatalError("Failed to add resource type for XI.\n");
         FixExtensionEvents(extEntry);
-        EventSwapVector[DeviceValuator] = SEventIDispatch;
-        EventSwapVector[DeviceKeyPress] = SEventIDispatch;
-        EventSwapVector[DeviceKeyRelease] = SEventIDispatch;
-        EventSwapVector[DeviceButtonPress] = SEventIDispatch;
-        EventSwapVector[DeviceButtonRelease] = SEventIDispatch;
-        EventSwapVector[DeviceMotionNotify] = SEventIDispatch;
-        EventSwapVector[DeviceFocusIn] = SEventIDispatch;
-        EventSwapVector[DeviceFocusOut] = SEventIDispatch;
-        EventSwapVector[ProximityIn] = SEventIDispatch;
-        EventSwapVector[ProximityOut] = SEventIDispatch;
-        EventSwapVector[DeviceStateNotify] = SEventIDispatch;
-        EventSwapVector[DeviceKeyStateNotify] = SEventIDispatch;
-        EventSwapVector[DeviceButtonStateNotify] = SEventIDispatch;
-        EventSwapVector[DeviceMappingNotify] = SEventIDispatch;
-        EventSwapVector[ChangeDeviceNotify] = SEventIDispatch;
-        EventSwapVector[DevicePresenceNotify] = SEventIDispatch;
-        EventSwapVector[DevicePropertyNotify] = SEventIDispatch;
+        EventSwapVector[DeviceValuator] = EventNoSwap;
+        EventSwapVector[DeviceKeyPress] = EventNoSwap;
+        EventSwapVector[DeviceKeyRelease] = EventNoSwap;
+        EventSwapVector[DeviceButtonPress] = EventNoSwap;
+        EventSwapVector[DeviceButtonRelease] = EventNoSwap;
+        EventSwapVector[DeviceMotionNotify] = EventNoSwap;
+        EventSwapVector[DeviceFocusIn] = EventNoSwap;
+        EventSwapVector[DeviceFocusOut] = EventNoSwap;
+        EventSwapVector[ProximityIn] = EventNoSwap;
+        EventSwapVector[ProximityOut] = EventNoSwap;
+        EventSwapVector[DeviceStateNotify] = EventNoSwap;
+        EventSwapVector[DeviceKeyStateNotify] = EventNoSwap;
+        EventSwapVector[DeviceButtonStateNotify] = EventNoSwap;
+        EventSwapVector[DeviceMappingNotify] = EventNoSwap;
+        EventSwapVector[ChangeDeviceNotify] = EventNoSwap;
+        EventSwapVector[DevicePresenceNotify] = EventNoSwap;
+        EventSwapVector[DevicePropertyNotify] = EventNoSwap;
 
         GERegisterExtension(EXTENSION_MAJOR_XINPUT, XI2EventSwap);
 

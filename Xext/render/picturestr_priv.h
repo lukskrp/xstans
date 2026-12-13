@@ -38,9 +38,5 @@ Bool AnimCurInit(ScreenPtr pScreen);
 int AnimCursorCreate(CursorPtr *cursors, CARD32 *deltas, int ncursor,
                      CursorPtr *ppCursor, ClientPtr client, XID cid);
 
-#ifdef XINERAMA
-void PanoramiXRenderInit(void);
-void PanoramiXRenderReset(void);
-#endif /* XINERAMA */
 
 #endif /* _XSERVER_PICTURESTR_PRIV_H_ */

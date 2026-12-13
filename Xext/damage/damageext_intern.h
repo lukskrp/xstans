@@ -10,6 +10,5 @@
 
 #include <X11/Xproto.h>
 
-void DamageSwapNotifyEvent(xEvent *_from, xEvent *_to);
 
 #endif /* _XLIBRE_DAMAGE_INTERN_H */

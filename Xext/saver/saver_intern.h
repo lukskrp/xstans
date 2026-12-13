@@ -10,6 +10,5 @@
 
 #include <X11/Xproto.h>
 
-void ScreenSaverSwapNotifyEvent(xEvent *_from, xEvent *_to);
 
 #endif /* __XLIBRE_SAVER_INTERN_H */

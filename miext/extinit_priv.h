@@ -32,7 +32,6 @@ extern Bool noTestExtensions;
 extern Bool noXFixesExtension;
 extern Bool noNamespaceExtension;
 
-extern Bool PanoramiXExtensionDisabledHack;
 
 extern Bool noPseudoramiXExtension;
 
@@ -44,7 +43,6 @@ void DbeExtensionInit(void);
 void DPMSExtensionInit(void);
 void GEExtensionInit(void);
 void GlxExtensionInit(void);
-void PanoramiXExtensionInit(void);
 void RRExtensionInit(void);
 void RecordExtensionInit(void);
 void RenderExtensionInit(void);

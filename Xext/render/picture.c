@@ -47,7 +47,6 @@
 #include "glyphstr_priv.h"
 #include "xace.h"
 
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 DevPrivateKeyRec PictureScreenPrivateKeyRec;
 DevPrivateKeyRec PictureWindowPrivateKeyRec;
@@ -998,35 +997,12 @@ CreateConicalGradientPicture(Picture pid, xPointFixed * center, xFixed angle,
 static int
 cpAlphaMap(void **result, XID id, ScreenPtr screen, ClientPtr client, Mask mode)
 {
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        PanoramiXRes *res;
-        int err = dixLookupResourceByType((void **)&res, id, XRT_PICTURE,
-                                          client, mode);
-        if (err != Success)
-            return err;
-        if (screen == NULL)
-            LogMessage(X_WARNING, "cpAlphaMap() screen == NULL\n");
-        else
-            id = res->info[screen->myNum].id;
-    }
-#endif /* XINERAMA */
     return dixLookupResourceByType(result, id, PictureType, client, mode);
 }
 
 static int
 cpClipMask(void **result, XID id, ScreenPtr screen, ClientPtr client, Mask mode)
 {
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        PanoramiXRes *res;
-        int err = dixLookupResourceByType((void **)&res, id, XRT_PIXMAP,
-                                          client, mode);
-        if (err != Success)
-            return err;
-        id = res->info[screen->myNum].id;
-    }
-#endif /* XINERAMA */
     return dixLookupResourceByType(result, id, X11_RESTYPE_PIXMAP, client, mode);
 }
 

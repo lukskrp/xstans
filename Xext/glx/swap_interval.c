@@ -82,9 +82,3 @@ __glXDisp_SwapIntervalSGI(__GLXclientState * cl, GLbyte * pc)
 {
     return DoSwapInterval(cl, pc, 0);
 }
-
-int
-__glXDispSwap_SwapIntervalSGI(__GLXclientState * cl, GLbyte * pc)
-{
-    return DoSwapInterval(cl, pc, 1);
-}

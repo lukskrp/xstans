@@ -70,6 +70,7 @@ CallbackListPtr ExtensionAccessCallback = NULL;
 CallbackListPtr ExtensionDispatchCallback = NULL;
 
 static ExtensionEntry **extensions = (ExtensionEntry **) NULL;
+static xstans_request_proc_t ExtensionProcVector[256 - EXTENSION_BASE];
 
 int lastEvent = EXTENSION_EVENT_BASE;
 static int lastError = FirstExtensionError;
@@ -105,7 +106,6 @@ static struct { const char *name; int id; } reservedExt[] = {
     { "XFree86-VidModeExtension",   EXTENSION_MAJOR_XF86_VIDMODE },
     { "XC-MISC",                    EXTENSION_MAJOR_XC_MISC },
     { "XInputExtension",            EXTENSION_MAJOR_XINPUT },
-    { "XINERAMA",                   EXTENSION_MAJOR_XINERAMA },
     { "XKEYBOARD",                  EXTENSION_MAJOR_XKEYBOARD },
     { "X-Resource",                 EXTENSION_MAJOR_XRESOURCE },
     { "XTEST",                      EXTENSION_MAJOR_XTEST },
@@ -173,8 +173,8 @@ AddExtension(const char *name, int NumEvents, int NumErrors,
     ext->base = i + EXTENSION_BASE;
     ext->CloseDown = CloseDownProc;
     ext->MinorOpcode = MinorOpcodeProc;
-    ProcVector[i + EXTENSION_BASE] = MainProc;
-    SwappedProcVector[i + EXTENSION_BASE] = SwappedMainProc;
+    (void) SwappedMainProc;
+    ExtensionProcVector[i] = MainProc;
     if (NumEvents) {
         ext->eventBase = lastEvent;
         ext->eventLast = lastEvent + NumEvents;
@@ -268,8 +268,34 @@ CloseDownExtensions(void)
     free(extensions);
     extensions = (ExtensionEntry **) NULL;
     NumExtensions = RESERVED_EXTENSIONS;
+    memset(ExtensionProcVector, 0, sizeof(ExtensionProcVector));
     lastEvent = EXTENSION_EVENT_BASE;
     lastError = FirstExtensionError;
+}
+
+xstans_request_proc_t
+dixGetRequestProc(unsigned char majorOp)
+{
+    if (majorOp < EXTENSION_BASE)
+        return CoreProcVector[majorOp];
+    xstans_request_proc_t proc = ExtensionProcVector[majorOp - EXTENSION_BASE];
+    return proc ? proc : ProcBadRequest;
+}
+
+void
+dixCopyRequestVector(xstans_request_proc_t dst[256])
+{
+    memcpy(dst, CoreProcVector, sizeof(CoreProcVector));
+    for (unsigned int i = 0; i < 256 - EXTENSION_BASE; i++)
+        dst[EXTENSION_BASE + i] = ExtensionProcVector[i] ? ExtensionProcVector[i] : ProcBadRequest;
+}
+
+int
+dixDispatchRequest(ClientPtr client)
+{
+    if (client->requestVector)
+        return (*client->requestVector[client->majorOp])(client);
+    return (*dixGetRequestProc(client->majorOp))(client);
 }
 
 static Bool

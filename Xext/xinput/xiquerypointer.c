@@ -47,7 +47,6 @@
 #include "dix/screenint_priv.h"
 #include "include/extinit.h"
 #include "os/fmt.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 #include "handlers.h"
 
 #include "inputstr.h"           /* DeviceIntPtr      */
@@ -163,17 +162,6 @@ ProcXIQueryPointer(ClientPtr client)
             }
     }
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        reply.root_x += double_to_fp1616(masterScreen->x);
-        reply.root_y += double_to_fp1616(masterScreen->y);
-        if (stuff->win == reply.root) {
-            reply.win_x += double_to_fp1616(masterScreen->x);
-            reply.win_y += double_to_fp1616(masterScreen->y);
-        }
-    }
-#endif /* XINERAMA */
 
     X_REPLY_FIELD_CARD32(root);
     X_REPLY_FIELD_CARD32(child);

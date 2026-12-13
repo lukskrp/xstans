@@ -2180,8 +2180,8 @@ SyncExtensionInit(void)
 
     SyncEventBase = extEntry->eventBase;
     SyncErrorBase = extEntry->errorBase;
-    EventSwapVector[SyncEventBase + XSyncCounterNotify] = SyncSwapCounterNotifyEvent;
-    EventSwapVector[SyncEventBase + XSyncAlarmNotify] = SyncSwapAlarmNotifyEvent;
+    EventSwapVector[SyncEventBase + XSyncCounterNotify] = EventNoSwap;
+    EventSwapVector[SyncEventBase + XSyncAlarmNotify] = EventNoSwap;
 
     SetResourceTypeErrorValue(RTCounter, SyncErrorBase + XSyncBadCounter);
     SetResourceTypeErrorValue(RTAlarm, SyncErrorBase + XSyncBadAlarm);

@@ -57,7 +57,6 @@ in this Software without prior written authorization from The Open Group.
 #include "os/client_priv.h"
 #include "os/log_priv.h"
 #include "os/osdep.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "shm_priv.h"
 #include "shm_intern.h"
@@ -701,48 +700,7 @@ ProcShmPutImage(ClientPtr client)
     if (!client->local)
         return BadRequest;
 
-#ifdef XINERAMA
-    PanoramiXRes *draw, *gc;
-    bool sendEvent;
-
-    if (PanoramiXIsDisabled())
-        return ShmPutImage(client, stuff);
-
-    int result = dixLookupResourceByClass((void **) &draw, stuff->drawable,
-                                      XRC_DRAWABLE, client, DixWriteAccess);
-    if (result != Success)
-        return (result == BadValue) ? BadDrawable : result;
-
-    result = dixLookupResourceByType((void **) &gc, stuff->gc,
-                                     XRT_GC, client, DixReadAccess);
-    if (result != Success)
-        return result;
-
-    bool isRoot = (draw->type == XRT_WINDOW) && draw->u.win.root;
-
-    int orig_x = stuff->dstX;
-    int orig_y = stuff->dstY;
-    sendEvent = stuff->sendEvent;
-    stuff->sendEvent = 0;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        if (!walkScreenIdx)
-            stuff->sendEvent = sendEvent;
-        stuff->drawable = draw->info[walkScreenIdx].id;
-        stuff->gc = gc->info[walkScreenIdx].id;
-        if (isRoot) {
-            stuff->dstX = orig_x - walkScreen->x;
-            stuff->dstY = orig_y - walkScreen->y;
-        }
-        result = ShmPutImage(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-#else
     return ShmPutImage(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -761,135 +719,7 @@ ProcShmGetImage(ClientPtr client)
     if (!client->local)
         return BadRequest;
 
-#ifdef XINERAMA
-    PanoramiXRes *draw;
-    DrawablePtr pDraw;
-    ShmDescPtr shmdesc;
-    int x, y, w, h, format, rc;
-    Mask plane = 0, planemask;
-    long lenPer = 0, length, widthBytesLine;
-    bool isRoot;
-
-    if (PanoramiXIsDisabled())
-        return ShmGetImage(client, stuff);
-
-    if ((stuff->format != XYPixmap) && (stuff->format != ZPixmap)) {
-        client->errorValue = stuff->format;
-        return BadValue;
-    }
-
-    rc = dixLookupResourceByClass((void **) &draw, stuff->drawable,
-                                  XRC_DRAWABLE, client, DixWriteAccess);
-    if (rc != Success)
-        return (rc == BadValue) ? BadDrawable : rc;
-
-    if (draw->type == XRT_PIXMAP)
-        return ShmGetImage(client, stuff);
-
-    X_CALL_CHECK_ERR(dixLookupDrawable(&pDraw, stuff->drawable, client, 0, DixReadAccess));
-
-    VERIFY_SHMPTR(stuff->shmseg, stuff->offset, TRUE, shmdesc, client);
-
-    x = stuff->x;
-    y = stuff->y;
-    w = stuff->width;
-    h = stuff->height;
-    format = stuff->format;
-    planemask = stuff->planeMask;
-
-    isRoot = (draw->type == XRT_WINDOW) && draw->u.win.root;
-
-    if (isRoot) {
-        if (                    /* check for being onscreen */
-               x < 0 || x + w > PanoramiXPixWidth ||
-               y < 0 || y + h > PanoramiXPixHeight)
-            return BadMatch;
-    }
-    else {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        if (                    /* check for being onscreen */
-               masterScreen->x + pDraw->x + x < 0 ||
-               masterScreen->x + pDraw->x + x + w > PanoramiXPixWidth ||
-               masterScreen->y + pDraw->y + y < 0 ||
-               masterScreen->y + pDraw->y + y + h > PanoramiXPixHeight ||
-               /* check for being inside of border */
-               x < -wBorderWidth((WindowPtr) pDraw) ||
-               x + w > wBorderWidth((WindowPtr) pDraw) + (int) pDraw->width ||
-               y < -wBorderWidth((WindowPtr) pDraw) ||
-               y + h > wBorderWidth((WindowPtr) pDraw) + (int) pDraw->height)
-            return BadMatch;
-    }
-
-    if (format == ZPixmap) {
-        widthBytesLine = PixmapBytePad(w, pDraw->depth);
-        length = widthBytesLine * h;
-    }
-    else {
-        widthBytesLine = PixmapBytePad(w, 1);
-        lenPer = widthBytesLine * h;
-        plane = ((Mask) 1) << (pDraw->depth - 1);
-        length = lenPer * Ones(planemask & (plane | (plane - 1)));
-    }
-
-    VERIFY_SHMSIZE(shmdesc, stuff->offset, length, client);
-
-    DrawablePtr *drawables = calloc(PanoramiXNumScreens, sizeof(DrawablePtr));
-    if (!drawables)
-        return BadAlloc;
-
-    drawables[0] = pDraw;
-    XINERAMA_FOR_EACH_SCREEN_FORWARD_SKIP0({
-        rc = dixLookupDrawable(drawables + walkScreenIdx,
-                               draw->info[walkScreenIdx].id,
-                               client, 0,
-                               DixReadAccess);
-        if (rc != Success) {
-            free(drawables);
-            return rc;
-        }
-    });
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        drawables[walkScreenIdx]->pScreen->SourceValidate(drawables[walkScreenIdx], 0, 0,
-                                              drawables[walkScreenIdx]->width,
-                                              drawables[walkScreenIdx]->height,
-                                              IncludeInferiors);
-    });
-
-
-    if (length == 0) {          /* nothing to do */
-    }
-    else if (format == ZPixmap) {
-        XineramaGetImageData(drawables, x, y, w, h, format, planemask,
-                             shmdesc->addr + stuff->offset,
-                             widthBytesLine, isRoot);
-    }
-    else {
-        long len2 = stuff->offset;
-        for (; plane; plane >>= 1) {
-            if (planemask & plane) {
-                XineramaGetImageData(drawables, x, y, w, h,
-                                     format, plane, shmdesc->addr + len2,
-                                     widthBytesLine, isRoot);
-                len2 += lenPer;
-            }
-        }
-    }
-    free(drawables);
-
-    xShmGetImageReply reply = {
-        .visual = wVisual(((WindowPtr) pDraw)),
-        .depth = pDraw->depth,
-        .size = length
-    };
-
-    X_REPLY_FIELD_CARD32(visual);
-    X_REPLY_FIELD_CARD32(size);
-
-    return X_SEND_REPLY_SIMPLE(client, reply);
-#else
     return ShmGetImage(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -906,116 +736,7 @@ ProcShmCreatePixmap(ClientPtr client)
     if (!client->local)
         return BadRequest;
 
-#ifdef XINERAMA
-    if (PanoramiXIsDisabled())
-        return ShmCreatePixmap(client, stuff);
-
-    PixmapPtr pMap = NULL;
-    DrawablePtr pDraw;
-    DepthPtr pDepth;
-    int i, result;
-    ShmDescPtr shmdesc;
-    unsigned int width, height, depth;
-    unsigned long size;
-    PanoramiXRes *newPix;
-
-    client->errorValue = stuff->pid;
-    if (!sharedPixmaps)
-        return BadImplementation;
-    LEGAL_NEW_RESOURCE(stuff->pid, client);
-
-    X_CALL_CHECK_ERR(dixLookupDrawable(&pDraw, stuff->drawable, client, M_ANY,
-                           DixGetAttrAccess));
-
-    VERIFY_SHMPTR(stuff->shmseg, stuff->offset, TRUE, shmdesc, client);
-
-    width = stuff->width;
-    height = stuff->height;
-    depth = stuff->depth;
-    if (!width || !height || !depth) {
-        client->errorValue = 0;
-        return BadValue;
-    }
-    if (width > 32767 || height > 32767)
-        return BadAlloc;
-
-    if (stuff->depth != 1) {
-        pDepth = pDraw->pScreen->allowedDepths;
-        for (i = 0; i < pDraw->pScreen->numDepths; i++, pDepth++)
-            if (pDepth->depth == stuff->depth)
-                goto CreatePmap;
-        client->errorValue = stuff->depth;
-        return BadValue;
-    }
-
- CreatePmap:
-    size = PixmapBytePad(width, depth) * height;
-    if (sizeof(size) == 4 && BitsPerPixel(depth) > 8) {
-        if (size < width * height)
-            return BadAlloc;
-    }
-    /* thankfully, offset is unsigned */
-    if (stuff->offset + size < size)
-        return BadAlloc;
-
-    VERIFY_SHMSIZE(shmdesc, stuff->offset, size, client);
-
-    if (!(newPix = calloc(1, sizeof(PanoramiXRes))))
-        return BadAlloc;
-
-    newPix->type = XRT_PIXMAP;
-    newPix->u.pix.shared = TRUE;
-    panoramix_setup_ids(newPix, client, stuff->pid);
-
-    result = Success;
-
-    unsigned int lastOne = 0;
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        lastOne = walkScreenIdx;
-        ShmScrPrivateRec *screen_priv;
-
-        screen_priv = ShmGetScreenPriv(walkScreen);
-        pMap = (*screen_priv->shmFuncs->CreatePixmap) (walkScreen,
-                                                       stuff->width,
-                                                       stuff->height,
-                                                       stuff->depth,
-                                                       shmdesc->addr +
-                                                       stuff->offset);
-
-        if (pMap) {
-            result = XaceHookResourceAccess(client, stuff->pid,
-                              X11_RESTYPE_PIXMAP, pMap, X11_RESTYPE_NONE, NULL, DixCreateAccess);
-            if (result != Success) {
-                dixDestroyPixmap(pMap, 0);
-                break;
-            }
-            dixSetPrivate(&pMap->devPrivates, shmPixmapPrivateKey, shmdesc);
-            shmdesc->refcnt++;
-            pMap->drawable.serialNumber = NEXT_SERIAL_NUMBER;
-            pMap->drawable.id = newPix->info[walkScreenIdx].id;
-            if (!AddResource(newPix->info[walkScreenIdx].id, X11_RESTYPE_PIXMAP, (void *) pMap)) {
-                result = BadAlloc;
-                break;
-            }
-        }
-        else {
-            result = BadAlloc;
-            break;
-        }
-    });
-
-    if (result != Success) {
-        while (lastOne--)
-            FreeResource(newPix->info[lastOne].id, X11_RESTYPE_NONE);
-        free(newPix);
-    }
-    else
-        AddResource(stuff->pid, XRT_PIXMAP, newPix);
-
-    return result;
-#else
     return ShmCreatePixmap(client, stuff);
-#endif /* XINERAMA */
 }
 
 static PixmapPtr
@@ -1398,6 +1119,6 @@ ShmExtensionInit(void)
         ShmCompletionCode = extEntry->eventBase;
         BadShmSegCode = extEntry->errorBase;
         SetResourceTypeErrorValue(ShmSegType, BadShmSegCode);
-        EventSwapVector[ShmCompletionCode] = ShmSwapCompletionEvent;
+        EventSwapVector[ShmCompletionCode] = EventNoSwap;
     }
 }

@@ -59,10 +59,6 @@
 #mesondefine MITSHM
 #mesondefine CONFIG_MITSHM
 
-/* Internal define for Xinerama */
-#mesondefine PANORAMIX
-#mesondefine XINERAMA
-
 /* Support Present extension */
 #mesondefine PRESENT
 
@@ -98,9 +94,6 @@
 
 /* Build XDGA support */
 #mesondefine XFreeXDGA
-
-/* Support Xinerama extension */
-#mesondefine XINERAMA
 
 /* Support X Input extension */
 #mesondefine XINPUT

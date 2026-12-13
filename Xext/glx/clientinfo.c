@@ -83,39 +83,7 @@ __glXDisp_SetClientInfoARB(__GLXclientState * cl, GLbyte * pc)
 }
 
 int
-__glXDispSwap_SetClientInfoARB(__GLXclientState * cl, GLbyte * pc)
-{
-    ClientPtr client = cl->client;
-    xGLXSetClientInfoARBReq *req = (xGLXSetClientInfoARBReq *) pc;
-
-    REQUEST_AT_LEAST_SIZE(xGLXSetClientInfoARBReq);
-
-    req->length = bswap_16(req->length);
-    req->numVersions = bswap_32(req->numVersions);
-    req->numGLExtensionBytes = bswap_32(req->numGLExtensionBytes);
-    req->numGLXExtensionBytes = bswap_32(req->numGLXExtensionBytes);
-
-    return __glXDisp_SetClientInfoARB(cl, pc);
-}
-
-int
 __glXDisp_SetClientInfo2ARB(__GLXclientState * cl, GLbyte * pc)
 {
     return set_client_info(cl, (xGLXSetClientInfoARBReq *) pc, 12);
-}
-
-int
-__glXDispSwap_SetClientInfo2ARB(__GLXclientState * cl, GLbyte * pc)
-{
-    ClientPtr client = cl->client;
-    xGLXSetClientInfoARBReq *req = (xGLXSetClientInfoARBReq *) pc;
-
-    REQUEST_AT_LEAST_SIZE(xGLXSetClientInfoARBReq);
-
-    req->length = bswap_16(req->length);
-    req->numVersions = bswap_32(req->numVersions);
-    req->numGLExtensionBytes = bswap_32(req->numGLExtensionBytes);
-    req->numGLXExtensionBytes = bswap_32(req->numGLXExtensionBytes);
-
-    return __glXDisp_SetClientInfo2ARB(cl, pc);
 }

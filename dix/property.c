@@ -56,13 +56,11 @@ SOFTWARE.
 #include "dix/window_priv.h"
 #include "include/extinit.h"
 #include "os/mathx_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "windowstr.h"
 #include "propertyst.h"
 #include "dixstruct.h"
 #include "dispatch.h"
-#include "swaprep.h"
 #include "xace.h"
 
 /*****************************************************************
@@ -129,26 +127,6 @@ notifyVRRMode(ClientPtr pClient, WindowPtr pWindow, int state, PropertyPtr pProp
 
     WindowVRRMode mode = (WindowVRRMode)(state == PropertyNewValue ? (*((uint32_t*)pProp->data)) : 0);
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        PanoramiXRes *win;
-        int rc;
-
-        rc = dixLookupResourceByType((void **) &win, pWindow->drawable.id, XRT_WINDOW,
-                                     pClient, DixWriteAccess);
-        if (rc != Success)
-            goto no_panoramix;
-
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            WindowPtr pWin;
-            rc = dixLookupWindow(&pWin, win->info[walkScreenIdx].id, pClient, DixSetPropAccess);
-            if (rc == Success)
-                setVRRMode(pWin, mode);
-        });
-        return;
-    }
-no_panoramix:
-#endif
     setVRRMode(pWindow, mode);
 }
 

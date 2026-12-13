@@ -47,7 +47,6 @@ in this Software without prior written authorization from the X Consortium.
 #include "os/osdep.h"
 #include "os/screensaver.h"
 #include "Xext/dpms/dpms_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "os.h"
 #include "windowstr.h"
@@ -596,9 +595,6 @@ ScreenSaverHandle(ScreenPtr pScreen, int xstate, Bool force)
             ret = TRUE;
 
     }
-#ifdef XINERAMA
-    if (PanoramiXIsDisabled() || !pScreen->myNum)
-#endif /* XINERAMA */
     {
         SendScreenSaverNotify(pScreen, state, force);
     }
@@ -1089,85 +1085,6 @@ ProcScreenSaverSetAttributes(ClientPtr client)
     X_REQUEST_FIELD_CARD32(mask);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        PanoramiXRes *draw;
-        PanoramiXRes *backPix = NULL;
-        PanoramiXRes *bordPix = NULL;
-        PanoramiXRes *cmap = NULL;
-        int status, len;
-        int pback_offset = 0, pbord_offset = 0, cmap_offset = 0;
-        XID orig_visual, tmp;
-
-        status = dixLookupResourceByClass((void **) &draw, stuff->drawable,
-                                          XRC_DRAWABLE, client, DixWriteAccess);
-        if (status != Success) {
-            return (status == BadValue) ? BadDrawable : status;
-        }
-
-        len =
-            client->req_len -
-            bytes_to_int32(sizeof(xScreenSaverSetAttributesReq));
-        if (Ones(stuff->mask) != len) {
-            return BadLength;
-        }
-
-        if ((Mask) stuff->mask & CWBackPixmap) {
-            pback_offset = Ones((Mask) stuff->mask & (CWBackPixmap - 1));
-            tmp = *((CARD32 *) &stuff[1] + pback_offset);
-            if ((tmp != None) && (tmp != ParentRelative)) {
-                status = dixLookupResourceByType((void **) &backPix, tmp,
-                                                 XRT_PIXMAP, client,
-                                                 DixReadAccess);
-                if (status != Success)
-                    return status;
-            }
-        }
-
-        if ((Mask) stuff->mask & CWBorderPixmap) {
-            pbord_offset = Ones((Mask) stuff->mask & (CWBorderPixmap - 1));
-            tmp = *((CARD32 *) &stuff[1] + pbord_offset);
-            if (tmp != CopyFromParent) {
-                status = dixLookupResourceByType((void **) &bordPix, tmp,
-                                                 XRT_PIXMAP, client,
-                                                 DixReadAccess);
-                if (status != Success)
-                    return status;
-            }
-        }
-
-        if ((Mask) stuff->mask & CWColormap) {
-            cmap_offset = Ones((Mask) stuff->mask & (CWColormap - 1));
-            tmp = *((CARD32 *) &stuff[1] + cmap_offset);
-            if (tmp != CopyFromParent) {
-                status = dixLookupResourceByType((void **) &cmap, tmp,
-                                                 XRT_COLORMAP, client,
-                                                 DixReadAccess);
-                if (status != Success)
-                    return status;
-            }
-        }
-
-        orig_visual = stuff->visualID;
-
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            stuff->drawable = draw->info[walkScreenIdx].id;
-            if (backPix)
-                *((CARD32 *) &stuff[1] + pback_offset) = backPix->info[walkScreenIdx].id;
-            if (bordPix)
-                *((CARD32 *) &stuff[1] + pbord_offset) = bordPix->info[walkScreenIdx].id;
-            if (cmap)
-                *((CARD32 *) &stuff[1] + cmap_offset) = cmap->info[walkScreenIdx].id;
-
-            if (orig_visual != CopyFromParent)
-                stuff->visualID = PanoramiXTranslateVisualID(walkScreenIdx, orig_visual);
-
-            status = ScreenSaverSetAttributes(client, stuff);
-        });
-
-        return status;
-    }
-#endif /* XINERAMA */
 
     return ScreenSaverSetAttributes(client, stuff);
 }
@@ -1178,23 +1095,6 @@ ProcScreenSaverUnsetAttributes(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xScreenSaverUnsetAttributesReq);
     X_REQUEST_FIELD_CARD32(drawable);
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        PanoramiXRes *draw;
-        int i;
-
-        int rc = dixLookupResourceByClass((void **) &draw, stuff->drawable,
-                                      XRC_DRAWABLE, client, DixWriteAccess);
-        if (rc != Success)
-            return (rc == BadValue) ? BadDrawable : rc;
-
-        for (i = PanoramiXNumScreens - 1; i > 0; i--) {
-            ScreenSaverUnsetAttributes(client, draw->info[i].id);
-        }
-
-        stuff->drawable = draw->info[0].id;
-    }
-#endif /* XINERAMA */
 
     return ScreenSaverUnsetAttributes(client, stuff->drawable);
 }
@@ -1309,6 +1209,6 @@ ScreenSaverExtensionInit(void)
                                  ProcScreenSaverDispatch, NULL,
                                  StandardMinorOpcode))) {
         ScreenSaverEventBase = extEntry->eventBase;
-        EventSwapVector[ScreenSaverEventBase] = ScreenSaverSwapNotifyEvent;
+        EventSwapVector[ScreenSaverEventBase] = EventNoSwap;
     }
 }

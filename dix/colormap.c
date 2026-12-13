@@ -61,7 +61,6 @@ SOFTWARE.
 #include "include/misc.h"
 #include "os/osdep.h"
 #include "os/bug_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "dix.h"
 #include "dixstruct.h"
@@ -468,9 +467,6 @@ TellNoMap(WindowPtr pwin, Colormap * pmid)
             .u.colormap.state = ColormapUninstalled
         };
         xE.u.u.type = ColormapNotify;
-#ifdef XINERAMA
-        if (PanoramiXIsDisabled() || !pwin->drawable.pScreen->myNum)
-#endif /* XINERAMA */
             DeliverEvents(pwin, &xE, 1, (WindowPtr) NULL);
         if (pwin->optional) {
             pwin->optional->colormap = None;
@@ -486,10 +482,6 @@ int
 TellLostMap(WindowPtr pwin, void *value)
 {
     Colormap *pmid = (Colormap *) value;
-
-    if (PanoramiXIsEnabled() && pwin->drawable.pScreen->myNum) {
-        return WT_STOPWALKING;
-    }
 
     if (wColormap(pwin) == *pmid) {
         /* This should be call to DeliverEvent */
@@ -512,11 +504,6 @@ TellGainedMap(WindowPtr pwin, void *value)
 {
     Colormap *pmid = (Colormap *) value;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled() && pwin->drawable.pScreen->myNum) {
-        return WT_STOPWALKING;
-    }
-#endif
 
     if (wColormap(pwin) == *pmid) {
         /* This should be call to DeliverEvent */

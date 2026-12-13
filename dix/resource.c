@@ -131,7 +131,6 @@ Equipment Corporation.
 #include "include/misc.h"
 #include "os/osdep.h"
 #include "os/probes_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "os.h"
 #include "resource.h"
@@ -1205,17 +1204,6 @@ LegalNewID(XID id, ClientPtr client)
     void *val;
     int rc;
 
-#ifdef XINERAMA
-    XID minid, maxid;
-
-    if (PanoramiXIsEnabled()) {
-        minid = client->clientAsMask | (client->index ?
-                                        SERVER_BIT : SERVER_MINID);
-        maxid = (clientTable[client->index].fakeID | RESOURCE_ID_MASK) + 1;
-        if ((id >= minid) && (id <= maxid))
-            return TRUE;
-    }
-#endif /* XINERAMA */
     if (client->clientAsMask == (id & ~RESOURCE_ID_MASK)) {
         rc = dixLookupResourceByClass(&val, id, RC_ANY, serverClient,
                                       DixGetAttrAccess);

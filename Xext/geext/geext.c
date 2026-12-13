@@ -56,7 +56,6 @@ typedef struct _GEClientInfo {
 #define GEGetClient(pClient)    ((GEClientInfoPtr)(dixLookupPrivate(&((pClient)->devPrivates), &GEClientPrivateKeyRec)))
 
 /* Forward declarations */
-static void SGEGenericEvent(xEvent *from, xEvent *to);
 
 #define EXT_MASK(ext) ((ext) & 0x7F)
 
@@ -115,28 +114,6 @@ GEResetProc(ExtensionEntry * extEntry)
     EventSwapVector[GenericEvent] = NotImplemented;
 }
 
-/*  Calls the registered event swap function for the extension.
- *
- *  Each extension can register a swap function to handle GenericEvents being
- *  swapped properly. The server calls SGEGenericEvent() before the event is
- *  written on the wire, this one calls the registered swap function to do the
- *  work.
- */
-static void _X_COLD
-SGEGenericEvent(xEvent *from, xEvent *to)
-{
-    xGenericEvent *gefrom = (xGenericEvent *) from;
-    xGenericEvent *geto = (xGenericEvent *) to;
-
-    if ((gefrom->extension & 0x7f) > MAXEXTENSIONS) {
-        ErrorF("GE: Invalid extension offset for event.\n");
-        return;
-    }
-
-    if (GEExtensions[EXT_MASK(gefrom->extension)].evswap)
-        GEExtensions[EXT_MASK(gefrom->extension)].evswap(gefrom, geto);
-}
-
 /* Init extension, register at server.
  * Since other extensions may rely on XGE (XInput does already), it is a good
  * idea to init XGE first, before any other extension.
@@ -153,7 +130,7 @@ GEExtensionInit(void)
         FatalError("GEInit: AddExtensions failed.\n");
 
     memset(GEExtensions, 0, sizeof(GEExtensions));
-    EventSwapVector[GenericEvent] = (EventSwapPtr) SGEGenericEvent;
+    EventSwapVector[GenericEvent] = EventNoSwap;
 }
 
 /************************************************************/

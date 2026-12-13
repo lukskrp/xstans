@@ -63,7 +63,6 @@ SOFTWARE.
 
 #include "inputstr.h"           /* DeviceIntPtr      */
 #include "windowstr.h"          /* window structs    */
-#include "swaprep.h"
 #include "getprop.h"
 
 extern XExtEventInfo EventInfo[];

@@ -125,7 +125,6 @@ Equipment Corporation.
 #include "os/osdep.h"
 #include "os/screensaver.h"
 #include "Xext/composite/compint.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "scrnintstr.h"
 #include "os.h"
@@ -2268,13 +2267,6 @@ ConfigureWindow(WindowPtr pWin, Mask mask, XID *vlist, ClientPtr client)
         };
         event.u.u.type = ConfigureRequest;
         event.u.u.detail = (mask & CWStackMode) ? smode : Above;
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled() && (!pParent || !pParent->parent)) {
-            ScreenPtr masterScreen = dixGetMasterScreen();
-            event.u.configureRequest.x += masterScreen->x;
-            event.u.configureRequest.y += masterScreen->y;
-        }
-#endif /* XINERAMA */
         if (MaybeDeliverEventToClient(pParent, &event,
                                       SubstructureRedirectMask, client))
             return Success;
@@ -2352,13 +2344,6 @@ ConfigureWindow(WindowPtr pWin, Mask mask, XID *vlist, ClientPtr client)
             .u.configureNotify.override = pWin->overrideRedirect
         };
         event.u.u.type = ConfigureNotify;
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled() && (!pParent || !pParent->parent)) {
-            ScreenPtr masterScreen = dixGetMasterScreen();
-            event.u.configureNotify.x += masterScreen->x;
-            event.u.configureNotify.y += masterScreen->y;
-        }
-#endif /* XINERAMA */
         DeliverEvents(pWin, &event, 1, NullWindow);
     }
     if (mask & CWBorderWidth) {
@@ -2498,13 +2483,6 @@ ReparentWindow(WindowPtr pWin, WindowPtr pParent,
         .u.reparent.override = pWin->overrideRedirect
     };
     event.u.u.type = ReparentNotify;
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled() && !pParent->parent) {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        event.u.reparent.x += masterScreen->x;
-        event.u.reparent.y += masterScreen->y;
-    }
-#endif /* XINERAMA */
     DeliverEvents(pWin, &event, 1, pParent);
 
     /* take out of sibling chain */
@@ -2760,18 +2738,6 @@ UnrealizeTree(WindowPtr pWin, Bool fromConfigure)
     while (1) {
         if (pChild->realized) {
             pChild->visibility = VisibilityNotViewable;
-#ifdef XINERAMA
-            if (PanoramiXIsEnabled() && !pChild->drawable.pScreen->myNum) {
-                PanoramiXRes *win;
-                int rc = dixLookupResourceByType((void **) &win,
-                                                 pChild->drawable.id,
-                                                 XRT_WINDOW,
-                                                 serverClient, DixWriteAccess);
-
-                if (rc == Success)
-                    win->u.win.visibility = VisibilityNotViewable;
-            }
-#endif /* XINERAMA */
             dixScreenRaiseUnrealizeWindow(pChild);
             DeleteWindowFromAnyEvents(pChild, FALSE);
             if (pChild->viewable) {
@@ -2987,70 +2953,6 @@ SendVisibilityNotify(WindowPtr pWin)
     xEvent event;
     unsigned int visibility = pWin->visibility;
 
-#ifdef XINERAMA
-    /* This is not quite correct yet, but it's close */
-    if (PanoramiXIsEnabled()) {
-        PanoramiXRes *win;
-        WindowPtr pWin2;
-        int rc, Scrnum;
-
-        Scrnum = pWin->drawable.pScreen->myNum;
-
-        win = PanoramiXFindIDByScrnum(XRT_WINDOW, pWin->drawable.id, Scrnum);
-
-        if (!win || (win->u.win.visibility == visibility))
-            return;
-
-        switch (visibility) {
-        case VisibilityUnobscured: {
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            if (walkScreenIdx == Scrnum)
-                continue;
-
-            rc = dixLookupWindow(&pWin2, win->info[walkScreenIdx].id, serverClient,
-                                 DixWriteAccess);
-
-            if (rc == Success) {
-                if (pWin2->visibility == VisibilityPartiallyObscured)
-                    return;
-
-                if (!walkScreenIdx)
-                    pWin = pWin2;
-            }
-        });
-        }
-            break;
-        case VisibilityPartiallyObscured:
-            if (Scrnum) {
-                rc = dixLookupWindow(&pWin2, win->info[0].id, serverClient,
-                                     DixWriteAccess);
-                if (rc == Success)
-                    pWin = pWin2;
-            }
-            break;
-        case VisibilityFullyObscured: {
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            if (walkScreenIdx == Scrnum)
-                continue;
-
-            rc = dixLookupWindow(&pWin2, win->info[walkScreenIdx].id, serverClient,
-                                 DixWriteAccess);
-
-            if (rc == Success) {
-                if (pWin2->visibility != VisibilityFullyObscured)
-                    return;
-
-                if (!walkScreenIdx)
-                    pWin = pWin2;
-            }
-        });
-            break;
-        }
-        }
-
-        win->u.win.visibility = visibility;
-    }
-#endif /* XINERAMA */
 
     event = (xEvent) {
         .u.visibility.window = pWin->drawable.id,

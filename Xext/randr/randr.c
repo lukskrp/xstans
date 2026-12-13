@@ -257,16 +257,13 @@ RRExtensionInit(void)
         return;
     RRErrorBase = extEntry->errorBase;
     RREventBase = extEntry->eventBase;
-    EventSwapVector[RREventBase + RRScreenChangeNotify] = RRSwapScreenChangeNotifyEvent;
-    EventSwapVector[RREventBase + RRNotify] = RRSwapNotifyEvent;
+    EventSwapVector[RREventBase + RRScreenChangeNotify] = EventNoSwap;
+    EventSwapVector[RREventBase + RRNotify] = EventNoSwap;
 
     RRModeInitErrorValue();
     RRCrtcInitErrorValue();
     RROutputInitErrorValue();
     RRProviderInitErrorValue();
-#ifdef XINERAMA
-    RRXineramaExtensionInit();
-#endif /* XINERAMA */
 }
 
 void

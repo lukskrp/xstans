@@ -428,10 +428,6 @@ ProcXFixesFetchRegion(ClientPtr client)
     return X_SEND_REPLY_WITH_RPCBUF(client, reply, rpcbuf);
 }
 
-#ifdef XINERAMA
-static int
-PanoramiXFixesSetGCClipRegion(ClientPtr client, xXFixesSetGCClipRegionReq *stuff);
-#endif
 
 static int
 SingleXFixesSetGCClipRegion(ClientPtr client, xXFixesSetGCClipRegionReq *stuff);
@@ -445,10 +441,6 @@ ProcXFixesSetGCClipRegion(ClientPtr client)
     X_REQUEST_FIELD_CARD16(xOrigin);
     X_REQUEST_FIELD_CARD16(yOrigin);
 
-#ifdef XINERAMA
-    if (XFixesUseXinerama)
-        return PanoramiXFixesSetGCClipRegion(client, stuff);
-#endif
     return SingleXFixesSetGCClipRegion(client, stuff);
 }
 
@@ -554,10 +546,6 @@ SingleXFixesSetWindowShapeRegion(ClientPtr client, xXFixesSetWindowShapeRegionRe
     return Success;
 }
 
-#ifdef XINERAMA
-static int
-PanoramiXFixesSetWindowShapeRegion(ClientPtr client, xXFixesSetWindowShapeRegionReq *stuff);
-#endif
 
 int
 ProcXFixesSetWindowShapeRegion(ClientPtr client)
@@ -568,20 +556,12 @@ ProcXFixesSetWindowShapeRegion(ClientPtr client)
     X_REQUEST_FIELD_CARD16(yOff);
     X_REQUEST_FIELD_CARD32(region);
 
-#ifdef XINERAMA
-    if (XFixesUseXinerama)
-        return PanoramiXFixesSetWindowShapeRegion(client, stuff);
-#endif
     return SingleXFixesSetWindowShapeRegion(client, stuff);
 }
 
 static int
 SingleXFixesSetPictureClipRegion(ClientPtr client, xXFixesSetPictureClipRegionReq *stuff);
 
-#ifdef XINERAMA
-static int
-PanoramiXFixesSetPictureClipRegion(ClientPtr client, xXFixesSetPictureClipRegionReq *stuff);
-#endif
 
 int
 ProcXFixesSetPictureClipRegion(ClientPtr client)
@@ -592,10 +572,6 @@ ProcXFixesSetPictureClipRegion(ClientPtr client)
     X_REQUEST_FIELD_CARD16(xOrigin);
     X_REQUEST_FIELD_CARD16(yOrigin);
 
-#ifdef XINERAMA
-    if (XFixesUseXinerama)
-        return PanoramiXFixesSetPictureClipRegion(client, stuff);
-#endif
     return SingleXFixesSetPictureClipRegion(client, stuff);
 }
 
@@ -653,98 +629,3 @@ ProcXFixesExpandRegion(ClientPtr client)
     return Success;
 }
 
-#ifdef XINERAMA
-
-static int
-PanoramiXFixesSetGCClipRegion(ClientPtr client, xXFixesSetGCClipRegionReq *stuff)
-{
-    int result = Success;
-    PanoramiXRes *gc;
-
-    if ((result = dixLookupResourceByType((void **) &gc, stuff->gc, XRT_GC,
-                                          client, DixWriteAccess))) {
-        client->errorValue = stuff->gc;
-        return result;
-    }
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->gc = gc->info[walkScreenIdx].id;
-        result = SingleXFixesSetGCClipRegion(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-static int
-PanoramiXFixesSetWindowShapeRegion(ClientPtr client, xXFixesSetWindowShapeRegionReq *stuff)
-{
-    int result = Success;
-    PanoramiXRes *win;
-
-    if ((result = dixLookupResourceByType((void **) &win, stuff->dest,
-                                          XRT_WINDOW, client,
-                                          DixWriteAccess))) {
-        client->errorValue = stuff->dest;
-        return result;
-    }
-
-    RegionPtr reg = NULL;
-    if (win->u.win.root)
-        VERIFY_REGION_OR_NONE(reg, stuff->region, client, DixReadAccess);
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        stuff->dest = win->info[walkScreenIdx].id;
-
-        if (reg)
-            RegionTranslate(reg, -walkScreen->x, -walkScreen->y);
-
-        result = SingleXFixesSetWindowShapeRegion(client, stuff);
-
-        if (reg)
-            RegionTranslate(reg, walkScreen->x, walkScreen->y);
-
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-static int
-PanoramiXFixesSetPictureClipRegion(ClientPtr client, xXFixesSetPictureClipRegionReq *stuff)
-{
-    int result = Success;
-    PanoramiXRes *pict;
-
-    if ((result = dixLookupResourceByType((void **) &pict, stuff->picture,
-                                          XRT_PICTURE, client,
-                                          DixWriteAccess))) {
-        client->errorValue = stuff->picture;
-        return result;
-    }
-
-    RegionPtr reg = NULL;
-    if (pict->u.pict.root)
-        VERIFY_REGION_OR_NONE(reg, stuff->region, client, DixReadAccess);
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->picture = pict->info[walkScreenIdx].id;
-
-        if (reg)
-            RegionTranslate(reg, -walkScreen->x, -walkScreen->y);
-
-        result = SingleXFixesSetPictureClipRegion(client, stuff);
-
-        if (reg)
-            RegionTranslate(reg, walkScreen->x, walkScreen->y);
-
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-#endif /* XINERAMA */

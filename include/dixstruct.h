@@ -59,6 +59,8 @@ typedef enum { ClientStateInitial,
     ClientStateGone
 } ClientState;
 
+typedef int (*xstans_request_proc_t)(ClientPtr /* pClient */);
+
 struct _Client {
     void *requestBuffer;
     void *osPrivate;             /* for OS layer, including scheduler */
@@ -76,13 +78,12 @@ struct _Client {
     signed char smart_priority;
     short noClientException;      /* this client died or needs to be killed */
     int priority;
-    ReplySwapPtr pSwapReplyFunc;
     XID errorValue;
     int sequence;
     int ignoreCount;            /* count for Attend/IgnoreClient */
     int __dummy0;                       /* used to be numSave */
     void *__dummy1;                     /* used to be saveSet */
-    int (**requestVector) (ClientPtr /* pClient */ );
+    const xstans_request_proc_t *requestVector;
     CARD32 req_len;             /* length of current request */
     unsigned int replyBytesRemaining;
     PrivateRec *devPrivates;
@@ -111,13 +112,13 @@ CompareTimeStamps(TimeStamp /*a */ ,
 extern TimeStamp
 ClientTimeToServerTime(CARD32 /*c */ );
 
-/* proc vectors */
+/* Immutable core dispatch table (opcodes 0..127, lives in .rodata) */
+extern const xstans_request_proc_t CoreProcVector[128];
+extern const xstans_request_proc_t InitialVector[3];
 
-extern int (*ProcVector[256]) (ClientPtr /*client */ );
-
-extern int (*SwappedProcVector[256]) (ClientPtr /*client */ );
-
-/* fixme: still needed by (public) dix.h */
-extern ReplySwapPtr ReplySwapVector[256];
+extern xstans_request_proc_t dixGetRequestProc(unsigned char majorOp);
+extern void dixCopyRequestVector(xstans_request_proc_t dst[256]);
+extern int dixDispatchRequest(ClientPtr client);
+extern int ProcBadRequest(ClientPtr client);
 
 #endif                          /* DIXSTRUCT_H */

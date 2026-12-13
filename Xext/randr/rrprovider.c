@@ -32,7 +32,6 @@
 #include "Xext/randr/randrstr_priv.h"
 #include "Xext/randr/rrdispatch_priv.h"
 
-#include "swaprep.h"
 
 RESTYPE RRProviderType = 0;
 

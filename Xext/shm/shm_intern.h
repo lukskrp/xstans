@@ -7,6 +7,5 @@
 
 #include <X11/Xproto.h>
 
-void ShmSwapCompletionEvent(xEvent *_from, xEvent *_to);
 
 #endif /* __XLIBRE_XEXT_SHM_INTERN_H */

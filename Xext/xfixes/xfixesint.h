@@ -193,9 +193,5 @@ Bool
  XFixesShouldDisconnectClient(ClientPtr client);
 
 /* Xinerama */
-#ifdef XINERAMA
-void PanoramiXFixesInit(void);
-void PanoramiXFixesReset(void);
-#endif /* XINERAMA */
 
 #endif                          /* _XFIXESINT_H_ */

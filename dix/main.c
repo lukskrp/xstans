@@ -107,7 +107,6 @@ Equipment Corporation.
 #include "os/screensaver.h"
 #include "os/serverlock.h"
 #include "Xext/dpms/dpms_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "scrnintstr.h"
 #include "os.h"
@@ -273,17 +272,7 @@ dix_main(int argc, char *argv[], char *envp[])
     FreeScreenSaverTimer();
     CloseDownExtensions();
 
-#ifdef XINERAMA
-    {
-        bool remember_it = PanoramiXIsDisabled();
-
-        noPanoramiXExtension = TRUE;
-        FreeAllResources();
-        noPanoramiXExtension = (!!remember_it);
-    }
-#else
     FreeAllResources();
-#endif /* XINERAMA */
 
     CloseInput();
 

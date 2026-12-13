@@ -61,7 +61,6 @@ SOFTWARE.
 #include "handlers.h"
 
 #include "inputstr.h"           /* DeviceIntPtr      */
-#include "swaprep.h"
 #include "xkbsrv.h"
 #include "xkbstr.h"
 

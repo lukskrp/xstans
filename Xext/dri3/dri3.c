@@ -94,10 +94,6 @@ static int dri3_syncobj_free(void *data, XID id)
 void
 dri3_extension_init(void)
 {
-    if (PanoramiXIsEnabled()) {
-        return;
-    }
-
     /* If no screens support DRI3, there's no point offering the
      * extension at all
      */

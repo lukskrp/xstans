@@ -9,6 +9,5 @@
 
 #include <X11/Xproto.h>
 
-void ShapeSwapNotifyEvent(xEvent *_from, xEvent *_to);
 
 #endif /* __XLIBRE_SHAPE_INTERN_H */

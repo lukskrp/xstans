@@ -85,7 +85,6 @@ Equipment Corporation.
 #include "include/extinit.h"
 #include "include/misc.h"
 #include "mi/mi_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "regionstr.h"
 #include "scrnintstr.h"
@@ -321,38 +320,6 @@ miSendExposures(WindowPtr pWin, RegionPtr pRgn, int dx, int dy)
         pe->u.expose.count = i;
     }
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        int scrnum = pWin->drawable.pScreen->myNum;
-        int x = 0, y = 0;
-        XID realWin = 0;
-
-        if (!pWin->parent) {
-            x = screenInfo.screens[scrnum]->x;
-            y = screenInfo.screens[scrnum]->y;
-            pWin = dixGetMasterScreen()->root;
-            realWin = pWin->drawable.id;
-        }
-        else if (scrnum) {
-            PanoramiXRes *win;
-
-            win = PanoramiXFindIDByScrnum(XRT_WINDOW,
-                                          pWin->drawable.id, scrnum);
-            if (!win) {
-                free(pEvent);
-                return;
-            }
-            realWin = win->info[0].id;
-            dixLookupWindow(&pWin, realWin, serverClient, DixSendAccess);
-        }
-        if (x || y || scrnum)
-            for (i = 0; i < numRects; i++) {
-                pEvent[i].u.expose.window = realWin;
-                pEvent[i].u.expose.x += x;
-                pEvent[i].u.expose.y += y;
-            }
-    }
-#endif /* XINERAMA */
 
     DeliverEvents(pWin, pEvent, numRects, NullWindow);
 

@@ -256,12 +256,14 @@ void *
 __glXGetProtocolDecodeFunction(const struct __glXDispatchInfo *dispatch_info,
                                int opcode, int swapped_version)
 {
+    if (swapped_version)
+        return NULL;
+
     const int func_index = get_decode_index(dispatch_info, opcode);
 
     return (func_index < 0)
         ? NULL
-        : (void *) dispatch_info->
-        dispatch_functions[func_index][swapped_version];
+        : (void *) dispatch_info->dispatch_functions[func_index];
 }
 
 int

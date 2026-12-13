@@ -792,7 +792,6 @@ static inline int xmitClientEvent(ClientPtr pClient, xEvent ev)
 int dixAllocColor(ClientPtr client, Colormap cmap, CARD16 *red,
                   CARD16 *green, CARD16 *blue, CARD32 *pixel);
 
-void ReplyNotSwappd(ClientPtr pClient, int size, void *pbuf)  _X_NORETURN;
 
 /*
  * Byte swap a list of CARD32s
@@ -816,6 +815,23 @@ static inline void SwapLongs(CARD32 *list, unsigned long count) {
     if (count != 0) {
         do {
             swapl(list);
+            list++;
+        } while (--count != 0);
+    }
+}
+
+static inline void SwapShorts(short *list, unsigned long count) {
+    while (count >= 16) {
+        swaps(list + 0);  swaps(list + 1);  swaps(list + 2);  swaps(list + 3);
+        swaps(list + 4);  swaps(list + 5);  swaps(list + 6);  swaps(list + 7);
+        swaps(list + 8);  swaps(list + 9);  swaps(list + 10); swaps(list + 11);
+        swaps(list + 12); swaps(list + 13); swaps(list + 14); swaps(list + 15);
+        list += 16;
+        count -= 16;
+    }
+    if (count != 0) {
+        do {
+            swaps(list);
             list++;
         } while (--count != 0);
     }

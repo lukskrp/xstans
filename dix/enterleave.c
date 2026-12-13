@@ -1269,7 +1269,7 @@ CoreFocusPointerRootNoneSwitch(DeviceIntPtr dev,
                                WindowPtr B,     /* NoneWin or PointerRootWin */
                                int mode)
 {
-    DIX_FOR_EACH_SCREEN_XINERAMA({
+    DIX_FOR_EACH_SCREEN({
         CoreFocusPointerRootNoneSwitchScr(walkScreen, dev, A, B, mode);
     });
 }
@@ -1323,7 +1323,7 @@ CoreFocusToPointerRootOrNone(DeviceIntPtr dev, WindowPtr A,
     /* NullWindow means we include the root window */
     CoreFocusOutEvents(dev, A, NullWindow, mode, NotifyNonlinearVirtual);
 
-    DIX_FOR_EACH_SCREEN_XINERAMA({
+    DIX_FOR_EACH_SCREEN({
         CoreFocusToPointerRootOrNoneScr(walkScreen, dev, A, B, mode);
     });
 }
@@ -1365,7 +1365,7 @@ CoreFocusFromPointerRootOrNone(DeviceIntPtr dev,
                                WindowPtr A,   /* PointerRootWin or NoneWin */
                                WindowPtr B, int mode)
 {
-    DIX_FOR_EACH_SCREEN_XINERAMA({
+    DIX_FOR_EACH_SCREEN({
         CoreFocusFromPointerRootOrNoneScr(walkScreen, dev, A, B, mode);
     });
 
@@ -1443,7 +1443,7 @@ DeviceFocusEvents(DeviceIntPtr dev, WindowPtr from, WindowPtr to, int mode)
                                      NotifyPointer);
             }
             /* Notify all the roots */
-            DIX_FOR_EACH_SCREEN_XINERAMA({
+            DIX_FOR_EACH_SCREEN({
                 DeviceFocusEvent(dev, XI_FocusOut, mode, out, walkScreen->root);
             });
         }
@@ -1461,7 +1461,7 @@ DeviceFocusEvents(DeviceIntPtr dev, WindowPtr from, WindowPtr to, int mode)
         }
 
         /* Notify all the roots */
-        DIX_FOR_EACH_SCREEN_XINERAMA({
+        DIX_FOR_EACH_SCREEN({
             DeviceFocusEvent(dev, XI_FocusIn, mode, in, walkScreen->root);
         });
 
@@ -1481,7 +1481,7 @@ DeviceFocusEvents(DeviceIntPtr dev, WindowPtr from, WindowPtr to, int mode)
                                      NotifyPointer);
             }
 
-            DIX_FOR_EACH_SCREEN_XINERAMA({
+            DIX_FOR_EACH_SCREEN({
                 DeviceFocusEvent(dev, XI_FocusOut, mode, out, walkScreen->root);
             });
 

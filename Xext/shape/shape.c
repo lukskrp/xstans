@@ -41,7 +41,6 @@ in this Software without prior written authorization from The Open Group.
 #include "dix/window_priv.h"
 #include "include/misc.h"
 #include "miext/extinit_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "os.h"
 #include "windowstr.h"
@@ -308,30 +307,7 @@ ProcShapeRectangles(ClientPtr client)
     X_REQUEST_FIELD_CARD16(yOff);
     X_REQUEST_REST_CARD16();
 
-#ifdef XINERAMA
-    if (PanoramiXIsDisabled()) {
-        return ShapeRectangles(client, stuff);
-    }
-
-    PanoramiXRes *win;
-    int result;
-
-    result = dixLookupResourceByType((void **) &win, stuff->dest, XRT_WINDOW,
-                                     client, DixWriteAccess);
-    if (result != Success)
-        return result;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->dest = win->info[walkScreenIdx].id;
-        result = ShapeRectangles(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-#else
     return ShapeRectangles(client, stuff);
-#endif
 }
 
 static int
@@ -407,41 +383,7 @@ ProcShapeMask(ClientPtr client)
     X_REQUEST_FIELD_CARD16(yOff);
     X_REQUEST_FIELD_CARD32(src);
 
-#ifdef XINERAMA
-    if (PanoramiXIsDisabled()) {
-        return ShapeMask(client, stuff);
-    }
-
-    PanoramiXRes *win, *pmap;
-    int result;
-
-    result = dixLookupResourceByType((void **) &win, stuff->dest, XRT_WINDOW,
-                                     client, DixWriteAccess);
-    if (result != Success)
-        return result;
-
-    if (stuff->src != None) {
-        result = dixLookupResourceByType((void **) &pmap, stuff->src,
-                                         XRT_PIXMAP, client, DixReadAccess);
-        if (result != Success)
-            return result;
-    }
-    else
-        pmap = NULL;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->dest = win->info[walkScreenIdx].id;
-        if (pmap)
-            stuff->src = pmap->info[walkScreenIdx].id;
-        result = ShapeMask(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-#else
     return ShapeMask(client, stuff);
-#endif
 }
 
 static int
@@ -538,36 +480,7 @@ ProcShapeCombine(ClientPtr client)
     X_REQUEST_FIELD_CARD16(yOff);
     X_REQUEST_FIELD_CARD32(src);
 
-#ifdef XINERAMA
-    if (PanoramiXIsDisabled()) {
-        return ShapeCombine(client, stuff);
-    }
-
-    PanoramiXRes *win, *win2;
-    int result;
-
-    result = dixLookupResourceByType((void **) &win, stuff->dest, XRT_WINDOW,
-                                     client, DixWriteAccess);
-    if (result != Success)
-        return result;
-
-    result = dixLookupResourceByType((void **) &win2, stuff->src, XRT_WINDOW,
-                                     client, DixReadAccess);
-    if (result != Success)
-        return result;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->dest = win->info[walkScreenIdx].id;
-        stuff->src = win2->info[walkScreenIdx].id;
-        result = ShapeCombine(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-#else
     return ShapeCombine(client, stuff);
-#endif
 }
 
 static int
@@ -610,30 +523,7 @@ ProcShapeOffset(ClientPtr client)
     X_REQUEST_FIELD_CARD16(yOff);
     X_REQUEST_FIELD_CARD16(yOff);
 
-#ifdef XINERAMA
-    PanoramiXRes *win;
-    int result;
-
-    if (PanoramiXIsDisabled()) {
-        return ShapeOffset(client, stuff);
-    }
-
-    result = dixLookupResourceByType((void **) &win, stuff->dest, XRT_WINDOW,
-                                     client, DixWriteAccess);
-    if (result != Success)
-        return result;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->dest = win->info[walkScreenIdx].id;
-        result = ShapeOffset(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-#else
     return ShapeOffset(client, stuff);
-#endif
 }
 
 static int
@@ -1000,6 +890,6 @@ ShapeExtensionInit(void)
                                  ProcShapeDispatch, ProcShapeDispatch,
                                  NULL, StandardMinorOpcode))) {
         ShapeEventBase = extEntry->eventBase;
-        EventSwapVector[ShapeEventBase] = ShapeSwapNotifyEvent;
+        EventSwapVector[ShapeEventBase] = EventNoSwap;
     }
 }

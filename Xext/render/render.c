@@ -41,7 +41,6 @@
 #include "include/misc.h"
 #include "miext/extinit_priv.h"
 #include "os/osdep.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "os.h"
 #include "dixstruct.h"
@@ -58,7 +57,6 @@
 #include "protocol-versions.h"
 
 Bool noRenderExtension = FALSE;
-Bool usePanoramiX = FALSE;
 
 static int ProcRenderQueryVersion(ClientPtr pClient);
 static int ProcRenderQueryPictFormats(ClientPtr pClient);
@@ -104,9 +102,6 @@ typedef struct _RenderClient {
 
 #define GetRenderClient(pClient) ((RenderClientPtr)dixLookupPrivate(&(pClient)->devPrivates, RenderClientPrivateKey))
 
-#ifdef XINERAMA
-RESTYPE XRT_PICTURE;
-#endif /* XINERAMA */
 
 void
 RenderExtensionInit(void)
@@ -127,10 +122,6 @@ RenderExtensionInit(void)
     if (!extEntry)
         return;
     RenderErrBase = extEntry->errorBase;
-#ifdef XINERAMA
-    if (XRT_PICTURE)
-        SetResourceTypeErrorValue(XRT_PICTURE, RenderErrBase + BadPicture);
-#endif /* XINERAMA */
     SetResourceTypeErrorValue(PictureType, RenderErrBase + BadPicture);
     SetResourceTypeErrorValue(PictFormatType, RenderErrBase + BadPictFormat);
     SetResourceTypeErrorValue(GlyphSetType, RenderErrBase + BadGlyphSet);
@@ -1856,659 +1847,6 @@ swapStops(void *stuff, int num)
     }
 }
 
-#ifdef XINERAMA
-#define VERIFY_XIN_PICTURE(pPicture, pid, client, mode) {\
-    int rc = dixLookupResourceByType((void **)&(pPicture), (pid),\
-                                     XRT_PICTURE, (client), (mode));\
-    if (rc != Success)\
-	return rc;\
-}
-
-#define VERIFY_XIN_ALPHA(pPicture, pid, client, mode) {\
-    if ((pid) == None) \
-	(pPicture) = 0; \
-    else { \
-	VERIFY_XIN_PICTURE((pPicture), (pid), (client), (mode)); \
-    } \
-} \
-
-static int
-PanoramiXRenderCreatePicture(ClientPtr client, xRenderCreatePictureReq *stuff)
-{
-    PanoramiXRes *refDraw, *newPict;
-    int result;
-
-    result = dixLookupResourceByClass((void **) &refDraw, stuff->drawable,
-                                      XRC_DRAWABLE, client, DixWriteAccess);
-    if (result != Success)
-        return (result == BadValue) ? BadDrawable : result;
-    if (!(newPict = calloc(1, sizeof(PanoramiXRes))))
-        return BadAlloc;
-    newPict->type = XRT_PICTURE;
-    panoramix_setup_ids(newPict, client, stuff->pid);
-
-    if (refDraw->type == XRT_WINDOW &&
-        stuff->drawable == dixGetMasterScreen()->root->drawable.id) {
-        newPict->u.pict.root = TRUE;
-    }
-    else
-        newPict->u.pict.root = FALSE;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->pid = newPict->info[walkScreenIdx].id;
-        stuff->drawable = refDraw->info[walkScreenIdx].id;
-        result = SingleRenderCreatePicture(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    if (result == Success)
-        AddResource(newPict->info[0].id, XRT_PICTURE, newPict);
-    else
-        free(newPict);
-
-    return result;
-}
-
-static int
-PanoramiXRenderChangePicture(ClientPtr client, xRenderChangePictureReq *stuff, Picture pictID)
-{
-    PanoramiXRes *pict;
-    int result = Success;
-
-    VERIFY_XIN_PICTURE(pict, pictID, client, DixWriteAccess);
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        result = SingleRenderChangePicture(client, stuff, pict->info[walkScreenIdx].id);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-static int
-PanoramiXRenderSetPictureClipRectangles(ClientPtr client,
-                                        xRenderSetPictureClipRectanglesReq *stuff,
-                                        Picture pictID)
-{
-    int result = Success;
-    PanoramiXRes *pict;
-
-    VERIFY_XIN_PICTURE(pict, pictID, client, DixWriteAccess);
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        result = SingleRenderSetPictureClipRectangles(client, stuff, pict->info[walkScreenIdx].id);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-static int
-PanoramiXRenderSetPictureTransform(ClientPtr client, xRenderSetPictureTransformReq *stuff)
-{
-    int result = Success;
-    PanoramiXRes *pict;
-
-    VERIFY_XIN_PICTURE(pict, stuff->picture, client, DixWriteAccess);
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->picture = pict->info[walkScreenIdx].id;
-        result = SingleRenderSetPictureTransform(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-static int
-PanoramiXRenderSetPictureFilter(ClientPtr client, xRenderSetPictureFilterReq *stuff)
-{
-    int result = Success;
-    PanoramiXRes *pict;
-
-    VERIFY_XIN_PICTURE(pict, stuff->picture, client, DixWriteAccess);
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->picture = pict->info[walkScreenIdx].id;
-        result = SingleRenderSetPictureFilter(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-static int
-PanoramiXRenderFreePicture(ClientPtr client)
-{
-    PanoramiXRes *pict;
-    int result = Success;
-
-    REQUEST(xRenderFreePictureReq);
-
-    client->errorValue = stuff->picture;
-
-    VERIFY_XIN_PICTURE(pict, stuff->picture, client, DixDestroyAccess);
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->picture = pict->info[walkScreenIdx].id;
-        result = SingleRenderFreePicture(client);
-        if (result != Success)
-            break;
-    });
-
-    /* Since ProcRenderFreePicture is using FreeResource, it will free
-       our resource for us on the last pass through the loop above */
-
-    return result;
-}
-
-static int
-PanoramiXRenderComposite(ClientPtr client, xRenderCompositeReq *orig_req)
-{
-    PanoramiXRes *src, *msk, *dst;
-    int result = Success;
-    xRenderCompositeReq orig = *orig_req;
-
-    VERIFY_XIN_PICTURE(src, orig.src, client, DixReadAccess);
-    VERIFY_XIN_ALPHA(msk, orig.mask, client, DixReadAccess);
-    VERIFY_XIN_PICTURE(dst, orig.dst, client, DixWriteAccess);
-
-    xRenderCompositeReq sub_req = orig;
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        sub_req.src = src->info[walkScreenIdx].id;
-        if (src->u.pict.root) {
-            sub_req.xSrc = orig.xSrc - walkScreen->x;
-            sub_req.ySrc = orig.ySrc - walkScreen->y;
-        }
-        sub_req.dst = dst->info[walkScreenIdx].id;
-        if (dst->u.pict.root) {
-            sub_req.xDst = orig.xDst - walkScreen->x;
-            sub_req.yDst = orig.yDst - walkScreen->y;
-        }
-        if (msk) {
-            sub_req.mask = msk->info[walkScreenIdx].id;
-            if (msk->u.pict.root) {
-                sub_req.xMask = orig.xMask - walkScreen->x;
-                sub_req.yMask = orig.yMask - walkScreen->y;
-            }
-        }
-        result = SingleRenderComposite(client, &sub_req);
-        if (result != Success)
-            break;
-    });
-
-    return result;
-}
-
-static int
-PanoramiXRenderCompositeGlyphs(ClientPtr client, xRenderCompositeGlyphsReq *stuff)
-{
-    PanoramiXRes *src, *dst;
-    int result = Success;
-
-    xGlyphElt origElt, *elt;
-    INT16 xSrc, ySrc;
-
-    VERIFY_XIN_PICTURE(src, stuff->src, client, DixReadAccess);
-    VERIFY_XIN_PICTURE(dst, stuff->dst, client, DixWriteAccess);
-
-    if (client->req_len << 2 >= (sizeof(xRenderCompositeGlyphsReq) +
-                                 sizeof(xGlyphElt))) {
-        elt = (xGlyphElt *) (stuff + 1);
-        origElt = *elt;
-        xSrc = stuff->xSrc;
-        ySrc = stuff->ySrc;
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            stuff->src = src->info[walkScreenIdx].id;
-            if (src->u.pict.root) {
-                stuff->xSrc = xSrc - walkScreen->x;
-                stuff->ySrc = ySrc - walkScreen->y;
-            }
-            stuff->dst = dst->info[walkScreenIdx].id;
-            if (dst->u.pict.root) {
-                elt->deltax = origElt.deltax - walkScreen->x;
-                elt->deltay = origElt.deltay - walkScreen->y;
-            }
-            result = SingleRenderCompositeGlyphs(client, stuff);
-            if (result != Success)
-                break;
-        });
-    }
-
-    return result;
-}
-
-static int
-PanoramiXRenderFillRectangles(ClientPtr client, xRenderFillRectanglesReq *stuff)
-{
-    PanoramiXRes *dst;
-    int result = Success;
-    char *extra;
-    int extra_len;
-
-    VERIFY_XIN_PICTURE(dst, stuff->dst, client, DixWriteAccess);
-    extra_len = (client->req_len << 2) - sizeof(xRenderFillRectanglesReq);
-    if (extra_len && (extra = calloc(1, extra_len))) {
-        memcpy(extra, stuff + 1, extra_len);
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            if (walkScreenIdx) /* skip screen #0 */
-                memcpy(stuff + 1, extra, extra_len);
-            if (dst->u.pict.root) {
-                int x_off = walkScreen->x;
-                int y_off = walkScreen->y;
-
-                if (x_off || y_off) {
-                    xRectangle *rects = (xRectangle *) (stuff + 1);
-                    int i = extra_len / sizeof(xRectangle);
-
-                    while (i--) {
-                        rects->x -= x_off;
-                        rects->y -= y_off;
-                        rects++;
-                    }
-                }
-            }
-            stuff->dst = dst->info[walkScreenIdx].id;
-            result = SingleRenderFillRectangles(client, stuff);
-            if (result != Success)
-                break;
-        });
-
-        free(extra);
-    }
-
-    return result;
-}
-
-static int
-PanoramiXRenderTrapezoids(ClientPtr client, xRenderTrapezoidsReq *stuff)
-{
-    PanoramiXRes *src, *dst;
-    int result = Success;
-
-    char *extra;
-    int extra_len;
-
-    VERIFY_XIN_PICTURE(src, stuff->src, client, DixReadAccess);
-    VERIFY_XIN_PICTURE(dst, stuff->dst, client, DixWriteAccess);
-
-    extra_len = (client->req_len << 2) - sizeof(xRenderTrapezoidsReq);
-
-    if (extra_len && (extra = calloc(1, extra_len))) {
-        memcpy(extra, stuff + 1, extra_len);
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            if (walkScreenIdx) /* skip screen #0 */
-                memcpy(stuff + 1, extra, extra_len);
-            if (dst->u.pict.root) {
-                int x_off = walkScreen->x;
-                int y_off = walkScreen->y;
-
-                if (x_off || y_off) {
-                    xTrapezoid *trap = (xTrapezoid *) (stuff + 1);
-                    int i = extra_len / sizeof(xTrapezoid);
-
-                    while (i--) {
-                        trap->top -= y_off;
-                        trap->bottom -= y_off;
-                        trap->left.p1.x -= x_off;
-                        trap->left.p1.y -= y_off;
-                        trap->left.p2.x -= x_off;
-                        trap->left.p2.y -= y_off;
-                        trap->right.p1.x -= x_off;
-                        trap->right.p1.y -= y_off;
-                        trap->right.p2.x -= x_off;
-                        trap->right.p2.y -= y_off;
-                        trap++;
-                    }
-                }
-            }
-
-            stuff->src = src->info[walkScreenIdx].id;
-            stuff->dst = dst->info[walkScreenIdx].id;
-            result = SingleRenderTrapezoids(client, stuff);
-
-            if (result != Success)
-                break;
-        });
-
-        free(extra);
-    }
-
-    return result;
-}
-
-static int
-PanoramiXRenderTriangles(ClientPtr client, xRenderTrianglesReq *stuff)
-{
-    PanoramiXRes *src, *dst;
-    int result = Success;
-
-    char *extra;
-    int extra_len;
-
-    VERIFY_XIN_PICTURE(src, stuff->src, client, DixReadAccess);
-    VERIFY_XIN_PICTURE(dst, stuff->dst, client, DixWriteAccess);
-
-    extra_len = (client->req_len << 2) - sizeof(xRenderTrianglesReq);
-
-    if (extra_len && (extra = calloc(1, extra_len))) {
-        memcpy(extra, stuff + 1, extra_len);
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            if (walkScreenIdx) /* skip screen #0 */
-                memcpy(stuff + 1, extra, extra_len);
-            if (dst->u.pict.root) {
-                int x_off = walkScreen->x;
-                int y_off = walkScreen->y;
-
-                if (x_off || y_off) {
-                    xTriangle *tri = (xTriangle *) (stuff + 1);
-                    int i = extra_len / sizeof(xTriangle);
-
-                    while (i--) {
-                        tri->p1.x -= x_off;
-                        tri->p1.y -= y_off;
-                        tri->p2.x -= x_off;
-                        tri->p2.y -= y_off;
-                        tri->p3.x -= x_off;
-                        tri->p3.y -= y_off;
-                        tri++;
-                    }
-                }
-            }
-
-            stuff->src = src->info[walkScreenIdx].id;
-            stuff->dst = dst->info[walkScreenIdx].id;
-            result = SingleRenderTriangles(client, stuff);
-
-            if (result != Success)
-                break;
-        });
-
-        free(extra);
-    }
-
-    return result;
-}
-
-static int
-PanoramiXRenderTriStrip(ClientPtr client, xRenderTriStripReq *stuff)
-{
-    PanoramiXRes *src, *dst;
-    int result = Success;
-
-    char *extra;
-    int extra_len;
-
-    VERIFY_XIN_PICTURE(src, stuff->src, client, DixReadAccess);
-    VERIFY_XIN_PICTURE(dst, stuff->dst, client, DixWriteAccess);
-
-    extra_len = (client->req_len << 2) - sizeof(xRenderTriStripReq);
-
-    if (extra_len && (extra = calloc(1, extra_len))) {
-        memcpy(extra, stuff + 1, extra_len);
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            if (walkScreenIdx) /* skip screen #0 */
-                memcpy(stuff + 1, extra, extra_len);
-            if (dst->u.pict.root) {
-                int x_off = walkScreen->x;
-                int y_off = walkScreen->y;
-
-                if (x_off || y_off) {
-                    xPointFixed *fixed = (xPointFixed *) (stuff + 1);
-                    int i = extra_len / sizeof(xPointFixed);
-
-                    while (i--) {
-                        fixed->x -= x_off;
-                        fixed->y -= y_off;
-                        fixed++;
-                    }
-                }
-            }
-
-            stuff->src = src->info[walkScreenIdx].id;
-            stuff->dst = dst->info[walkScreenIdx].id;
-            result = SingleRenderTriStrip(client, stuff);
-
-            if (result != Success)
-                break;
-        });
-
-        free(extra);
-    }
-
-    return result;
-}
-
-static int
-PanoramiXRenderTriFan(ClientPtr client, xRenderTriFanReq *stuff)
-{
-    PanoramiXRes *src, *dst;
-    int result = Success;
-    char *extra;
-    int extra_len;
-
-    VERIFY_XIN_PICTURE(src, stuff->src, client, DixReadAccess);
-    VERIFY_XIN_PICTURE(dst, stuff->dst, client, DixWriteAccess);
-
-    extra_len = (client->req_len << 2) - sizeof(xRenderTriFanReq);
-
-    if (extra_len && (extra = calloc(1, extra_len))) {
-        memcpy(extra, stuff + 1, extra_len);
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            if (walkScreenIdx) /* skip screen #0 */
-                memcpy(stuff + 1, extra, extra_len);
-            if (dst->u.pict.root) {
-                int x_off = walkScreen->x;
-                int y_off = walkScreen->y;
-
-                if (x_off || y_off) {
-                    xPointFixed *fixed = (xPointFixed *) (stuff + 1);
-                    int i = extra_len / sizeof(xPointFixed);
-
-                    while (i--) {
-                        fixed->x -= x_off;
-                        fixed->y -= y_off;
-                        fixed++;
-                    }
-                }
-            }
-
-            stuff->src = src->info[walkScreenIdx].id;
-            stuff->dst = dst->info[walkScreenIdx].id;
-            result = SingleRenderTriFan(client, stuff);
-
-            if (result != Success)
-                break;
-        });
-
-        free(extra);
-    }
-
-    return result;
-}
-
-static int
-PanoramiXRenderAddTraps(ClientPtr client, xRenderAddTrapsReq *stuff)
-{
-    PanoramiXRes *picture;
-    int result = Success;
-    char *extra;
-    int extra_len;
-    INT16 x_off, y_off;
-
-    VERIFY_XIN_PICTURE(picture, stuff->picture, client, DixWriteAccess);
-    extra_len = (client->req_len << 2) - sizeof(xRenderAddTrapsReq);
-    if (extra_len && (extra = calloc(1, extra_len))) {
-        memcpy(extra, stuff + 1, extra_len);
-        x_off = stuff->xOff;
-        y_off = stuff->yOff;
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            if (walkScreenIdx) /* skip screen #0 */
-                memcpy(stuff + 1, extra, extra_len);
-            stuff->picture = picture->info[walkScreenIdx].id;
-
-            if (picture->u.pict.root) {
-                stuff->xOff = x_off + walkScreen->x;
-                stuff->yOff = y_off + walkScreen->y;
-            }
-            result = SingleRenderAddTraps(client, stuff);
-            if (result != Success)
-                break;
-        });
-
-        free(extra);
-    }
-
-    return result;
-}
-
-static int
-PanoramiXRenderCreateSolidFill(ClientPtr client, xRenderCreateSolidFillReq *stuff)
-{
-    PanoramiXRes *newPict;
-    int result = Success;
-
-    if (!(newPict = calloc(1, sizeof(PanoramiXRes))))
-        return BadAlloc;
-
-    newPict->type = XRT_PICTURE;
-    panoramix_setup_ids(newPict, client, stuff->pid);
-    newPict->u.pict.root = FALSE;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->pid = newPict->info[walkScreenIdx].id;
-        result = SingleRenderCreateSolidFill(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    if (result == Success)
-        AddResource(newPict->info[0].id, XRT_PICTURE, newPict);
-    else
-        free(newPict);
-
-    return result;
-}
-
-static int
-PanoramiXRenderCreateLinearGradient(ClientPtr client,
-                                    xRenderCreateLinearGradientReq *stuff)
-{
-    PanoramiXRes *newPict;
-    int result = Success;
-
-    if (!(newPict = calloc(1, sizeof(PanoramiXRes))))
-        return BadAlloc;
-
-    newPict->type = XRT_PICTURE;
-    panoramix_setup_ids(newPict, client, stuff->pid);
-    newPict->u.pict.root = FALSE;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->pid = newPict->info[walkScreenIdx].id;
-        result = SingleRenderCreateLinearGradient(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    if (result == Success)
-        AddResource(newPict->info[0].id, XRT_PICTURE, newPict);
-    else
-        free(newPict);
-
-    return result;
-}
-
-static int
-PanoramiXRenderCreateRadialGradient(ClientPtr client,
-                                    xRenderCreateRadialGradientReq *stuff)
-{
-    PanoramiXRes *newPict;
-    int result = Success;
-
-    if (!(newPict = calloc(1, sizeof(PanoramiXRes))))
-        return BadAlloc;
-
-    newPict->type = XRT_PICTURE;
-    panoramix_setup_ids(newPict, client, stuff->pid);
-    newPict->u.pict.root = FALSE;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->pid = newPict->info[walkScreenIdx].id;
-        result = SingleRenderCreateRadialGradient(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    if (result == Success)
-        AddResource(newPict->info[0].id, XRT_PICTURE, newPict);
-    else
-        free(newPict);
-
-    return result;
-}
-
-static int
-PanoramiXRenderCreateConicalGradient(ClientPtr client,
-                                     xRenderCreateConicalGradientReq *stuff)
-{
-    PanoramiXRes *newPict;
-    int result = Success;
-
-    if (!(newPict = calloc(1, sizeof(PanoramiXRes))))
-        return BadAlloc;
-
-    newPict->type = XRT_PICTURE;
-    panoramix_setup_ids(newPict, client, stuff->pid);
-    newPict->u.pict.root = FALSE;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        stuff->pid = newPict->info[walkScreenIdx].id;
-        result = SingleRenderCreateConicalGradient(client, stuff);
-        if (result != Success)
-            break;
-    });
-
-    if (result == Success)
-        AddResource(newPict->info[0].id, XRT_PICTURE, newPict);
-    else
-        free(newPict);
-
-    return result;
-}
-
-void
-PanoramiXRenderInit(void)
-{
-    XRT_PICTURE = CreateNewResourceType(XineramaDeleteResource,
-                                        "XineramaPicture");
-    if (RenderErrBase)
-        SetResourceTypeErrorValue(XRT_PICTURE, RenderErrBase + BadPicture);
-
-    usePanoramiX = TRUE;
-}
-
-void
-PanoramiXRenderReset(void)
-{
-    RenderErrBase = 0;
-    usePanoramiX = FALSE;
-}
-
-#endif /* XINERAMA */
 
 static int
 ProcRenderCreatePicture(ClientPtr client)
@@ -2520,12 +1858,7 @@ ProcRenderCreatePicture(ClientPtr client)
     X_REQUEST_FIELD_CARD32(mask);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderCreatePicture(client, stuff)
-                         : SingleRenderCreatePicture(client, stuff));
-#else
     return SingleRenderCreatePicture(client, stuff);
-#endif
 }
 
 static int
@@ -2536,12 +1869,7 @@ ProcRenderChangePicture(ClientPtr client)
     X_REQUEST_FIELD_CARD32(mask);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderChangePicture(client, stuff, stuff->picture)
-                         : SingleRenderChangePicture(client, stuff, stuff->picture));
-#else
     return SingleRenderChangePicture(client, stuff, stuff->picture);
-#endif
 }
 
 static int
@@ -2553,12 +1881,7 @@ ProcRenderSetPictureClipRectangles(ClientPtr client)
     X_REQUEST_FIELD_CARD16(yOrigin);
     X_REQUEST_REST_CARD16();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderSetPictureClipRectangles(client, stuff, stuff->picture)
-                         : SingleRenderSetPictureClipRectangles(client, stuff, stuff->picture));
-#else
     return SingleRenderSetPictureClipRectangles(client, stuff, stuff->picture);
-#endif
 }
 
 static int
@@ -2567,12 +1890,7 @@ ProcRenderFreePicture(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xRenderFreePictureReq);
     X_REQUEST_FIELD_CARD32(picture);
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderFreePicture(client)
-                         : SingleRenderFreePicture(client));
-#else
     return SingleRenderFreePicture(client);
-#endif
 }
 
 static int
@@ -2591,12 +1909,7 @@ ProcRenderComposite(ClientPtr client)
     X_REQUEST_FIELD_CARD16(width);
     X_REQUEST_FIELD_CARD16(height);
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderComposite(client, stuff)
-                         : SingleRenderComposite(client, stuff));
-#else
     return SingleRenderComposite(client, stuff);
-#endif
 }
 
 static int
@@ -2610,12 +1923,7 @@ ProcRenderTrapezoids(ClientPtr client)
     X_REQUEST_FIELD_CARD16(ySrc);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderTrapezoids(client, stuff)
-                         : SingleRenderTrapezoids(client, stuff));
-#else
     return SingleRenderTrapezoids(client, stuff);
-#endif
 }
 
 static int
@@ -2629,12 +1937,7 @@ ProcRenderTriangles(ClientPtr client)
     X_REQUEST_FIELD_CARD16(ySrc);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderTriangles(client, stuff)
-                         : SingleRenderTriangles(client, stuff));
-#else
     return SingleRenderTriangles(client, stuff);
-#endif
 }
 
 static int
@@ -2648,12 +1951,7 @@ ProcRenderTriStrip(ClientPtr client)
     X_REQUEST_FIELD_CARD16(ySrc);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderTriStrip(client, stuff)
-                         : SingleRenderTriStrip(client, stuff));
-#else
     return SingleRenderTriStrip(client, stuff);
-#endif
 }
 
 static int
@@ -2667,12 +1965,7 @@ ProcRenderTriFan(ClientPtr client)
     X_REQUEST_FIELD_CARD16(ySrc);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderTriFan(client, stuff)
-                         : SingleRenderTriFan(client, stuff));
-#else
     return SingleRenderTriFan(client, stuff);
-#endif
 }
 
 static int
@@ -2749,12 +2042,7 @@ ProcRenderCompositeGlyphs(ClientPtr client)
         }
     }
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderCompositeGlyphs(client, stuff)
-                         : SingleRenderCompositeGlyphs(client, stuff));
-#else
     return SingleRenderCompositeGlyphs(client, stuff);
-#endif
 }
 
 static int
@@ -2768,12 +2056,7 @@ ProcRenderFillRectangles(ClientPtr client)
     X_REQUEST_FIELD_CARD16(color.alpha);
     X_REQUEST_REST_CARD16();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderFillRectangles(client, stuff)
-                         : SingleRenderFillRectangles(client, stuff));
-#else
     return SingleRenderFillRectangles(client, stuff);
-#endif
 }
 
 static int
@@ -2791,12 +2074,7 @@ ProcRenderSetPictureTransform(ClientPtr client)
     X_REQUEST_FIELD_CARD32(transform.matrix32);
     X_REQUEST_FIELD_CARD32(transform.matrix33);
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderSetPictureTransform(client, stuff)
-                         : SingleRenderSetPictureTransform(client, stuff));
-#else
     return SingleRenderSetPictureTransform(client, stuff);
-#endif
 }
 
 static int
@@ -2822,12 +2100,7 @@ ProcRenderSetPictureFilter(ClientPtr client)
         SwapLongs(params, nparams);
     }
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderSetPictureFilter(client, stuff)
-                         : SingleRenderSetPictureFilter(client, stuff));
-#else
     return SingleRenderSetPictureFilter(client, stuff);
-#endif
 }
 
 static int
@@ -2839,12 +2112,7 @@ ProcRenderAddTraps(ClientPtr client)
     X_REQUEST_FIELD_CARD16(yOff);
     X_REQUEST_REST_CARD32();
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderAddTraps(client, stuff)
-                         : SingleRenderAddTraps(client, stuff));
-#else
     return SingleRenderAddTraps(client, stuff);
-#endif
 }
 
 static int
@@ -2857,12 +2125,7 @@ ProcRenderCreateSolidFill(ClientPtr client)
     X_REQUEST_FIELD_CARD16(color.green);
     X_REQUEST_FIELD_CARD16(color.blue);
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderCreateSolidFill(client, stuff)
-                         : SingleRenderCreateSolidFill(client, stuff));
-#else
     return SingleRenderCreateSolidFill(client, stuff);
-#endif
 }
 
 static int
@@ -2886,12 +2149,7 @@ ProcRenderCreateLinearGradient(ClientPtr client)
         swapStops(stuff + 1, stuff->nStops);
     }
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderCreateLinearGradient(client, stuff)
-                         : SingleRenderCreateLinearGradient(client, stuff));
-#else
     return SingleRenderCreateLinearGradient(client, stuff);
-#endif
 }
 
 static int
@@ -2917,12 +2175,7 @@ ProcRenderCreateRadialGradient(ClientPtr client)
         swapStops(stuff + 1, stuff->nStops);
     }
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderCreateRadialGradient(client, stuff)
-                         : SingleRenderCreateRadialGradient(client, stuff));
-#else
     return SingleRenderCreateRadialGradient(client, stuff);
-#endif
 }
 
 static int
@@ -2945,10 +2198,5 @@ ProcRenderCreateConicalGradient(ClientPtr client)
         swapStops(stuff + 1, stuff->nStops);
     }
 
-#ifdef XINERAMA
-    return (usePanoramiX ? PanoramiXRenderCreateConicalGradient(client, stuff)
-                         : SingleRenderCreateConicalGradient(client, stuff));
-#else
     return SingleRenderCreateConicalGradient(client, stuff);
-#endif
 }

@@ -227,6 +227,45 @@ bswap_test(void)
     assert(result_64 == expect_64);
 }
 
+static void
+xstans_dispatch_table_test(void)
+{
+    xstans_request_proc_t copy[256];
+    ClientRec client = { 0 };
+    xReq noop_req = {
+        .reqType = X_NoOperation,
+        .length = 1,
+    };
+
+    /* CoreProcVector covers opcodes 0..127 and is read-only (.data.rel.ro) */
+    assert(CoreProcVector[0] == ProcBadRequest);
+    assert(dixGetRequestProc(0) == ProcBadRequest);
+    assert(dixGetRequestProc(X_NoOperation) == CoreProcVector[X_NoOperation]);
+    assert(dixGetRequestProc(X_NoOperation) != ProcBadRequest);
+
+    /* Unregistered extension opcode falls back to ProcBadRequest */
+    assert(dixGetRequestProc(255) == ProcBadRequest);
+
+    /* dixCopyRequestVector mirrors CoreProcVector and fills empty extensions */
+    dixCopyRequestVector(copy);
+    for (unsigned int i = 0; i < 128; i++)
+        assert(copy[i] == CoreProcVector[i]);
+    assert(copy[255] == ProcBadRequest);
+
+    /* dixDispatchRequest dispatches via CoreProcVector when requestVector == NULL */
+    client.requestVector = NULL;
+    client.requestBuffer = &noop_req;
+    client.req_len = 1;
+    client.majorOp = X_NoOperation;
+    assert(dixDispatchRequest(&client) == Success);
+
+    client.majorOp = 0;
+    assert(dixDispatchRequest(&client) == BadRequest);
+
+    client.majorOp = 255;
+    assert(dixDispatchRequest(&client) == BadRequest);
+}
+
 const testfunc_t*
 misc_test(void)
 {
@@ -235,6 +274,7 @@ misc_test(void)
         dix_update_desktop_dimensions,
         dix_request_size_checks,
         bswap_test,
+        xstans_dispatch_table_test,
         NULL,
     };
     return testfuncs;

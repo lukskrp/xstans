@@ -37,8 +37,6 @@ srcs_dix = [
     'screen.c',
     'settings.c',
     'sleepuntil.c',
-    'swaprep.c',
-    'swapreq.c',
     'tables.c',
     'touch.c',
     'window.c',

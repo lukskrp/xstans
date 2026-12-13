@@ -14,7 +14,6 @@
  * config files.
  */
 
-extern bool dixSettingAllowByteSwappedClients;
 extern char *dixSettingSeatId;
 
 #endif

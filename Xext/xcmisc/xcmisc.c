@@ -43,7 +43,6 @@ from The Open Group.
 #include "os.h"
 #include "dixstruct.h"
 #include "extnsionst.h"
-#include "swaprep.h"
 
 static int
 ProcXCMiscGetVersion(ClientPtr client)

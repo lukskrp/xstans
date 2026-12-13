@@ -220,7 +220,7 @@ static void xtest_valuator_request_bounds(void)
 
     /* Enter through the extension's registered request dispatch function;
      * ProcXTestFakeInput remains static and no production test hook is used. */
-    serverClient->requestVector = ProcVector;
+    serverClient->requestVector = NULL;
     serverClient->requestBuffer = (char *) &request;
     serverClient->req_len = request.header.length;
     serverClient->majorOp = xtest_ext->base;
@@ -228,7 +228,7 @@ static void xtest_valuator_request_bounds(void)
     serverClient->swapped = FALSE;
     serverClient->errorValue = 0;
 
-    rc = serverClient->requestVector[xtest_ext->base](serverClient);
+    rc = dixDispatchRequest(serverClient);
     assert(rc == BadValue);
 
     serverClient->requestBuffer = NULL;

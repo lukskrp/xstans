@@ -62,10 +62,6 @@
 #define SERVER_GLX_MAJOR_VERSION		1
 #define SERVER_GLX_MINOR_VERSION		4
 
-/* Xinerama */
-#define SERVER_PANORAMIX_MAJOR_VERSION          1
-#define SERVER_PANORAMIX_MINOR_VERSION		1
-
 /* Present */
 #define SERVER_PRESENT_MAJOR_VERSION            1
 #ifdef DRI3
@@ -85,10 +81,6 @@
 /* Render */
 #define SERVER_RENDER_MAJOR_VERSION		0
 #define SERVER_RENDER_MINOR_VERSION		11
-
-/* RandR Xinerama */
-#define SERVER_RRXINERAMA_MAJOR_VERSION		1
-#define SERVER_RRXINERAMA_MINOR_VERSION		1
 
 /* Screensaver */
 #define SERVER_SAVER_MAJOR_VERSION		1

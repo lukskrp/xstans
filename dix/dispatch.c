@@ -132,7 +132,6 @@ Equipment Corporation.
 #include "os/osdep.h"
 #include "os/probes_priv.h"
 #include "os/screensaver.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 #include "Xext/xfixes/xfixesint.h"
 #include "Xext/xfixes/xfixes_priv.h"
 
@@ -145,8 +144,6 @@ Equipment Corporation.
 #include "extnsionst.h"
 #include "dixfont.h"
 #include "dispatch.h"
-#include "swaprep.h"
-#include "swapreq.h"
 #include "privates.h"
 #include "xace.h"
 #include "inputstr.h"
@@ -560,8 +557,7 @@ Dispatch(void)
                     }
                     if (result == Success) {
                         currentClient = client;
-                        result =
-                            (*client->requestVector[client->majorOp]) (client);
+                        result = dixDispatchRequest(client);
                         currentClient = NULL;
                     }
                 }
@@ -1263,9 +1259,6 @@ ProcQueryFont(ClientPtr client)
         reply->sequenceNumber = client->sequence;
         QueryFont(pFont, reply, nprotoxcistructs);
 
-        if (client->swapped) {
-            SwapFont(reply, TRUE);
-        }
 
         dixWriteToClient(client, rlength, reply);
         free(reply);
@@ -2667,13 +2660,7 @@ ProcAllocNamedColor(ClientPtr client)
     }
 
     /* if PanoramiX is active, and this isn't the master screen, keep radio silence */
-#ifdef XINERAMA
-    if (PanoramiXIsDisabled() || !pcmp->pScreen->myNum)
-        return X_SEND_REPLY_SIMPLE(client, reply);
-    return Success;
-#else
     return X_SEND_REPLY_SIMPLE(client, reply);
-#endif /* XINERAMA */
 }
 
 int
@@ -2715,9 +2702,6 @@ ProcAllocColorCells(ClientPtr client)
             x_rpcbuf_clear(&rpcbuf);
             return rc;
         }
-#ifdef XINERAMA
-        if (PanoramiXIsDisabled() || !pcmp->pScreen->myNum)
-#endif /* XINERAMA */
         {
             xAllocColorCellsReply reply = {
                 .nPixels = npixels,
@@ -2781,9 +2765,6 @@ ProcAllocColorPlanes(ClientPtr client)
             return rc;
         }
 
-#ifdef XINERAMA
-        if (PanoramiXIsDisabled() || !pcmp->pScreen->myNum)
-#endif /* XINERAMA */
         {
             X_REPLY_FIELD_CARD16(nPixels);
             X_REPLY_FIELD_CARD32(redMask);
@@ -2845,10 +2826,6 @@ ProcStoreColors(ClientPtr client)
         if (count % sizeof(xColorItem))
             return BadLength;
         count /= sizeof(xColorItem);
-        if (client->swapped) {
-            for (int i = 0; i < count; i++)
-                SwapColorItem(&((xColorItem *) &stuff[1])[i]);
-        }
         return StoreColors(pcmp, count, (xColorItem *) &stuff[1], client);
     }
     else {
@@ -3722,7 +3699,10 @@ ProcInitialConnection(ClientPtr client)
     if (((*(char *) &whichbyte) && (order == 'B' || order == 'R')) ||
         (!(*(char *) &whichbyte) && (order == 'l' || order == 'r'))) {
         client->swapped = TRUE;
-        SwapConnClientPrefix(prefix);
+        swaps(&prefix->majorVersion);
+        swaps(&prefix->minorVersion);
+        swaps(&prefix->nbytesAuthProto);
+        swaps(&prefix->nbytesAuthString);
     }
     stuff->reqType = 2;
     stuff->length += bytes_to_int32(prefix->nbytesAuthProto) +
@@ -3746,7 +3726,7 @@ static void SendConnSetup(ClientPtr client)
      */
     nClients++;
 
-    client->requestVector = client->swapped ? SwappedProcVector : ProcVector;
+    client->requestVector = NULL;
     client->sequence = 0;
 
     size_t blocksize = 0;
@@ -3765,20 +3745,8 @@ static void SendConnSetup(ClientPtr client)
     /* keep an unswapped copy for the ClientStateCallback */
     xConnSetupPrefix csp2 = csp;
 
-    if (client->swapped) {
-        swaps(&csp.majorVersion);
-        swaps(&csp.minorVersion);
-        swaps(&csp.length);
-    }
-
     dixWriteToClient(client, sizeof(csp), &csp);
-
-    if (client->swapped) {
-        WriteSConnectionInfo(client, ConnectionInfoSize, lConnectionInfo);
-    }
-    else {
-        dixWriteToClient(client, ConnectionInfoSize, lConnectionInfo);
-    }
+    dixWriteToClient(client, ConnectionInfoSize, lConnectionInfo);
     client->clientState = ClientStateRunning;
     if (ClientStateCallback) {
         NewClientInfoRec clientinfo = {
@@ -3802,8 +3770,8 @@ ProcEstablishConnection(ClientPtr client)
 
     const char *reason = NULL;
 
-    if (client->swapped && !dixSettingAllowByteSwappedClients) {
-        reason = "Prohibited client endianness, see the Xserver man page ";
+    if (client->swapped) {
+        reason = "Cross-endian clients are not supported by xstans";
     } else if ((client->req_len << 2) != sz_xReq + sz_xConnClientPrefix +
             pad_to_int32(prefix->nbytesAuthProto) +
             pad_to_int32(prefix->nbytesAuthString))

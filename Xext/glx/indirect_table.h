@@ -48,12 +48,10 @@ struct __glXDispatchInfo {
     const int_fast16_t *dispatch_tree;
 
     /**
-     * Array of protocol decode and dispatch functions index by the opcode
-     * search tree (i.e., \c dispatch_tree).  The first element in each pair
-     * is the non-byte-swapped version, and the second element is the
-     * byte-swapped version.
+     * Array of native-endian protocol decode and dispatch functions indexed by
+     * the opcode search tree (i.e., \c dispatch_tree).
      */
-    const void *(*dispatch_functions)[2];
+    const void *const *dispatch_functions;
 
     /**
      * Pointer to size validation data.  This table is indexed with the same

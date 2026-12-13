@@ -38,14 +38,12 @@ SOFTWARE.
 #include "dix/rpcbuf_priv.h"
 #include "dix/screenint_priv.h"
 #include "dix/server_priv.h"
-#include "dix/swaprep.h"
 #include "include/extinit.h"
 #include "include/misc.h"
 #include "include/gcstruct.h"
 #include "os/auth.h"
 #include "os/io_priv.h"
 #include "os/log_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "scrnintstr.h"
 #include "resource.h"
@@ -1383,9 +1381,6 @@ doPolyText(ClientPtr client, struct poly_text_closure *c)
     if (c->err != Success)
         err = c->err;
     if (err != Success && c->client != serverClient) {
-#ifdef XINERAMA
-        if (PanoramiXIsDisabled() || !c->pGC->pScreen->myNum)
-#endif /* XINERAMA */
             SendErrorToClient(c->client, c->reqType, 0, 0, err);
     }
     if (ClientIsAsleep(client)) {

@@ -64,7 +64,6 @@ SOFTWARE.
 
 #include "inputstr.h"           /* DeviceIntPtr      */
 #include "windowstr.h"          /* window struct     */
-#include "swaprep.h"
 #include "getprop.h"
 
 /***********************************************************************

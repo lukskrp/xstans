@@ -117,9 +117,6 @@ static const ExtensionModule staticExtensions[] = {
 #ifdef CONFIG_NAMESPACE
     {NamespaceExtensionInit, "NAMESPACE", &noNamespaceExtension},
 #endif
-#ifdef XINERAMA
-    {PanoramiXExtensionInit, "XINERAMA", &noPanoramiXExtension},
-#endif /* XINERAMA */
     /* must be before Render to layer DisplayCursor correctly */
     {XFixesExtensionInit, "XFIXES", &noXFixesExtension},
     {RenderExtensionInit, "RENDER", &noRenderExtension},

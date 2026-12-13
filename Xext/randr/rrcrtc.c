@@ -34,7 +34,6 @@
 #include "Xext/randr/randrstr_priv.h"
 #include "Xext/randr/rrdispatch_priv.h"
 
-#include "swaprep.h"
 #include "mipointer.h"
 
 /* xFixed is just `int`, so better check whether it's really 32bit */

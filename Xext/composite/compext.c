@@ -56,9 +56,6 @@
 
 static DevPrivateKeyRec CompositeClientPrivateKeyRec;
 
-#ifdef XINERAMA
-static int compositeUseXinerama = 0;
-#endif
 
 #define CompositeClientPrivateKey (&CompositeClientPrivateKeyRec)
 RESTYPE CompositeClientWindowType;
@@ -471,32 +468,7 @@ ProcCompositeRedirectWindow(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xCompositeRedirectWindowReq);
     X_REQUEST_FIELD_CARD32(window);
 
-#ifdef XINERAMA
-    if (!compositeUseXinerama) {
-        return SingleCompositeRedirectWindow(client, stuff);
-    }
-
-    PanoramiXRes *win;
-    int rc = 0;
-
-    if ((rc = dixLookupResourceByType((void **) &win, stuff->window, XRT_WINDOW,
-                                      client, DixUnknownAccess))) {
-        client->errorValue = stuff->window;
-        return rc;
-    }
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        stuff->window = win->info[walkScreenIdx].id;
-        rc = SingleCompositeRedirectWindow(client, stuff);
-        if (rc != Success) {
-            break;
-        }
-    });
-
-    return rc;
-#else
     return SingleCompositeRedirectWindow(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -505,32 +477,7 @@ ProcCompositeRedirectSubwindows(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xCompositeRedirectSubwindowsReq);
     X_REQUEST_FIELD_CARD32(window);
 
-#ifdef XINERAMA
-    if (!compositeUseXinerama) {
-        return SingleRedirectSubwindows(client, stuff);
-    }
-
-    PanoramiXRes *win;
-    int rc = 0;
-
-    if ((rc = dixLookupResourceByType((void **) &win, stuff->window, XRT_WINDOW,
-                                      client, DixUnknownAccess))) {
-        client->errorValue = stuff->window;
-        return rc;
-    }
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        stuff->window = win->info[walkScreenIdx].id;
-        rc = SingleRedirectSubwindows(client, stuff);
-        if (rc != Success) {
-            break;
-        }
-    });
-
-    return rc;
-#else
     return SingleRedirectSubwindows(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -539,32 +486,7 @@ ProcCompositeUnredirectWindow(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xCompositeUnredirectWindowReq);
     X_REQUEST_FIELD_CARD32(window);
 
-#ifdef XINERAMA
-    if (!compositeUseXinerama) {
-        return SingleCompositeUnredirectWindow(client, stuff);
-    }
-
-    PanoramiXRes *win;
-    int rc = 0;
-
-    if ((rc = dixLookupResourceByType((void **) &win, stuff->window, XRT_WINDOW,
-                                      client, DixUnknownAccess))) {
-        client->errorValue = stuff->window;
-        return rc;
-    }
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        stuff->window = win->info[walkScreenIdx].id;
-        rc = SingleCompositeUnredirectWindow(client, stuff);
-        if (rc != Success) {
-            break;
-        }
-    });
-
-    return rc;
-#else
     return SingleCompositeUnredirectWindow(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -573,32 +495,7 @@ ProcCompositeUnredirectSubwindows(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xCompositeUnredirectSubwindowsReq);
     X_REQUEST_FIELD_CARD32(window);
 
-#ifdef XINERAMA
-    if (!compositeUseXinerama) {
-        return SingleCompositeUnredirectSubwindows(client, stuff);
-    }
-
-    PanoramiXRes *win;
-    int rc = 0;
-
-    if ((rc = dixLookupResourceByType((void **) &win, stuff->window, XRT_WINDOW,
-                                      client, DixUnknownAccess))) {
-        client->errorValue = stuff->window;
-        return rc;
-    }
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        stuff->window = win->info[walkScreenIdx].id;
-        rc = SingleCompositeUnredirectSubwindows(client, stuff);
-        if (rc != Success) {
-            break;
-        }
-    });
-
-    return rc;
-#else
     return SingleCompositeUnredirectSubwindows(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -608,78 +505,7 @@ ProcCompositeNameWindowPixmap(ClientPtr client)
     X_REQUEST_FIELD_CARD32(window);
     X_REQUEST_FIELD_CARD32(pixmap);
 
-#ifdef XINERAMA
-    if (!compositeUseXinerama) {
-        return SingleCompositeNameWindowPixmap(client, stuff);
-    }
-
-    WindowPtr pWin;
-    CompWindowPtr cw;
-    PixmapPtr pPixmap;
-    int rc;
-    PanoramiXRes *win, *newPix;
-
-    if ((rc = dixLookupResourceByType((void **) &win, stuff->window, XRT_WINDOW,
-                                      client, DixUnknownAccess))) {
-        client->errorValue = stuff->window;
-        return rc;
-    }
-
-    LEGAL_NEW_RESOURCE(stuff->pixmap, client);
-
-    if (!(newPix = calloc(1, sizeof(PanoramiXRes)))) {
-        return BadAlloc;
-    }
-
-    newPix->type = XRT_PIXMAP;
-    newPix->u.pix.shared = FALSE;
-    panoramix_setup_ids(newPix, client, stuff->pixmap);
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        rc = dixLookupResourceByType((void **) &pWin, win->info[walkScreenIdx].id,
-                                     X11_RESTYPE_WINDOW, client,
-                                     DixGetAttrAccess);
-        if (rc != Success) {
-            client->errorValue = stuff->window;
-            free(newPix);
-            return rc;
-        }
-
-        if (!pWin->viewable) {
-            free(newPix);
-            return BadMatch;
-        }
-
-        cw = GetCompWindow(pWin);
-        if (!cw) {
-            free(newPix);
-            return BadMatch;
-        }
-
-        pPixmap = (*pWin->drawable.pScreen->GetWindowPixmap) (pWin);
-        if (!pPixmap) {
-            free(newPix);
-            return BadMatch;
-        }
-
-        /* take our reference first: on failure, AddResource() drops it again
-           through the pixmap delete function */
-        ++pPixmap->refcnt;
-
-        if (!AddResource(newPix->info[walkScreenIdx].id, X11_RESTYPE_PIXMAP, (void *) pPixmap)) {
-            free(newPix);
-            return BadAlloc;
-        }
-    });
-
-    if (!AddResource(stuff->pixmap, XRT_PIXMAP, (void *) newPix)) {
-        return BadAlloc;
-    }
-
-    return Success;
-#else
     return SingleCompositeNameWindowPixmap(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -688,98 +514,7 @@ ProcCompositeGetOverlayWindow(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xCompositeGetOverlayWindowReq);
     X_REQUEST_FIELD_CARD32(window);
 
-#ifdef XINERAMA
-    if (!compositeUseXinerama) {
-        return SingleCompositeGetOverlayWindow(client, stuff);
-    }
-
-    WindowPtr pWin;
-    ScreenPtr pScreen;
-    CompOverlayClientPtr pOc;
-    int rc;
-    PanoramiXRes *win, *overlayWin = NULL;
-
-    if ((rc = dixLookupResourceByType((void **) &win, stuff->window, XRT_WINDOW,
-                                      client, DixUnknownAccess))) {
-        client->errorValue = stuff->window;
-        return rc;
-    }
-
-    CompScreenPtr cs = GetCompScreen(dixGetMasterScreen());
-    if (!cs->pOverlayWin) {
-        if (!(overlayWin = calloc(1, sizeof(PanoramiXRes)))) {
-            return BadAlloc;
-        }
-
-        overlayWin->type = XRT_WINDOW;
-        overlayWin->u.win.root = FALSE;
-    }
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        rc = dixLookupResourceByType((void **) &pWin, win->info[walkScreenIdx].id,
-                                     X11_RESTYPE_WINDOW, client,
-                                     DixGetAttrAccess);
-        if (rc != Success) {
-            client->errorValue = stuff->window;
-            free(overlayWin);
-            return rc;
-        }
-        pScreen = pWin->drawable.pScreen;
-
-        /*
-         * Create an OverlayClient structure to mark this client's
-         * interest in the overlay window
-         */
-        pOc = compCreateOverlayClient(pScreen, client);
-        if (pOc == NULL) {
-            free(overlayWin);
-            return BadAlloc;
-        }
-
-        /*
-         * Make sure the overlay window exists
-         */
-        cs = GetCompScreen(pScreen);
-        if (cs->pOverlayWin == NULL) {
-            if (!compCreateOverlayWindow(pScreen)) {
-                FreeResource(pOc->resource, X11_RESTYPE_NONE);
-                free(overlayWin);
-                return BadAlloc;
-            }
-        }
-
-        rc = XaceHookResourceAccess(client,
-                      cs->pOverlayWin->drawable.id,
-                      X11_RESTYPE_WINDOW, cs->pOverlayWin, X11_RESTYPE_NONE, NULL,
-                      DixGetAttrAccess);
-        if (rc != Success) {
-            FreeResource(pOc->resource, X11_RESTYPE_NONE);
-            free(overlayWin);
-            return rc;
-        }
-    });
-
-    if (overlayWin) {
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            cs = GetCompScreen(walkScreen);
-            overlayWin->info[walkScreenIdx].id = cs->pOverlayWin->drawable.id;
-        });
-
-        AddResource(overlayWin->info[0].id, XRT_WINDOW, overlayWin);
-    }
-
-    cs = GetCompScreen(dixGetMasterScreen());
-
-    xCompositeGetOverlayWindowReply reply = {
-        .overlayWin = cs->pOverlayWin->drawable.id
-    };
-
-    X_REPLY_FIELD_CARD32(overlayWin);
-
-    return X_SEND_REPLY_SIMPLE(client, reply);
-#else
     return SingleCompositeGetOverlayWindow(client, stuff);
-#endif /* XINERAMA */
 }
 
 static int
@@ -788,59 +523,6 @@ ProcCompositeReleaseOverlayWindow(ClientPtr client)
     X_REQUEST_HEAD_STRUCT(xCompositeReleaseOverlayWindowReq);
     X_REQUEST_FIELD_CARD32(window);
 
-#ifdef XINERAMA
-    if (!compositeUseXinerama) {
-        return SingleCompositeReleaseOverlayWindow(client, stuff);
-    }
-
-    WindowPtr pWin;
-    CompOverlayClientPtr pOc;
-    PanoramiXRes *win;
-    int rc;
-
-    if ((rc = dixLookupResourceByType((void **) &win, stuff->window, XRT_WINDOW,
-                                      client, DixUnknownAccess))) {
-        client->errorValue = stuff->window;
-        return rc;
-    }
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        if ((rc = dixLookupResourceByType((void **) &pWin, win->info[walkScreenIdx].id,
-                                          XRT_WINDOW, client,
-                                          DixUnknownAccess))) {
-            client->errorValue = stuff->window;
-            return rc;
-        }
-
-        /*
-         * Has client queried a reference to the overlay window
-         * on this screen? If not, generate an error.
-         */
-        pOc = compFindOverlayClient(pWin->drawable.pScreen, client);
-        if (pOc == NULL) {
-            return BadMatch;
-        }
-
-        /* The delete function will free the client structure */
-        FreeResource(pOc->resource, X11_RESTYPE_NONE);
-    });
-
-    return Success;
-#else
     return SingleCompositeReleaseOverlayWindow(client, stuff);
-#endif /* XINERAMA */
 }
 
-#ifdef XINERAMA
-void
-PanoramiXCompositeInit(void)
-{
-    compositeUseXinerama = 1;
-}
-
-void
-PanoramiXCompositeReset(void)
-{
-    compositeUseXinerama = 0;
-}
-#endif /* XINERAMA */

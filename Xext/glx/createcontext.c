@@ -374,9 +374,3 @@ __glXDisp_CreateContextAttribsARB(__GLXclientState * cl, GLbyte * pc)
 
     return Success;
 }
-
-int
-__glXDispSwap_CreateContextAttribsARB(__GLXclientState * cl, GLbyte * pc)
-{
-    return BadRequest;
-}

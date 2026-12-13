@@ -18,7 +18,6 @@
 #include "dix/screenint_priv.h"
 #include "dix/server_priv.h"
 #include "dix/window_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 size_t ConnectionInfoSize = 0;
 
@@ -60,12 +59,6 @@ void dixInitConnectionBlock(void)
 
     x_rpcbuf_t rpcbuf = { 0 };
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        screenInfo.numRoots = 1;
-        rpcbuf = PanoramiXCreateConnectionBlock();
-    } else
-#endif /* XINERAMA */
     {
         screenInfo.numRoots = screenInfo.numScreens;
         rpcbuf = dixBuildConnectionBlock(screenInfo.numScreens);

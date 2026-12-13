@@ -27,7 +27,6 @@
 #include "os.h"
 #include "dixstruct.h"
 #include "extnsionst.h"
-#include "swaprep.h"
 #include "pixmapstr.h"
 #include "windowstr.h"
 #include "gcstruct.h"

@@ -9,7 +9,5 @@
 
 #include <X11/Xproto.h>
 
-void RRSwapScreenChangeNotifyEvent(xEvent *_from, xEvent *_to);
-void RRSwapNotifyEvent(xEvent *from, xEvent *to);
 
 #endif /* _XLIBRE_RANDR_INTERN_H */

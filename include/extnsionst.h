@@ -80,6 +80,9 @@ extern void
 NotImplemented(                 /* FIXME: this may move to another file... */
                   xEvent *, xEvent *) _X_NORETURN;
 
+extern void
+EventNoSwap(xEvent *from, xEvent *to);
+
 extern ExtensionEntry *
 AddExtension(const char * /*name */ ,
              int /*NumEvents */ ,

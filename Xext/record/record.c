@@ -55,7 +55,6 @@ and Jim Haggerty of Metheus.
 #include "dixstruct.h"
 #include "extnsionst.h"
 #include "set.h"
-#include "swaprep.h"
 #include "inputstr.h"
 #include "scrnintstr.h"
 #include "globals.h"
@@ -159,12 +158,12 @@ typedef int (*ProcFunctionPtr) (ClientPtr       /*pClient */
  */
 typedef struct {
 /* ptr to client's proc vector before Record stuck its nose in */
-    ProcFunctionPtr *originalVector;
+    const xstans_request_proc_t *originalVector;
 
 /* proc vector with pointers for recorded requests redirected to the
  * function RecordARequest
  */
-    ProcFunctionPtr recordVector[256];
+    xstans_request_proc_t recordVector[256];
 } RecordClientPrivateRec, *RecordClientPrivatePtr;
 
 static DevPrivateKeyRec RecordClientPrivateKeyRec;
@@ -557,7 +556,9 @@ RecordARequest(ClientPtr client)
     }                           /* end for each context */
     pClientPriv = RecordClientPrivate(client);
     assert(pClientPriv);
-    return (*pClientPriv->originalVector[majorop]) (client);
+    return pClientPriv->originalVector
+        ? (*pClientPriv->originalVector[majorop]) (client)
+        : (*dixGetRequestProc((unsigned char) majorop)) (client);
 }                               /* RecordARequest */
 
 /* RecordAReply
@@ -718,25 +719,6 @@ RecordSendProtocolEvents(RecordClientsAndProtocolPtr pRCAP,
             xEvent swappedEvent;
             xEvent *pEvToRecord = pev;
 
-#ifdef XINERAMA
-            xEvent shiftedEvent;
-
-            if (PanoramiXIsEnabled() &&
-                (pev->u.u.type == MotionNotify ||
-                 pev->u.u.type == ButtonPress ||
-                 pev->u.u.type == ButtonRelease ||
-                 pev->u.u.type == KeyPress || pev->u.u.type == KeyRelease)) {
-                int scr = inputInfo.pointer->spriteInfo->sprite->screen->myNum;
-                ScreenPtr masterScreen = dixGetMasterScreen();
-
-                memcpy(&shiftedEvent, pev, sizeof(xEvent));
-                shiftedEvent.u.keyButtonPointer.rootX +=
-                    screenInfo.screens[scr]->x - masterScreen->x;
-                shiftedEvent.u.keyButtonPointer.rootY +=
-                    screenInfo.screens[scr]->y - masterScreen->y;
-                pEvToRecord = &shiftedEvent;
-            }
-#endif /* XINERAMA */
 
             if (pContext->pRecordingClient->swapped) {
                 (*EventSwapVector[pEvToRecord->u.u.type & 0177])
@@ -879,8 +861,11 @@ RecordInstallHooks(RecordClientsAndProtocolPtr pRCAP, XID oneclient)
                     if (!pClientPriv)
                         return BadAlloc;
                     /* copy old proc vector to new */
-                    memcpy(pClientPriv->recordVector, pClient->requestVector,
-                           sizeof(pClientPriv->recordVector));
+                    if (pClient->requestVector)
+                        memcpy(pClientPriv->recordVector, pClient->requestVector,
+                               sizeof(pClientPriv->recordVector));
+                    else
+                        dixCopyRequestVector(pClientPriv->recordVector);
                     pClientPriv->originalVector = pClient->requestVector;
                     dixSetPrivate(&pClient->devPrivates,
                                   RecordClientPrivateKey, pClientPriv);
@@ -890,9 +875,11 @@ RecordInstallHooks(RecordClientsAndProtocolPtr pRCAP, XID oneclient)
                                                  pIter, &interval))) {
                     unsigned int j;
 
-                    for (j = interval.first; j <= interval.last; j++)
-                        if (pClient)
-                            pClient->requestVector[j] = RecordARequest;
+                    if (pClient) {
+                        RecordClientPrivatePtr pCP = RecordClientPrivate(pClient);
+                        for (j = interval.first; j <= interval.last; j++)
+                            pCP->recordVector[j] = RecordARequest;
+                    }
                 }
             }
         }
@@ -960,8 +947,11 @@ RecordUninstallHooks(RecordClientsAndProtocolPtr pRCAP, XID oneclient)
                 assert(pClient);
                 pClientPriv = RecordClientPrivate(pClient);
                 assert(pClientPriv);
-                memcpy(pClientPriv->recordVector, pClientPriv->originalVector,
-                       sizeof(pClientPriv->recordVector));
+                if (pClientPriv->originalVector)
+                    memcpy(pClientPriv->recordVector, pClientPriv->originalVector,
+                           sizeof(pClientPriv->recordVector));
+                else
+                    dixCopyRequestVector(pClientPriv->recordVector);
 
                 for (c = 0; c < numEnabledContexts; c++) {
                     RecordClientsAndProtocolPtr pOtherRCAP;
@@ -982,7 +972,7 @@ RecordUninstallHooks(RecordClientsAndProtocolPtr pRCAP, XID oneclient)
                             unsigned int j;
 
                             for (j = interval.first; j <= interval.last; j++)
-                                pClient->requestVector[j] = RecordARequest;
+                                pClientPriv->recordVector[j] = RecordARequest;
                         }
                     }
                 }
@@ -2568,29 +2558,11 @@ RecordConnectionSetupInfo(RecordContextPtr pContext, NewClientInfoRec * pci)
     int prefixsize = SIZEOF(xConnSetupPrefix);
     int restsize = pci->prefix->length * 4;
 
-    if (pci->client->swapped) {
-        char *pConnSetup = calloc(1, prefixsize + restsize);
-
-        if (!pConnSetup)
-            return;
-        SwapConnSetupPrefix(pci->prefix, (xConnSetupPrefix *) pConnSetup);
-        SwapConnSetupInfo((char *) pci->setup,
-                          (char *) (pConnSetup + prefixsize));
-        RecordAProtocolElement(pContext, pci->client, XRecordClientStarted,
-                               (void *) pConnSetup, prefixsize + restsize, 0,
-                               0);
-        free(pConnSetup);
-    }
-    else {
-        /* don't alloc and copy as in the swapped case; just send the
-         * data in two pieces
-         */
-        RecordAProtocolElement(pContext, pci->client, XRecordClientStarted,
-                               (void *) pci->prefix, prefixsize, 0, restsize);
-        RecordAProtocolElement(pContext, pci->client, XRecordClientStarted,
-                               (void *) pci->setup, restsize, 0,
-                               /* continuation */ -1);
-    }
+    RecordAProtocolElement(pContext, pci->client, XRecordClientStarted,
+                           (void *) pci->prefix, prefixsize, 0, restsize);
+    RecordAProtocolElement(pContext, pci->client, XRecordClientStarted,
+                           (void *) pci->setup, restsize, 0,
+                           /* continuation */ -1);
 }                               /* RecordConnectionSetupInfo */
 
 /* RecordDeleteContext

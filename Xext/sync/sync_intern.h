@@ -10,7 +10,5 @@
 
 #include <X11/Xproto.h>
 
-void SyncSwapCounterNotifyEvent(xEvent *_from, xEvent *_to);
-void SyncSwapAlarmNotifyEvent(xEvent *_from, xEvent *_to);
 
 #endif /* __XLIBRE_SYNC_INTERN_H */

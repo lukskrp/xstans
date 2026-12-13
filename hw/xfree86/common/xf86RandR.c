@@ -29,7 +29,6 @@
 #include "dix/screen_hooks_priv.h"
 #include "include/extinit.h"
 #include "include/xf86DDC.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "os.h"
 #include "globals.h"
@@ -364,11 +363,6 @@ xf86RandRInit(ScreenPtr pScreen)
 {
     rrScrPrivPtr rp;
     ScrnInfoPtr scrp = xf86ScreenToScrn(pScreen);
-
-    /* XXX disable RandR when using Xinerama */
-    if (PanoramiXIsEnabled()) {
-        return TRUE;
-    }
 
     xf86RandRKey = &xf86RandRKeyRec;
 

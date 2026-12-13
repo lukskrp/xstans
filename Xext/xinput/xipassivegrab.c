@@ -46,7 +46,6 @@
 #include "handlers.h"
 #include "inputstr.h"           /* DeviceIntPtr      */
 #include "windowstr.h"          /* window structure  */
-#include "swaprep.h"
 #include "exglobals.h"          /* BadDevice */
 
 #define AllModifiersMask ( \

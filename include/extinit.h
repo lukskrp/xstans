@@ -57,9 +57,6 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 extern Bool noCompositeExtension;
 
 /* required by: several video drivers (eg. vmware, sis and nvidia proprietary) */
-#ifdef XINERAMA
-extern Bool noPanoramiXExtension;
-#endif /* XINERAMA */
 
 #if defined(XV)
 extern Bool noXvExtension;

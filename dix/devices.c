@@ -82,7 +82,6 @@ SOFTWARE.
 #include "ptrveloc.h"
 #include "privates.h"
 #include "dispatch.h"
-#include "swaprep.h"
 #include "mipointer.h"
 #include "eventstr.h"
 #include "Xext/xinput/exglobals.h"

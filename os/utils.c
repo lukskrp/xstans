@@ -139,9 +139,6 @@ Bool CoreDump;
 Bool enableIndirectGLX = FALSE;
 bool enableFontServerConnections = false;
 
-#ifdef XINERAMA
-Bool PanoramiXExtensionDisabledHack = FALSE;
-#endif /* XINERAMA */
 
 sig_atomic_t inSignalContext = FALSE;
 
@@ -273,8 +270,6 @@ UseMsg(void)
     ErrorF("-br                    create root window with black background\n");
     ErrorF("+bs                    enable any backing store support\n");
     ErrorF("-bs                    disable any backing store support\n");
-    ErrorF("+byteswappedclients    Allow clients with endianness different to that of the server\n");
-    ErrorF("-byteswappedclients    Prohibit clients with endianness different to that of the server\n");
     ErrorF("-c                     turns off key-click\n");
     ErrorF("c #                    key-click volume (0-100)\n");
     ErrorF("-cc int                default color visual class\n");
@@ -322,10 +317,6 @@ UseMsg(void)
     ErrorF("-verbose [n]           verbose startup messages\n");
     ErrorF("-wr                    create root window with white background\n");
     ErrorF("-maxbigreqsize         set maximal bigrequest size \n");
-#ifdef XINERAMA
-    ErrorF("+xinerama              Enable XINERAMA extension\n");
-    ErrorF("-xinerama              Disable XINERAMA extension\n");
-#endif /* XINERAMA */
     ErrorF("-dumbSched             Disable smart scheduling and threaded input, enable old behavior\n");
     ErrorF("-schedInterval int     Set scheduler interval in msec\n");
     ErrorF("+extension name        Enable extension\n");
@@ -465,11 +456,6 @@ ProcessCommandLine(int argc, char *argv[])
                 InitAuthorization(argv[i]);
             else
                 UseMsg();
-        }
-        else if (strcmp(argv[i], "-byteswappedclients") == 0) {
-            dixSettingAllowByteSwappedClients = FALSE;
-        } else if (strcmp(argv[i], "+byteswappedclients") == 0) {
-            dixSettingAllowByteSwappedClients = TRUE;
         }
         else if (strcmp(argv[i], "-br") == 0);  /* default */
         else if (strcmp(argv[i], "+bs") == 0)
@@ -725,17 +711,6 @@ ProcessCommandLine(int argc, char *argv[])
                 UseMsg();
         }
 #endif
-#ifdef XINERAMA
-        else if (strcmp(argv[i], "+xinerama") == 0) {
-            noPanoramiXExtension = FALSE;
-        }
-        else if (strcmp(argv[i], "-xinerama") == 0) {
-            noPanoramiXExtension = TRUE;
-        }
-        else if (strcmp(argv[i], "-disablexineramaextension") == 0) {
-            PanoramiXExtensionDisabledHack = TRUE;
-        }
-#endif /* XINERAMA */
         else if (strcmp(argv[i], "-I") == 0) {
             /* ignore all remaining arguments */
             break;

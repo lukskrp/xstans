@@ -87,6 +87,5 @@ void SmartScheduleInit(void);
 
 /* proc vectors */
 
-extern int (*InitialVector[3]) (ClientPtr /*client */ );
 
 #endif /* _XSERVER_DIXSTRUCT_PRIV_H */

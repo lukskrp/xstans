@@ -12,7 +12,6 @@
 #include "include/screenint.h"
 #include "include/scrnintstr.h" /* for screenInfo */
 
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 typedef bool (*ScreenInitProcPtr)(ScreenPtr pScreen, int argc, char **argv, void *closure);
 
@@ -94,27 +93,6 @@ static inline bool dixScreenExists(unsigned int idx) {
             __LAMBDA__; \
         } \
     } while (0);
-
-/*
- * macro for looping over all screens (up to `screenInfo.numScreens`),
- * but if XINERAMA enabled only hit the first screen.
- *
- * @param __LAMBDA__ the code to be executed in each iteration step.
- */
-#ifdef XINERAMA
-#define DIX_FOR_EACH_SCREEN_XINERAMA(__LAMBDA__) \
-    do { \
-        unsigned int __num_screens = screenInfo.numScreens; \
-        if (PanoramiXIsEnabled()) { __num_screens = 1; } \
-        for (unsigned walkScreenIdx = 0; walkScreenIdx < __num_screens; walkScreenIdx++) { \
-            ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx]; \
-            (void)walkScreen; \
-            __LAMBDA__; \
-        } \
-    } while (0);
-#else
-#define DIX_FOR_EACH_SCREEN_XINERAMA DIX_FOR_EACH_SCREEN
-#endif
 
 /*
  * macro for looping over all GPU screens (up to `screenInfo.numScreens`).

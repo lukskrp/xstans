@@ -10,7 +10,5 @@
 
 #include <X11/Xproto.h>
 
-void XFixesSwapSelectionNotifyEvent(xEvent* _from, xEvent* _to);
-void XFixesSwapCursorNotifyEvent(xEvent* _from, xEvent* _to);
 
 #endif /* _XLIBRE_XFIXES_INTERN_H */

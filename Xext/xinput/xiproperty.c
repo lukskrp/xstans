@@ -45,7 +45,6 @@
 #include "dix.h"
 #include "inputstr.h"
 #include "exglobals.h"
-#include "swaprep.h"
 #include "xiproperty.h"
 #include "xserver-properties.h"
 

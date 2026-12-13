@@ -25,16 +25,5 @@
  */
 void DamageExtSetCritical(ClientPtr pClient, bool critical);
 
-/*
- * Initialize PanoramiX specific data structures for the damage extension.
- * Only called by PanoramiX extension, when it's initialized and ready run.
- */
-void PanoramiXDamageInit(void);
-
-/*
- * Reset/De-Init PanoramiX specific data strucures for the damage extension.
- * Only called by PanoramiX extension, right before it's shutting down.
- */
-void PanoramiXDamageReset(void);
 
 #endif /* __XLIBRE_XEXT_DAMAGEEXT_PRIV_H */

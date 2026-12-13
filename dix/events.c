@@ -142,7 +142,6 @@ Equipment Corporation.
 #include "os/io_priv.h"
 #include "os/log_priv.h"
 #include "os/probes_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 #include "Xext/xinput/exglobals.h"
 #include "Xext/xkeyboard/xkbsrv_priv.h"
 
@@ -286,6 +285,12 @@ void
 NotImplemented(xEvent *from, xEvent *to)
 {
     FatalError("Not implemented");
+}
+
+void
+EventNoSwap(xEvent *from, xEvent *to)
+{
+    *to = *from;
 }
 
 /**
@@ -506,154 +511,12 @@ SyntheticMotion(DeviceIntPtr dev, int x, int y)
 {
     int screenno = 0;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled())
-        screenno = dev->spriteInfo->sprite->screen->myNum;
-#endif /* XINERAMA */
     PostSyntheticMotion(dev, x, y, screenno,
                         (syncEvents.playingEvents) ? syncEvents.time.
                         milliseconds : currentTime.milliseconds);
 
 }
 
-#ifdef XINERAMA
-static void PostNewCursor(DeviceIntPtr pDev);
-
-static Bool
-XineramaSetCursorPosition(DeviceIntPtr pDev, int x, int y, Bool generateEvent)
-{
-    SpritePtr pSprite = pDev->spriteInfo->sprite;
-    ScreenPtr pScreen = pSprite->screen;
-
-    /* x,y are in Screen 0 coordinates.  We need to decide what Screen
-       to send the message too and what the coordinates relative to
-       that screen are. */
-
-    ScreenPtr masterScreen = dixGetMasterScreen();
-    x += masterScreen->x;
-    y += masterScreen->y;
-
-    if (!point_on_screen(pScreen, x, y)) {
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            if (walkScreenIdx == pScreen->myNum)
-                continue;
-            if (point_on_screen(walkScreen, x, y)) {
-                pScreen = walkScreen;
-                break;
-            }
-        });
-    }
-
-    pSprite->screen = pScreen;
-    pSprite->hotPhys.x = x - masterScreen->x;
-    pSprite->hotPhys.y = y - masterScreen->y;
-    x -= pScreen->x;
-    y -= pScreen->y;
-
-    if (pScreen->SetCursorPosition)
-        return pScreen->SetCursorPosition(pDev, pScreen, x, y, generateEvent);
-    return TRUE;
-}
-
-static void
-XineramaConstrainCursor(DeviceIntPtr pDev)
-{
-    SpritePtr pSprite = pDev->spriteInfo->sprite;
-    ScreenPtr pScreen = pSprite->screen;
-    BoxRec newBox = pSprite->physLimits;
-
-    ScreenPtr masterScreen = dixGetMasterScreen();
-
-    /* Translate the constraining box to the screen
-       the sprite is actually on */
-    newBox.x1 += masterScreen->x - pScreen->x;
-    newBox.x2 += masterScreen->x - pScreen->x;
-    newBox.y1 += masterScreen->y - pScreen->y;
-    newBox.y2 += masterScreen->y - pScreen->y;
-
-    (*pScreen->ConstrainCursor) (pDev, pScreen, &newBox);
-}
-
-static Bool
-XineramaSetWindowPntrs(DeviceIntPtr pDev, WindowPtr pWin)
-{
-    SpritePtr pSprite = pDev->spriteInfo->sprite;
-
-    if (pWin == dixGetMasterScreen()->root) {
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            pSprite->windows[walkScreenIdx] = walkScreen->root;
-        });
-    }
-    else {
-        PanoramiXRes *win;
-        int rc;
-
-        rc = dixLookupResourceByType((void **) &win, pWin->drawable.id,
-                                     XRT_WINDOW, serverClient, DixReadAccess);
-        if (rc != Success)
-            return FALSE;
-
-        XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-            rc = dixLookupWindow(pSprite->windows + walkScreenIdx,
-                                 win->info[walkScreenIdx].id,
-                                 serverClient, DixReadAccess);
-            if (rc != Success)  /* window is being unmapped */
-                return FALSE;
-        });
-    }
-    return TRUE;
-}
-
-static void
-XineramaConfineCursorToWindow(DeviceIntPtr pDev,
-                              WindowPtr pWin, Bool generateEvents)
-{
-    SpritePtr pSprite = pDev->spriteInfo->sprite;
-
-    int x, y, off_x, off_y;
-
-    if (!XineramaSetWindowPntrs(pDev, pWin))
-        return;
-
-    unsigned int walkScreenIdx = PanoramiXNumScreens - 1;
-
-    RegionCopy(&pSprite->Reg1, &pSprite->windows[walkScreenIdx]->borderSize);
-
-    ScreenPtr walkScreen = dixGetScreenPtr(walkScreenIdx);
-    off_x = walkScreen->x;
-    off_y = walkScreen->y;
-
-    while (walkScreenIdx--) {
-        walkScreen = dixGetScreenPtr(walkScreenIdx);
-
-        x = off_x - walkScreen->x;
-        y = off_y - walkScreen->y;
-
-        if (x || y)
-            RegionTranslate(&pSprite->Reg1, x, y);
-
-        RegionUnion(&pSprite->Reg1, &pSprite->Reg1,
-                    &pSprite->windows[walkScreenIdx]->borderSize);
-
-        off_x = walkScreen->x;
-        off_y = walkScreen->y;
-    }
-
-    pSprite->hotLimits = *RegionExtents(&pSprite->Reg1);
-
-    if (RegionNumRects(&pSprite->Reg1) > 1)
-        pSprite->hotShape = &pSprite->Reg1;
-    else
-        pSprite->hotShape = NullRegion;
-
-    pSprite->confined = FALSE;
-    pSprite->confineWin =
-        (pWin == dixGetMasterScreen()->root) ? NullWindow : pWin;
-
-    CheckPhysLimits(pDev, pSprite->current, generateEvents, FALSE, NULL);
-}
-
-#endif /* XINERAMA */
 
 /**
  * Modifies the filter for the given protocol event type to the given masks.
@@ -729,12 +592,6 @@ CheckPhysLimits(DeviceIntPtr pDev, CursorPtr cursor, Bool generateEvents,
     if (!cursor)
         return;
     new = pSprite->hotPhys;
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled())
-        /* I don't care what the DDX has to say about it */
-        pSprite->physLimits = pSprite->hotLimits;
-    else
-#endif /* XINERAMA */
     {
         if (pScreen)
             new.pScreen = pScreen;
@@ -757,15 +614,8 @@ CheckPhysLimits(DeviceIntPtr pDev, CursorPtr cursor, Bool generateEvents,
         new.y = pSprite->physLimits.y2 - 1;
     if (pSprite->hotShape)
         ConfineToShape(pSprite->hotShape, &new.x, &new.y);
-    if ((
-            PanoramiXIsDisabled() &&
-            (pScreen != pSprite->hotPhys.pScreen)) ||
+    if ((pScreen != pSprite->hotPhys.pScreen) ||
         (new.x != pSprite->hotPhys.x) || (new.y != pSprite->hotPhys.y)) {
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled())
-            XineramaSetCursorPosition(pDev, new.x, new.y, generateEvents);
-        else
-#endif /* XINERAMA */
         {
             if (pScreen != pSprite->hotPhys.pScreen)
                 pSprite->hotPhys = new;
@@ -776,11 +626,6 @@ CheckPhysLimits(DeviceIntPtr pDev, CursorPtr cursor, Bool generateEvents,
             SyntheticMotion(pDev, new.x, new.y);
     }
 
-#ifdef XINERAMA
-    /* Tell DDX what the limits are */
-    if (PanoramiXIsEnabled())
-        XineramaConstrainCursor(pDev);
-#endif /* XINERAMA */
 }
 
 static void
@@ -814,37 +659,6 @@ CheckVirtualMotion(DeviceIntPtr pDev, QdEventPtr qe, WindowPtr pWin)
     if (pWin) {
         BoxRec lims;
 
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled()) {
-            int x, y, off_x, off_y;
-
-            if (!XineramaSetWindowPntrs(pDev, pWin))
-                return;
-
-            unsigned int walkScreenIdx = PanoramiXNumScreens - 1;
-
-            RegionCopy(&pSprite->Reg2, &pSprite->windows[walkScreenIdx]->borderSize);
-            ScreenPtr walkScreen = dixGetScreenPtr(walkScreenIdx);
-            off_x = walkScreen->x;
-            off_y = walkScreen->y;
-
-            while (walkScreenIdx--) {
-                walkScreen = dixGetScreenPtr(walkScreenIdx);
-                x = off_x - walkScreen->x;
-                y = off_y - walkScreen->y;
-
-                if (x || y)
-                    RegionTranslate(&pSprite->Reg2, x, y);
-
-                RegionUnion(&pSprite->Reg2, &pSprite->Reg2,
-                            &pSprite->windows[walkScreenIdx]->borderSize);
-
-                off_x = walkScreen->x;
-                off_y = walkScreen->y;
-            }
-        }
-        else
-#endif /* XINERAMA */
         {
             if (pSprite->hot.pScreen != pWin->drawable.pScreen) {
                 pSprite->hot.pScreen = pWin->drawable.pScreen;
@@ -862,14 +676,6 @@ CheckVirtualMotion(DeviceIntPtr pDev, QdEventPtr qe, WindowPtr pWin)
         else if (pSprite->hot.y >= lims.y2)
             pSprite->hot.y = lims.y2 - 1;
 
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled()) {
-            if (RegionNumRects(&pSprite->Reg2) > 1)
-                reg = &pSprite->Reg2;
-
-        }
-        else
-#endif /* XINERAMA */
         {
             if (wBoundingShape(pWin))
                 reg = &pWin->borderSize;
@@ -884,8 +690,7 @@ CheckVirtualMotion(DeviceIntPtr pDev, QdEventPtr qe, WindowPtr pWin)
             ev->root_y = pSprite->hot.y;
         }
     }
-    if (PanoramiXIsDisabled())   /* No typo. Only set the root win if disabled */
-        RootWindow(pDev->spriteInfo->sprite) = pSprite->hot.pScreen->root;
+    RootWindow(pDev->spriteInfo->sprite) = pSprite->hot.pScreen->root;
 }
 
 static void
@@ -901,12 +706,6 @@ ConfineCursorToWindow(DeviceIntPtr pDev, WindowPtr pWin, Bool generateEvents,
     else {
         ScreenPtr pScreen = pWin->drawable.pScreen;
 
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled()) {
-            XineramaConfineCursorToWindow(pDev, pWin, generateEvents);
-            return;
-        }
-#endif /* XINERAMA */
         pSprite->hotLimits = *RegionExtents(&pWin->borderSize);
         pSprite->hotShape = wBoundingShape(pWin) ? &pWin->borderSize
             : NullRegion;
@@ -942,13 +741,7 @@ ChangeToCursor(DeviceIntPtr pDev, CursorPtr cursor)
             (pSprite->current->bits->yhot != cursor->bits->yhot))
             CheckPhysLimits(pDev, cursor, FALSE, pSprite->confined,
                             (ScreenPtr) NULL);
-#ifdef XINERAMA
-        /* XXX: is this really necessary?? (whot) */
-        if (PanoramiXIsEnabled())
-            pScreen = pSprite->screen;
-        else
-#endif /* XINERAMA */
-            pScreen = pSprite->hotPhys.pScreen;
+        pScreen = pSprite->hotPhys.pScreen;
 
         dixScreenRaiseDisplayCursor(pScreen, pDev, cursor);
         FreeCursor(pSprite->current, (Cursor) 0);
@@ -1169,13 +962,6 @@ EnqueueEvent(InternalEvent *ev, DeviceIntPtr device)
     }
 
     if (event->type == ET_Motion) {
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled()) {
-            ScreenPtr masterScreen = dixGetMasterScreen();
-            event->root_x += pSprite->screen->x - masterScreen->x;
-            event->root_y += pSprite->screen->y - masterScreen->y;
-        }
-#endif /* XINERAMA */
         pSprite->hotPhys.x = event->root_x;
         pSprite->hotPhys.y = event->root_y;
         /* do motion compression, but not if from different devices */
@@ -1223,9 +1009,6 @@ PlayReleasedEvents(void)
     QdEventPtr qe;
     DeviceIntPtr dev;
     DeviceIntPtr pDev;
-#ifdef XINERAMA
-    ScreenPtr masterScreen = dixGetMasterScreen();
-#endif
 
  restart:
     xorg_list_for_each_entry_safe(qe, tmp, &syncEvents.pending, next) {
@@ -1236,35 +1019,6 @@ PlayReleasedEvents(void)
                 CheckVirtualMotion(pDev, qe, NullWindow);
             syncEvents.time.months = qe->months;
             syncEvents.time.milliseconds = qe->event->any.time;
-#ifdef XINERAMA
-            /* Translate back to the sprite screen since processInputProc
-               will translate from sprite screen to screen 0 upon reentry
-               to the DIX layer */
-            if (PanoramiXIsEnabled()) {
-                DeviceEvent *ev = &qe->event->device_event;
-
-                switch (ev->type) {
-                case ET_Motion:
-                case ET_ButtonPress:
-                case ET_ButtonRelease:
-                case ET_KeyPress:
-                case ET_KeyRelease:
-                case ET_ProximityIn:
-                case ET_ProximityOut:
-                case ET_TouchBegin:
-                case ET_TouchUpdate:
-                case ET_TouchEnd:
-                    ev->root_x += masterScreen->x -
-                        pDev->spriteInfo->sprite->screen->x;
-                    ev->root_y += masterScreen->y -
-                        pDev->spriteInfo->sprite->screen->y;
-                    break;
-                default:
-                    break;
-                }
-
-            }
-#endif /* XINERAMA */
             (*qe->device->public.processInputProc) (qe->event, qe->device);
             free(qe);
             for (dev = inputInfo.devices; dev && dev->deviceGrab.sync.frozen;
@@ -2506,21 +2260,6 @@ DeliverRawEvent(RawDeviceEvent *ev, DeviceIntPtr device)
    Only works for core events.
 */
 
-#ifdef XINERAMA
-static inline Bool
-XineramaTryClientEventsResult(ClientPtr client,
-                              GrabPtr grab, Mask mask, Mask filter)
-{
-    if ((client) && (client != serverClient) && (!client->clientGone) &&
-        ((filter == CantBeFiltered) || (mask & filter))) {
-        if (grab && !SameClient(grab, client))
-            return FALSE;
-        else
-            return TRUE;
-    }
-    return FALSE;
-}
-#endif /* XINERAMA */
 
 /**
  * Try to deliver events to the interested parties.
@@ -2537,11 +2276,6 @@ Bool MaybeDeliverEventToClient(WindowPtr pWin, xEvent *pEvents,
     if (pWin->eventMask & filter) {
         if (dixClientForWindow(pWin) == dontClient)
             return FALSE;
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled() && pWin->drawable.pScreen->myNum)
-            return XineramaTryClientEventsResult(dixClientForWindow(pWin), NullGrab,
-                                                 pWin->eventMask, filter);
-#endif /* XINERAMA */
         if (XaceHookReceiveAccess(dixClientForWindow(pWin), pWin, pEvents, 1))
             return TRUE;           /* don't send, but pretend we did */
         return TryClientEvents(dixClientForWindow(pWin), NULL, pEvents, 1,
@@ -2551,11 +2285,6 @@ Bool MaybeDeliverEventToClient(WindowPtr pWin, xEvent *pEvents,
         if (other->mask & filter) {
             if (SameClient(other, dontClient))
                 return FALSE;
-#ifdef XINERAMA
-            if (PanoramiXIsEnabled() && pWin->drawable.pScreen->myNum)
-                return XineramaTryClientEventsResult(dixClientForOtherClients(other), NullGrab,
-                                                     other->mask, filter);
-#endif /* XINERAMA */
             if (XaceHookReceiveAccess(dixClientForOtherClients(other), pWin, pEvents, 1))
                 return TRUE;       /* don't send, but pretend we did */
             return TryClientEvents(dixClientForOtherClients(other), NULL, pEvents, 1,
@@ -2933,10 +2662,6 @@ DeliverEvents(WindowPtr pWin, xEvent *xE, size_t count, WindowPtr otherParent)
     DeviceIntRec dummy;
     int deliveries;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled() && pWin->drawable.pScreen->myNum)
-        return count;
-#endif /* XINERAMA */
 
     if (!count)
         return 0;
@@ -3001,22 +2726,6 @@ PointInBorderSize(WindowPtr pWin, int x, int y)
     if (RegionContainsPoint(&pWin->borderSize, x, y, &box))
         return TRUE;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled() &&
-        XineramaSetWindowPntrs(inputInfo.pointer, pWin)) {
-        SpritePtr pSprite = inputInfo.pointer->spriteInfo->sprite;
-        ScreenPtr masterScreen = dixGetMasterScreen();
-
-        XINERAMA_FOR_EACH_SCREEN_FORWARD_SKIP0({
-            if (RegionContainsPoint(&pSprite->windows[walkScreenIdx]->borderSize,
-                                    x + masterScreen->x -
-                                    walkScreen->x,
-                                    y + masterScreen->y -
-                                    walkScreen->y, &box))
-                return TRUE;
-        });
-    }
-#endif /* XINERAMA */
     return FALSE;
 }
 
@@ -3156,17 +2865,6 @@ CheckMotion(DeviceEvent *ev, DeviceIntPtr pDev)
             return FALSE;
         }
 
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled()) {
-            /* Motion events entering DIX get translated to Screen 0
-               coordinates.  Replayed events have already been
-               translated since they've entered DIX before */
-            ScreenPtr masterScreen = dixGetMasterScreen();
-            ev->root_x += pSprite->screen->x - masterScreen->x;
-            ev->root_y += pSprite->screen->y - masterScreen->y;
-        }
-        else
-#endif /* XINERAMA */
         {
             if (pSprite->hot.pScreen != pSprite->hotPhys.pScreen) {
                 pSprite->hot.pScreen = pSprite->hotPhys.pScreen;
@@ -3192,13 +2890,6 @@ CheckMotion(DeviceEvent *ev, DeviceIntPtr pDev)
 
         if ((pSprite->hotPhys.x != ev->root_x) ||
             (pSprite->hotPhys.y != ev->root_y)) {
-#ifdef XINERAMA
-            if (PanoramiXIsEnabled()) {
-                XineramaSetCursorPosition(pDev, pSprite->hotPhys.x,
-                                          pSprite->hotPhys.y, FALSE);
-            }
-            else
-#endif /* XINERAMA */
             {
                 (*pSprite->hotPhys.pScreen->SetCursorPosition) (pDev,
                                                                 pSprite->
@@ -3352,22 +3043,6 @@ InitializeSprite(DeviceIntPtr pDev, WindowPtr pWin)
                                        pSprite->hot.y, FALSE);
         dixScreenRaiseDisplayCursor(pScreen, pDev, pSprite->current);
     }
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        pSprite->hotLimits.x1 = -masterScreen->x;
-        pSprite->hotLimits.y1 = -masterScreen->y;
-        pSprite->hotLimits.x2 = PanoramiXPixWidth - masterScreen->x;
-        pSprite->hotLimits.y2 = PanoramiXPixHeight - masterScreen->y;
-        pSprite->physLimits = pSprite->hotLimits;
-        pSprite->confineWin = NullWindow;
-        pSprite->hotShape = NullRegion;
-        pSprite->screen = pScreen;
-        /* gotta UNINIT these someplace */
-        RegionNull(&pSprite->Reg1);
-        RegionNull(&pSprite->Reg2);
-    }
-#endif /* XINERAMA */
 }
 
 void FreeSprite(DeviceIntPtr dev)
@@ -3434,17 +3109,6 @@ UpdateSpriteForScreen(DeviceIntPtr pDev, ScreenPtr pScreen)
     (*pScreen->ConstrainCursor) (pDev, pScreen, &pSprite->physLimits);
     dixScreenRaiseDisplayCursor(pScreen, pDev, pSprite->current);
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        pSprite->hotLimits.x1 = -masterScreen->x;
-        pSprite->hotLimits.y1 = -masterScreen->y;
-        pSprite->hotLimits.x2 = PanoramiXPixWidth - masterScreen->x;
-        pSprite->hotLimits.y2 = PanoramiXPixHeight - masterScreen->y;
-        pSprite->physLimits = pSprite->hotLimits;
-        pSprite->screen = pScreen;
-    }
-#endif /* XINERAMA */
 }
 
 /*
@@ -3475,149 +3139,10 @@ NewCurrentScreen(DeviceIntPtr pDev, ScreenPtr newScreen, int x, int y)
 
     pSprite->hotPhys.x = x;
     pSprite->hotPhys.y = y;
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        pSprite->hotPhys.x += newScreen->x - masterScreen->x;
-        pSprite->hotPhys.y += newScreen->y - masterScreen->y;
-        if (newScreen != pSprite->screen) {
-            pSprite->screen = newScreen;
-            /* Make sure we tell the DDX to update its copy of the screen */
-            if (pSprite->confineWin)
-                XineramaConfineCursorToWindow(ptr, pSprite->confineWin, TRUE);
-            else
-                XineramaConfineCursorToWindow(ptr, masterScreen->root, TRUE);
-            /* if the pointer wasn't confined, the DDX won't get
-               told of the pointer warp so we reposition it here */
-            if (!syncEvents.playingEvents)
-                (*pSprite->screen->SetCursorPosition) (ptr,
-                                                       pSprite->screen,
-                                                       pSprite->hotPhys.x +
-                                                       masterScreen->
-                                                       x - pSprite->screen->x,
-                                                       pSprite->hotPhys.y +
-                                                       masterScreen->
-                                                       y - pSprite->screen->y,
-                                                       FALSE);
-        }
-    }
-    else
-#endif /* XINERAMA */
     if (newScreen != pSprite->hotPhys.pScreen)
         ConfineCursorToWindow(ptr, newScreen->root, TRUE, FALSE);
 }
 
-#ifdef XINERAMA
-
-static Bool
-XineramaPointInWindowIsVisible(WindowPtr pWin, int x, int y)
-{
-    BoxRec box;
-    int xoff, yoff;
-
-    if (!pWin->realized)
-        return FALSE;
-
-    if (RegionContainsPoint(&pWin->borderClip, x, y, &box))
-        return TRUE;
-
-    if (!XineramaSetWindowPntrs(inputInfo.pointer, pWin))
-         return FALSE;
-
-    ScreenPtr masterScreen = dixGetMasterScreen();
-
-    xoff = x + masterScreen->x;
-    yoff = y + masterScreen->y;
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD_SKIP0({
-        pWin = inputInfo.pointer->spriteInfo->sprite->windows[walkScreenIdx];
-
-        x = xoff - walkScreen->x;
-        y = yoff - walkScreen->y;
-
-        if (RegionContainsPoint(&pWin->borderClip, x, y, &box)
-            && (!wInputShape(pWin) ||
-                RegionContainsPoint(wInputShape(pWin),
-                                    x - pWin->drawable.x,
-                                    y - pWin->drawable.y, &box)))
-            return TRUE;
-    });
-
-    return FALSE;
-}
-
-static int
-XineramaWarpPointer(ClientPtr client)
-{
-    WindowPtr dest = NULL;
-    int x, y, rc;
-    SpritePtr pSprite = PickPointer(client)->spriteInfo->sprite;
-
-    REQUEST(xWarpPointerReq);
-
-    if (stuff->dstWid != None) {
-        rc = dixLookupWindow(&dest, stuff->dstWid, client, DixReadAccess);
-        if (rc != Success)
-            return rc;
-    }
-    x = pSprite->hotPhys.x;
-    y = pSprite->hotPhys.y;
-
-    ScreenPtr masterScreen = dixGetMasterScreen();
-
-    if (stuff->srcWid != None) {
-        int winX, winY;
-        XID winID = stuff->srcWid;
-        WindowPtr source;
-
-        rc = dixLookupWindow(&source, winID, client, DixReadAccess);
-        if (rc != Success)
-            return rc;
-
-        winX = source->drawable.x;
-        winY = source->drawable.y;
-        if (source == masterScreen->root) {
-            winX -= masterScreen->x;
-            winY -= masterScreen->y;
-        }
-        if (x < winX + stuff->srcX ||
-            y < winY + stuff->srcY ||
-            (stuff->srcWidth != 0 &&
-             winX + stuff->srcX + (int) stuff->srcWidth < x) ||
-            (stuff->srcHeight != 0 &&
-             winY + stuff->srcY + (int) stuff->srcHeight < y) ||
-            !XineramaPointInWindowIsVisible(source, x, y))
-            return Success;
-    }
-    if (dest) {
-        x = dest->drawable.x;
-        y = dest->drawable.y;
-        if (dest == masterScreen->root) {
-            x -= masterScreen->x;
-            y -= masterScreen->y;
-        }
-    }
-
-    x += stuff->dstX;
-    y += stuff->dstY;
-
-    if (x < pSprite->physLimits.x1)
-        x = pSprite->physLimits.x1;
-    else if (x >= pSprite->physLimits.x2)
-        x = pSprite->physLimits.x2 - 1;
-    if (y < pSprite->physLimits.y1)
-        y = pSprite->physLimits.y1;
-    else if (y >= pSprite->physLimits.y2)
-        y = pSprite->physLimits.y2 - 1;
-    if (pSprite->hotShape)
-        ConfineToShape(pSprite->hotShape, &x, &y);
-
-    XineramaSetCursorPosition(PickPointer(client), x, y, TRUE);
-
-    return Success;
-}
-
-#endif /* XINERAMA */
 
 /**
  * Server-side protocol handling for WarpPointer request.
@@ -3656,10 +3181,6 @@ ProcWarpPointer(ClientPtr client)
         dev = dev->lastSlave;
     pSprite = dev->spriteInfo->sprite;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled())
-        return XineramaWarpPointer(client);
-#endif /* XINERAMA */
 
     if (stuff->dstWid != None) {
         rc = dixLookupWindow(&dest, stuff->dstWid, client, DixGetAttrAccess);
@@ -3738,15 +3259,6 @@ BorderSizeNotEmpty(DeviceIntPtr pDev, WindowPtr pWin)
     if (RegionNotEmpty(&pWin->borderSize))
         return TRUE;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled() && XineramaSetWindowPntrs(pDev, pWin)) {
-        XINERAMA_FOR_EACH_SCREEN_FORWARD_SKIP0({
-            if (RegionNotEmpty
-                (&pDev->spriteInfo->sprite->windows[walkScreenIdx]->borderSize))
-                return TRUE;
-        });
-    }
-#endif /* XINERAMA */
     return FALSE;
 }
 
@@ -5379,17 +4891,6 @@ ProcQueryPointer(ClientPtr client)
         reply.sameScreen = xFalse;
     }
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        reply.rootX += masterScreen->x;
-        reply.rootY += masterScreen->y;
-        if (stuff->id == reply.root) {
-            reply.winX += masterScreen->x;
-            reply.winY += masterScreen->y;
-        }
-    }
-#endif /* XINERAMA */
 
     if (rc == BadAccess) {
         reply.mask = 0;
@@ -5970,10 +5471,6 @@ CheckCursorConfinement(WindowPtr pWin)
     GrabPtr grab;
     WindowPtr confineTo;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled() && pWin->drawable.pScreen->myNum)
-        return;
-#endif /* XINERMA */
 
     for (DeviceIntPtr pDev = inputInfo.devices; pDev; pDev = pDev->next) {
         if (DevHasCursor(pDev)) {
@@ -6035,11 +5532,6 @@ ProcRecolorCursor(ClientPtr client)
     pCursor->backBlue = stuff->backBlue;
 
     DIX_FOR_EACH_SCREEN({
-#ifdef XINERAMA
-        if (PanoramiXIsEnabled())
-            displayed = (walkScreen == pSprite->screen);
-        else
-#endif /* XINERAMA */
             displayed = (walkScreen == pSprite->hotPhys.pScreen);
         (*walkScreen->RecolorCursor) (PickPointer(client), walkScreen, pCursor,
                                 (pCursor == pSprite->current) && displayed);
@@ -6064,9 +5556,6 @@ ProcRecolorCursor(ClientPtr client)
 void
 WriteEventsToClient(ClientPtr pClient, int count, xEvent *events)
 {
-#ifdef XINERAMA
-    xEvent eventCopy;
-#endif /* XINERAMA */
     int eventlength = sizeof(xEvent);
 
     if (dispatchException & DE_DROP_EVENTS)
@@ -6082,38 +5571,6 @@ WriteEventsToClient(ClientPtr pClient, int count, xEvent *events)
     /* Let XKB rewrite the state, as it depends on client preferences. */
     XkbFilterEvents(pClient, count, events);
 
-#ifdef XINERAMA
-    ScreenPtr masterScreen = dixGetMasterScreen();
-    if (PanoramiXIsEnabled() && (masterScreen->x || masterScreen->y)) {
-        switch (events->u.u.type) {
-        case MotionNotify:
-        case ButtonPress:
-        case ButtonRelease:
-        case KeyPress:
-        case KeyRelease:
-        case EnterNotify:
-        case LeaveNotify:
-            /*
-               When multiple clients want the same event DeliverEventsToWindow
-               passes the same event structure multiple times so we can't
-               modify the one passed to us
-             */
-            count = 1;          /* should always be 1 */
-            memcpy(&eventCopy, events, sizeof(xEvent));
-            eventCopy.u.keyButtonPointer.rootX += masterScreen->x;
-            eventCopy.u.keyButtonPointer.rootY += masterScreen->y;
-            if (eventCopy.u.keyButtonPointer.event ==
-                eventCopy.u.keyButtonPointer.root) {
-                eventCopy.u.keyButtonPointer.eventX += masterScreen->x;
-                eventCopy.u.keyButtonPointer.eventY += masterScreen->y;
-            }
-            events = &eventCopy;
-            break;
-        default:
-            break;
-        }
-    }
-#endif /* XINERAMA */
 
     if (EventCallback) {
         EventInfoRec eventinfo;

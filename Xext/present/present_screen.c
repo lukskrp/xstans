@@ -270,10 +270,6 @@ present_screen_set_flush_fenced(ScreenPtr screen, present_flush_fenced_ptr func)
 void
 present_extension_init(void)
 {
-    if (PanoramiXIsEnabled()) {
-        return;
-    }
-
     ExtensionEntry *extension = AddExtension(
                              PRESENT_NAME, PresentNumberEvents, PresentNumberErrors,
                              proc_present_dispatch, sproc_present_dispatch,

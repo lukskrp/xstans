@@ -50,7 +50,6 @@
 #include "os/bug_priv.h"
 #include "os/probes_priv.h"
 #include "os/mathx_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "resource.h"
 #include "inputstr.h"
@@ -2116,16 +2115,6 @@ PostSyntheticMotion(DeviceIntPtr pDev,
 {
     DeviceEvent ev;
 
-#ifdef XINERAMA
-    /* Translate back to the sprite screen since processInputProc
-       will translate from sprite screen to screen 0 upon reentry
-       to the DIX layer. */
-    if (PanoramiXIsEnabled()) {
-        ScreenPtr masterScreen = dixGetMasterScreen();
-        x += masterScreen->x - screenInfo.screens[screen]->x;
-        y += masterScreen->y - screenInfo.screens[screen]->y;
-    }
-#endif /* XINERAMA */
 
     memset(&ev, 0, sizeof(DeviceEvent));
     init_device_event(&ev, pDev, time, EVENT_SOURCE_NORMAL);

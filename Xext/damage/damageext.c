@@ -35,7 +35,6 @@
 #include "miext/extinit_priv.h"
 #include "os/client_priv.h"
 #include "Xext/damage/damageext_priv.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 #include "Xext/xfixes/xfixes.h"
 
 #include "damageext_intern.h"
@@ -67,19 +66,6 @@ typedef struct _DamageExt {
 
 #define GetDamageClient(pClient) ((DamageClientPtr)dixLookupPrivate(&(pClient)->devPrivates, DamageClientPrivateKey))
 
-#ifdef XINERAMA
-
-typedef struct {
-    DamageExtPtr ext;
-    DamagePtr damage[MAXSCREENS];
-} PanoramiXDamageRes;
-
-static RESTYPE XRT_DAMAGE;
-static int damageUseXinerama = 0;
-
-static int PanoramiXDamageCreate(ClientPtr client, xDamageCreateReq *stuff);
-
-#endif /* XINERAMA */
 
 static int DamageEventBase;
 static RESTYPE DamageExtType;
@@ -105,19 +91,6 @@ DamageNoteCritical(ClientPtr pClient)
 static void
 damageGetGeometry(DrawablePtr draw, int *x, int *y, int *w, int *h)
 {
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled() && draw->type == DRAWABLE_WINDOW) {
-        WindowPtr win = (WindowPtr)draw;
-
-        if (!win->parent) {
-            *x = screenInfo.x;
-            *y = screenInfo.y;
-            *w = screenInfo.width;
-            *h = screenInfo.height;
-            return;
-        }
-    }
-#endif /* XINERAMA */
 
     *x = draw->x;
     *y = draw->y;
@@ -331,10 +304,6 @@ ProcDamageCreate(ClientPtr client)
     X_REQUEST_FIELD_CARD32(damage);
     X_REQUEST_FIELD_CARD32(drawable);
 
-#ifdef XINERAMA
-    if (damageUseXinerama)
-        return PanoramiXDamageCreate(client, stuff);
-#endif
 
     LEGAL_NEW_RESOURCE(stuff->damage, client);
     return doDamageCreate(client, NULL, stuff);
@@ -352,53 +321,6 @@ ProcDamageDestroy(ClientPtr client)
     return Success;
 }
 
-#ifdef XINERAMA
-static RegionPtr
-DamageExtSubtractWindowClip(DamageExtPtr pDamageExt)
-{
-    WindowPtr win = (WindowPtr)pDamageExt->pDrawable;
-    PanoramiXRes *res = NULL;
-    RegionPtr ret;
-
-    if (!win->parent)
-        return &PanoramiXScreenRegion;
-
-    dixLookupResourceByType((void **)&res, win->drawable.id, XRT_WINDOW,
-                            serverClient, DixReadAccess);
-    if (!res)
-        return NULL;
-
-    ret = RegionCreate(NULL, 0);
-    if (!ret)
-        return NULL;
-
-    XINERAMA_FOR_EACH_SCREEN_FORWARD({
-        if (Success != dixLookupWindow(&win, res->info[walkScreenIdx].id, serverClient,
-                                       DixReadAccess))
-            goto out;
-
-        ScreenPtr pScreen = win->drawable.pScreen;
-
-        RegionTranslate(ret, -pScreen->x, -pScreen->y);
-        if (!RegionUnion(ret, ret, &win->borderClip))
-            goto out;
-        RegionTranslate(ret, pScreen->x, pScreen->y);
-    });
-
-    return ret;
-
-out:
-    RegionDestroy(ret);
-    return NULL;
-}
-
-static void
-DamageExtFreeWindowClip(RegionPtr reg)
-{
-    if (reg != &PanoramiXScreenRegion)
-        RegionDestroy(reg);
-}
-#endif /* XINERAMA */
 
 /*
  * DamageSubtract intersects with borderClip, so we must reconstruct the
@@ -408,25 +330,6 @@ static bool DamageExtSubtract(DamageExtPtr pDamageExt, const RegionPtr pRegion)
 {
     DamagePtr pDamage = pDamageExt->pDamage;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        RegionPtr damage = DamageRegion(pDamage);
-        RegionSubtract(damage, damage, pRegion);
-
-        if (pDamageExt->pDrawable->type == DRAWABLE_WINDOW) {
-            DrawablePtr pDraw = pDamageExt->pDrawable;
-            RegionPtr clip = DamageExtSubtractWindowClip(pDamageExt);
-            if (clip) {
-                RegionTranslate(clip, -pDraw->x, -pDraw->y);
-                RegionIntersect(damage, damage, clip);
-                RegionTranslate(clip, pDraw->x, pDraw->y);
-                DamageExtFreeWindowClip(clip);
-            }
-        }
-
-        return RegionNotEmpty(damage);
-    }
-#endif /* XINERAMA */
 
     return DamageSubtract(pDamage, pRegion);
 }
@@ -529,118 +432,6 @@ FreeDamageExt(void *value, XID did)
     return Success;
 }
 
-#ifdef XINERAMA
-
-static void
-PanoramiXDamageReport(DamagePtr pDamage, RegionPtr pRegion, void *closure)
-{
-    PanoramiXDamageRes *res = closure;
-    DamageExtPtr pDamageExt = res->ext;
-    WindowPtr pWin = (WindowPtr)pDamage->pDrawable;
-    ScreenPtr pScreen = pDamage->pScreen;
-
-    /* happens on unmap? sigh xinerama */
-    if (RegionNil(pRegion))
-        return;
-
-    /* translate root windows if necessary */
-    if (!pWin->parent)
-        RegionTranslate(pRegion, pScreen->x, pScreen->y);
-
-    /* add our damage to the protocol view */
-    DamageReportDamage(pDamageExt->pDamage, pRegion);
-
-    /* empty our view */
-    DamageEmpty(pDamage);
-}
-
-static void
-PanoramiXDamageExtDestroy(DamagePtr pDamage, void *closure)
-{
-    PanoramiXDamageRes *damage = closure;
-    damage->damage[pDamage->pScreen->myNum] = NULL;
-}
-
-static int
-PanoramiXDamageCreate(ClientPtr client, xDamageCreateReq *stuff)
-{
-    PanoramiXDamageRes *damage;
-    PanoramiXRes *draw;
-
-    LEGAL_NEW_RESOURCE(stuff->damage, client);
-    X_CALL_CHECK_ERR(dixLookupResourceByClass((void **)&draw, stuff->drawable, XRC_DRAWABLE,
-                                  client, DixGetAttrAccess | DixReadAccess));
-
-    if (!(damage = calloc(1, sizeof(PanoramiXDamageRes))))
-        return BadAlloc;
-
-    if (!AddResource(stuff->damage, XRT_DAMAGE, damage))
-        return BadAlloc;
-
-    int rc = doDamageCreate(client, &(damage->ext), stuff);
-    if (rc == Success && draw->type == XRT_WINDOW) {
-        XINERAMA_FOR_EACH_SCREEN_FORWARD({
-            DrawablePtr pDrawable;
-            DamagePtr pDamage = DamageCreate(PanoramiXDamageReport,
-                                             PanoramiXDamageExtDestroy,
-                                             DamageReportRawRegion,
-                                             FALSE,
-                                             walkScreen,
-                                             damage);
-            if (!pDamage) {
-                rc = BadAlloc;
-            } else {
-                damage->damage[walkScreenIdx] = pDamage;
-                rc = dixLookupDrawable(&pDrawable, draw->info[walkScreenIdx].id, client,
-                                       M_WINDOW,
-                                       DixGetAttrAccess | DixReadAccess);
-            }
-            if (rc != Success)
-                break;
-
-            DamageExtRegister(pDrawable, pDamage, walkScreenIdx != 0);
-        });
-    }
-
-    if (rc != Success)
-        FreeResource(stuff->damage, X11_RESTYPE_NONE);
-
-    return rc;
-}
-
-static int
-PanoramiXDamageDelete(void *res, XID id)
-{
-    PanoramiXDamageRes *damage = res;
-
-    XINERAMA_FOR_EACH_SCREEN_BACKWARD({
-        if (damage->damage[walkScreenIdx]) {
-            DamageDestroy(damage->damage[walkScreenIdx]);
-            damage->damage[walkScreenIdx] = NULL;
-        }
-    });
-
-    free(damage);
-    return 1;
-}
-
-void
-PanoramiXDamageInit(void)
-{
-    XRT_DAMAGE = CreateNewResourceType(PanoramiXDamageDelete, "XineramaDamage");
-    if (!XRT_DAMAGE)
-        FatalError("Couldn't Xineramify Damage extension\n");
-
-    damageUseXinerama = 1;
-}
-
-void
-PanoramiXDamageReset(void)
-{
-    damageUseXinerama = 0;
-}
-
-#endif /* XINERAMA */
 
 void
 DamageExtensionInit(void)
@@ -664,13 +455,8 @@ DamageExtensionInit(void)
                                  ProcDamageDispatch, ProcDamageDispatch,
                                  NULL, StandardMinorOpcode)) != 0) {
         DamageEventBase = extEntry->eventBase;
-        EventSwapVector[DamageEventBase + XDamageNotify] = DamageSwapNotifyEvent;
+        EventSwapVector[DamageEventBase + XDamageNotify] = EventNoSwap;
         SetResourceTypeErrorValue(DamageExtType,
                                   extEntry->errorBase + BadDamage);
-#ifdef XINERAMA
-        if (XRT_DAMAGE)
-            SetResourceTypeErrorValue(XRT_DAMAGE,
-                                      extEntry->errorBase + BadDamage);
-#endif /* XINERAMA */
     }
 }

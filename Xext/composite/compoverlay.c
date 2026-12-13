@@ -48,7 +48,6 @@
 
 #include "dix/window_priv.h"
 #include "include/extinit.h"
-#include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "compositeext_intern.h"
 #include "compint.h"
@@ -147,14 +146,6 @@ bool compCreateOverlayWindow(ScreenPtr pScreen)
     int h = pScreen->height;
     int x = 0, y = 0;
 
-#ifdef XINERAMA
-    if (PanoramiXIsEnabled()) {
-        x = -pScreen->x;
-        y = -pScreen->y;
-        w = PanoramiXPixWidth;
-        h = PanoramiXPixHeight;
-    }
-#endif /* XINERAMA */
 
     pWin = cs->pOverlayWin =
         dixCreateWindow(cs->overlayWid, pRoot, x, y, w, h, 0,

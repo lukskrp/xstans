@@ -222,28 +222,11 @@ XFixesExtensionInit(void)
                                  NULL, StandardMinorOpcode)) != 0) {
         XFixesEventBase = extEntry->eventBase;
         XFixesErrorBase = extEntry->errorBase;
-        EventSwapVector[XFixesEventBase + XFixesSelectionNotify] = XFixesSwapSelectionNotifyEvent;
-        EventSwapVector[XFixesEventBase + XFixesCursorNotify] = XFixesSwapCursorNotifyEvent;
+        EventSwapVector[XFixesEventBase + XFixesSelectionNotify] = EventNoSwap;
+        EventSwapVector[XFixesEventBase + XFixesCursorNotify] = EventNoSwap;
         SetResourceTypeErrorValue(RegionResType, XFixesErrorBase + BadRegion);
         SetResourceTypeErrorValue(PointerBarrierType,
                                   XFixesErrorBase + BadBarrier);
     }
 }
 
-#ifdef XINERAMA
-
-int XFixesUseXinerama = 0;
-
-void
-PanoramiXFixesInit(void)
-{
-    XFixesUseXinerama = 1;
-}
-
-void
-PanoramiXFixesReset(void)
-{
-    XFixesUseXinerama = 0;
-}
-
-#endif /* XINERAMA */

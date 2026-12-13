@@ -12,7 +12,5 @@
 void compSetRedirectBorderClip(WindowPtr pWin, RegionPtr pRegion);
 RegionPtr compGetRedirectBorderClip(WindowPtr pWin);
 
-void PanoramiXCompositeInit(void);
-void PanoramiXCompositeReset(void);
 
 #endif /* _XSERVER_COMPOSITEEXT_PRIV_H_ */

@@ -1,0 +1,57 @@
+# `xstans` Engineering Roadmap
+
+`xstans` is developed iteratively alongside TulsiOS. TulsiOS remains on production `xlibre-xserver` (`tulsipkgs`) throughout Phases 0–4 so desktop stability is never compromised while `xstans` breaks legacy ABIs and rebuilds its internals.
+
+---
+
+## Phase 0 — Hard-Fork Bootstrap & Empirical Baseline *(Complete)*
+- [x] Hard-fork `X11Libre/xserver` (`02176e3c`) with full git history onto `main` (`fork-point/xlibre-2026-12`).
+- [x] Configure `upstream-xlibre` (fetch-only, push disabled) and `origin` (`https://github.com/lukskrp/xstans.git`).
+- [x] Measure exact subsystem LoC, monolith coupling metrics (`_X_EXPORT`, `screenInfo`, `ProcVector`, non-Linux guards), and `modesetting` dependencies.
+- [x] Verify green baseline Linux Meson build (`687/687` targets in `27 s` on GCC 16.2 / Meson 1.12.1).
+- [x] Establish architectural charter (`docs/XLIBRE_ANALYSIS.md`, `docs/ARCHITECTURE.md`, `docs/PRUNING_AUDIT.md`, `docs/ROADMAP.md`).
+
+---
+
+## Phase 1 — Surgical Linux-Only Pruning (`v0.1.0-dev`)
+*Goal: Cut ~31.2% C/H LoC (~34.2% total repo lines) before refactoring so every subsequent structural change operates on a lean Linux-only codebase.*
+- [ ] **Wave 1A:** Remove `hw/xwin`, `hw/xquartz`, `hw/kdrive`, `hw/xnest`, `hw/xsixel`, `miext/rootless`, non-Linux `os-support/{bsd,hurd,solaris,stub}`, non-Linux CI workflows, and non-Linux `#ifdef` guards.
+- [ ] **Wave 1B:** Remove `x86emu`, `int10`, `exa`, `vgahw`, `fbdevhw`, `ramdac`, `i2c`, `utils`, `compat`, `shadowfb`, `xorg-wrapper.c`, `abi/`, `legacy_nvidia_*`, `agp`, `linux_apm`, `hal`, `xorg-sdk`.
+- [ ] **Wave 1C:** Remove `DRI1`, `DRI2`, `PanoramiX`/`Xinerama`, `pseudoramiX`, `Xv`/`XvMC`, `XSELinux`, `XC-SECURITY`, `DGA`, `VidMode`, `XDMCP`/`xdmauth`, `dtrace`, `listen_tcp`, and cross-endian byte-swapping paths.
+- [ ] Switch `meson.build` to `project('xstans', 'c', version: '0.1.0-dev', default_options: ['c_std=gnu17', 'warning_level=2'])` and add a reproducible `flake.nix` devShell (with `xkbcomp` & `xkeyboard-config` wired for green `meson test`).
+
+---
+
+## Phase 2 — Breaking the Monolith in C17 (`v0.2.0-dev`)
+*Goal: Turn the pruned server into strictly bounded internal libraries with zero runtime `ProcVector` patching or global `screenInfo` coupling.*
+- [ ] Link `modesetting` + `glamor_egl` directly into `xstans-kms` and delete `hw/xfree86/loader/` + `sdksyms.sh` + `_X_EXPORT` SDK bloat (`1,418` -> `<50` internal boundary exports).
+- [ ] Introduce explicit C17 context handles (`xstans_server`, `xstans_output`, `xstans_surface`, `xstans_client`) and incrementally migrate `screenInfo` (312 sites) and `ProcVector` (77 sites) out of global state.
+- [ ] Enforce strict subsystem library boundaries in Meson: `libxstans_core`, `libxstans_kms`, `libxstans_render`, `libxstans_input`, `libxstans_compat_x11`, and `libxstans_headless`.
+- [ ] Add optional Rust `staticlib` C-ABI Meson hook (`include/xstans/cap.h`) validated with a minimal unit-tested capability stub.
+
+---
+
+## Phase 3 — Modern Linux Display Pipeline (`v0.3.0-dev`)
+*Goal: Close every modern graphics gap relative to Wayland without sacrificing shared-server compositing.*
+- [ ] **EDID / DisplayID Modernization:** Replace `hw/xfree86/ddc` (2,488 LoC) with `libdisplay-info` for full EDID 1.4, DisplayID 2.0, and CTA-861 HDR metadata parsing.
+- [ ] **Atomic DRM/KMS + VRR + Explicit Sync:** Make atomic modesetting the primary `xstans-kms` path; harden DRI3 1.4 explicit sync (`syncobj` timelines), VRR, multi-GPU PRIME DMA-BUF, and graceful GPU reset recovery.
+- [ ] **HDR & Color Management:** Implement clean per-surface color spaces, transfer functions, and output tone-mapping inside `xstans-render` (drawing clean lessons from XLibre's `Xext/iris/` draft without DRI2/MinGW32 coupling).
+- [ ] **Native Per-Output Fractional Scaling (`xstans-proto`):** Add first-class logical/physical scale negotiation and surface viewport scaling, plus a reference client implementation in TulsiOS `OTK` / `OSK`.
+
+---
+
+## Phase 4 — Opt-In Inter-App Capability Bus (`v0.4.0-dev`)
+*Goal: Deliver default-isolated security AND effortless opt-in inter-app display communication across all desktop environments.*
+- [ ] Implement `xstans-cap` (Rust `staticlib` behind `include/xstans/cap.h`) using Linux `SO_PEERCRED` + `cgroup v2` client identity.
+- [ ] Enforce default isolation across window trees, input grabs, raw keyboard events (`XI2`/`Record`/`XTest`), screen capture, and selections (incorporating the reparenting-WM geometry/tree projection lessons from XLibre `PR #4074`).
+- [ ] Expose clean opt-in developer APIs for `window.manage`, `display.introspect`, `display.capture`, `input.hotkey`, `input.inject`, and `selection.bridge`.
+- [ ] Add a clean policy delegation hook (`XSTANS_CAP_ASK`) supporting both standalone desktop prompts and optional TulsiOS `Starah` (`starahd`) mediation.
+- [ ] Build an adversarial containment + inter-app test suite (verifying blocked keylogging/snooping by default and clean single-step opt-in workflows).
+
+---
+
+## Phase 5 — TulsiOS Side-by-Side Evaluation (`v0.5.0`)
+*Goal: Prove real-world desktop readiness without disrupting TulsiOS users.*
+- [ ] Add an opt-in `xstans` package in `tulsipkgs` and an experimental session toggle in `TulsiOS` VM tests alongside production `xlibre-xserver`.
+- [ ] Run end-to-end desktop tests with `ocimum-desktop` / `OTK` / `OSK`, `Firefox`/`Chromium`, `Vulkan`/`OpenGL` apps, mixed-DPI fractional scaling, HDR output, and `Starah` capability delegation.
+- [ ] Benchmark input-to-photon latency, frame pacing, memory footprint, and adversarial isolation against `xlibre-xserver`.

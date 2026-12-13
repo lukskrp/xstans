@@ -182,8 +182,6 @@ endif
 
 glamor_option = get_option('glamor')
 
-hal_option = get_option('hal')
-
 udev_option = get_option('udev')
 udev_kms_option = get_option('udev_kms')
 if not dependency('libudev', required: (udev_option == 'true' or udev_kms_option == 'true')).found()
@@ -215,8 +213,6 @@ if with_dtrace
     dtrace = find_program('dtrace', required: true)
 endif
 
-build_xorg_sdk = get_option('xorg-sdk')
-
 if get_option('xorg') == 'auto'
     build_xorg = true
 else
@@ -224,11 +220,8 @@ else
 endif
 
 if build_xorg
-    build_xorg_sdk = true
     libxcvt_dep = dependency('libxcvt', fallback: ['libxcvt', 'libxcvt_dep'], required: build_xorg)
 endif
-
-xorgsdkdir = join_paths(get_option('prefix'), get_option('includedir'), 'xorg')
 
 build_xvfb = get_option('xvfb')
 
@@ -256,40 +249,7 @@ if build_ipv6 and not have_AF_INET6
 endif
 message('IPv6 support: ' + (build_ipv6 ? 'YES' : 'NO'))
 
-int10 = get_option('int10')
-if int10 == 'auto'
-    int10 = 'x86emu'
-    if host_machine.cpu_family() == 'arm'
-        int10 = 'stub'
-    endif
-endif
-
-hal_dep = []
-if hal_option == 'auto'
-    if not build_udev
-        hal_dep = dependency('hal', required: false)
-        build_hal = hal_dep.found()
-    else
-        build_hal = false
-    endif
-else
-    build_hal = hal_option == 'true'
-    if build_hal
-        hal_dep = dependency('hal')
-    endif
-endif
-
-if build_hal
-    message('WARNING: HAL is deprecated and might be removed in near future')
-    message('If you really need it, please file a feature request on keeping it')
-    message('and explain why you need it, what your use case is.')
-endif
-
-if build_udev and build_hal
-    error('Hotplugging through both libudev and hal not allowed')
-endif
-
-build_dbus = build_hal or build_systemd_logind
+build_dbus = build_systemd_logind
 
 udev_dep = dependency('', required:false)
 if build_udev or build_udev_kms
@@ -476,8 +436,6 @@ endif
 
 build_modesetting = libdrm_dep.found() and dri2proto_dep.found() and build_gbm
 
-build_vgahw = get_option('vgahw') != 'false'
-
 build_dpms = get_option('dpms')
 
 build_screensaver = get_option('screensaver')
@@ -508,18 +466,9 @@ elif get_option('dga') == 'true'
     build_dga = true
 endif
 
-build_apm = false
-if (get_option('linux_apm') == true and
-   host_machine.system() == 'linux')
-    if cc.has_header('linux/apm_bios.h')
-        build_apm = true
-    endif
-endif
-
 build_acpi = false
-if (get_option('linux_acpi') == true and
-   host_machine.system() == 'linux')
-    if host_machine.cpu_family() in ['x86', 'x86_64', 'ia64']
+if get_option('linux_acpi')
+    if host_machine.cpu_family() in ['x86', 'x86_64']
         build_acpi = true
     endif
 endif
@@ -530,8 +479,6 @@ if get_option('mitshm') == 'auto'
 elif get_option('mitshm') == 'true'
     build_mitshm = true
 endif
-
-legacy_nvidia_padding = get_option('legacy_nvidia_padding')
 
 m_dep = cc.find_library('m', required : false)
 dl_dep = cc.find_library('dl', required : false)
@@ -575,7 +522,6 @@ inc = include_directories(
     '.',
     'Xext',
     'Xext/dri2',
-    'exa',
     'fb',
     'glamor',
     'mi',
@@ -680,9 +626,6 @@ if build_xserver
     if build_glamor
         subdir('glamor')
     endif
-    if build_xorg
-        subdir('exa')
-    endif
 
     # Common static libraries of all X servers
     libxserver = [
@@ -730,96 +673,9 @@ if build_xserver
 endif
 
 subdir('hw')
-subdir('abi')
 
 if (get_option('tests') and build_xserver)
     subdir('test')
-endif
-
-if build_xorg_sdk
-    sdkconfig = configuration_data()
-    awk = find_program('awk')
-
-    sdkconfig.set('prefix', get_option('prefix'))
-    sdkconfig.set('exec_prefix', '${prefix}')
-    sdkconfig.set('libdir', join_paths('${exec_prefix}', get_option('libdir')))
-    sdkconfig.set('includedir', join_paths('${prefix}', get_option('includedir')))
-    sdkconfig.set('datarootdir', join_paths('${prefix}', get_option('datadir')))
-    sdkconfig.set('moduledir', join_paths(join_paths('${exec_prefix}', module_dir), module_abi_tag))
-    sdkconfig.set('sdkdir', join_paths('${prefix}', get_option('includedir'), 'xorg'))
-    sdkconfig.set('xserverconfigdir', join_paths('${datarootdir}', 'X11/xorg.conf.d'))
-
-    sdkconfig.set('abi_ansic',
-        run_command(awk, '-F', '[(,)]',
-                    '/^#define ABI_ANSIC.*SET/ { printf "%d.%d", $2, $3 }',
-                    files('include/xf86Module.h'),
-                    check: false
-        ).stdout()
-    )
-    sdkconfig.set('abi_videodrv',
-        run_command(awk, '-F', '[(,)]',
-                    '/^#define ABI_VIDEODRV.*SET/ { printf "%d.%d", $2, $3 }',
-                    files('include/xf86Module.h'),
-                    check: false
-        ).stdout()
-    )
-    sdkconfig.set('abi_xinput',
-        run_command(awk, '-F', '[(,)]',
-                    '/^#define ABI_XINPUT.*SET/ { printf "%d.%d", $2, $3 }',
-                    files('include/xf86Module.h'),
-                    check: false
-        ).stdout()
-    )
-    sdkconfig.set('abi_extension',
-        run_command(awk, '-F', '[(,)]',
-                    '/^#define ABI_EXTENSION.*SET/ { printf "%d.%d", $2, $3 }',
-                    files('include/xf86Module.h'),
-                    check: false
-        ).stdout()
-    )
-
-    sdk_required_modules = [
-      'pixman-1 >= 0.27.2',
-      f'xproto @xproto_req@',
-      'xfont2 >= 2.0',
-    ]
-
-    # XXX this isn't trying very hard, but hard enough.
-    sdkconfig.set('PACKAGE_VERSION', meson.project_version())
-    sdkconfig.set('SDK_REQUIRED_MODULES', ' '.join(sdk_required_modules))
-    sdkconfig.set('symbol_visibility', '-fvisibility=hidden')
-    sdkconfig.set('XORG_DRIVER_LIBS', '')
-    sdkconfig.set('driver_man_dir', join_paths(get_option('prefix'), get_option('mandir'), 'man4'))
-    sdkconfig.set('driver_man_section', '4')
-    sdkconfig.set('app_man_dir', join_paths(get_option('prefix'), get_option('mandir'), 'man1'))
-    sdkconfig.set('app_man_section', '1')
-    sdkconfig.set('file_man_dir', join_paths(get_option('prefix'), get_option('mandir'), 'man5'))
-    sdkconfig.set('file_man_section', '5')
-    sdkconfig.set('misc_man_dir', join_paths(get_option('prefix'), get_option('mandir'), 'man7'))
-    sdkconfig.set('misc_man_section', '7')
-    sdkconfig.set('server_name', 'Xorg')
-    sdkconfig.set('server_config', 'xorg.conf')
-
-    configure_file(
-        input: 'xorg-server.pc.in',
-        output: 'xorg-server.pc',
-        configuration: sdkconfig,
-        install_dir: join_paths(get_option('prefix'),
-                                get_option('libdir'),
-                                'pkgconfig'),
-    )
-
-    configure_file(
-        input: 'xlibre-server.pc.in',
-        output: 'xlibre-server.pc',
-        configuration: sdkconfig,
-        install_dir: join_paths(get_option('prefix'),
-                                get_option('libdir'),
-                                'pkgconfig'),
-    )
-
-    install_data('xorg-server.m4',
-                 install_dir: join_paths(get_option('datadir'), 'aclocal'))
 endif
 
 if build_docs or build_docs_devel
@@ -842,15 +698,13 @@ configure_file(output : 'dix-config.h',
 configure_file(output : 'xorg-server.h',
                input : 'hw/xfree86/xlibre-server.h.meson.in',
                configuration : conf_data,
-               install: build_xorg_sdk,
-               install_dir: xorgsdkdir)
+               install: false)
 
 # new config include file for drivers
 configure_file(output : 'xlibre-server.h',
                input : 'hw/xfree86/xlibre-server.h.meson.in',
                configuration : conf_data,
-               install: build_xorg_sdk,
-               install_dir: xorgsdkdir)
+               install: false)
 
 configure_file(output : 'xorg-config.h',
                input : 'hw/xfree86/xorg-config.h.meson.in',

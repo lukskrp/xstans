@@ -53,7 +53,8 @@ Pruning is organized into **three small, independently revertible waves** (`1A` 
 ### Explicitly Deferred Dependencies (Do NOT Break `modesetting` in Wave 1B)
 Empirical grep of `hw/xfree86/drivers/video/modesetting/` confirmed two modules must be retired in **Phase 2 / Phase 3** rather than blindly deleted in Wave 1B:
 - **`hw/xfree86/loader/` (1,770 C/H lines) + `sdksyms.sh` (411 lines):** Retired in **Phase 2** as soon as `modesetting` and `glamor_egl` are linked directly into `xstans-kms` instead of loaded via `dlopen()`.
-- **`hw/xfree86/ddc/` (2,488 C/H lines):** `modesetting` currently calls `xf86ParseEDID()`. Replaced cleanly in **Phase 3** by `libdisplay-info` (unlocking CTA-861 HDR static metadata & DisplayID 2.0 support).
+- **`hw/xfree86/ddc/` (EDID parser only; `ddc.c` removed in Wave 1B):** `modesetting` currently calls `xf86ParseEDID()`. Replaced cleanly in **Phase 3** by `libdisplay-info` (unlocking CTA-861 HDR static metadata & DisplayID 2.0 support).
+- **`hw/xfree86/ramdac/` (`xf86CursorRD.c`, `xf86HWCurs.c` — 1,161 C/H lines):** Still used by `hw/xfree86/modes/` and `modesetting` for hardware cursor management; deferred to **Phase 2/3** (`xstans-kms`).
 - **`miext/shadow/`:** Retained temporarily as `modesetting`'s software dumb-buffer fallback when `glamor` is unavailable.
 
 ---

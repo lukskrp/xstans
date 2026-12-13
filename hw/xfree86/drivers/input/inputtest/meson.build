@@ -22,5 +22,3 @@ install_man(configure_file(
     output: 'inputtestdrv.4',
     configuration: manpage_config,
 ))
-
-install_data('xf86-input-inputtest-protocol.h', install_dir: xorgsdkdir)

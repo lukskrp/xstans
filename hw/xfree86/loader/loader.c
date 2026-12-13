@@ -217,11 +217,7 @@ LoaderGetABIVersion(const char *abiclass)
          * Therefore we have added a compile-time flag that switches
          * between abi's.
          */
-        {ABI_CLASS_VIDEODRV,
-#ifdef CONFIG_LEGACY_NVIDIA_PADDING
-                             is_nvidia_proprietary ? ABI_NVIDIA_VERSION :
-#endif
-                             LoaderVersionInfo.videodrvVersion},
+        {ABI_CLASS_VIDEODRV, LoaderVersionInfo.videodrvVersion},
         {ABI_CLASS_XINPUT, LoaderVersionInfo.xinputVersion},
         {ABI_CLASS_EXTENSION, LoaderVersionInfo.extensionVersion},
         {NULL, 0}

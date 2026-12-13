@@ -1,9 +1,5 @@
 option('xorg', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable Xorg X Server')
-option('xorg-sdk', type: 'boolean', value: false,
-       description: 'Enable Xorg X Server SDK (enabled with xorg)')
-option('xf86-proc-vector-debug', type: 'boolean', value: true,
-       description: 'Log xf86 driver modifications of the global ProcVector tables')
 option('glamor', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable glamor (default yes for Xorg builds)')
 option('xvfb', type: 'boolean', value: true,
@@ -51,19 +47,12 @@ option('listen_unix', type: 'boolean', value: true,
 option('listen_local', type: 'boolean', value: true,
        description: 'Listen on local by default')
 
-option('int10', type: 'combo', choices: ['stub', 'x86emu', 'auto', 'false'],
-       value: 'auto',
-       description: 'Xorg int10 backend (default: usually x86emu)')
-option('suid_wrapper', type: 'boolean', value: false,
-       description: 'SUID wrapper for legacy driver support')
 option('pciaccess', type: 'boolean', value: true,
        description: 'Xorg pciaccess support')
 option('udev', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable udev hotplugging support')
 option('udev_kms', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable udev kms support')
-option('hal', type: 'combo', choices: ['true', 'false', 'auto'], value: 'false',
-       description: 'Enable HAL integration')
 option('systemd_notify', type: 'combo', choices: ['true', 'false', 'auto'], value: 'false',
        description: 'Enable systemd-notify support')
 option('systemd_logind', type: 'combo', choices: ['true', 'false', 'auto'], value: 'false',
@@ -72,8 +61,6 @@ option('systemd_logind', type: 'combo', choices: ['true', 'false', 'auto'], valu
 option('seatd_libseat', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable seatd-libseat integration')
 
-option('vgahw', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Xorg VGA access module')
 option('dpms', type: 'boolean', value: true,
        description: 'Xorg DPMS extension')
 option('screensaver', type: 'boolean', value: true,
@@ -94,14 +81,10 @@ option('xvmc', type: 'boolean', value: false,
        description: 'XvMC extension')
 option('dga', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'DGA extension')
-option('linux_apm', type: 'boolean', value: true,
-       description: 'APM support on Linux')
 option('linux_acpi', type: 'boolean', value: true,
        description: 'ACPI support on Linux')
 option('mitshm', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'SHM extension')
-option('agp', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'AGP support')
 option('sha1', type: 'combo', choices: ['libc', 'libmd', 'libsha1', 'libnettle', 'libgcrypt', 'libcrypto', 'auto'], value: 'auto',
        description: 'SHA1 implementation')
 option('tests', type: 'boolean', value: true,
@@ -135,9 +118,4 @@ option('xf86-input-inputtest', type: 'boolean', value: true,
 option('xf86-input-null', type: 'boolean', value: true,
        description: 'Null input driver')
 
-# legacy nvidia driver quirks
-option('legacy_nvidia_padding', type: 'boolean', value: false,
-        description: 'EXPERT ONLY: Add a padding to ScreenRec to match an older ABI for legacy NVidia drivers')
-option('legacy_nvidia_340x', type: 'boolean', value: true,
-        description: 'Extra entrypoints for old Nvidia 340x proprietary driver')
 

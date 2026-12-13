@@ -57,7 +57,6 @@
 #include "Pci.h"
 #include "xf86platformBus_priv.h"
 #include "xf86Xinput_priv.h"
-#include "../loader/xf86ProcVectorDebug.h"
 
 #include "xf86Config.h"
 #include "xf86Crtc.h"
@@ -559,16 +558,8 @@ static Bool doPlatformProbe(struct xf86_platform_device *dev, DriverPtr drvp,
         if (dev->flags & XF86_PDEV_SERVER_FD) {
             bool supports_server_fds = FALSE;
             if (drvp->driverFunc) {
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugSnapshot proc_vector_snapshot;
-                xf86ProcVectorDebugBegin(&proc_vector_snapshot);
-#endif
                 supports_server_fds =
                     drvp->driverFunc(NULL, SUPPORTS_SERVER_FDS, NULL);
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugEnd(&proc_vector_snapshot, drvp->driverName,
-                                       "driverFunc(SUPPORTS_SERVER_FDS)");
-#endif
             }
             if (!supports_server_fds) {
                 seatd_libseat_close_graphics(dev->attribs->fd);
@@ -578,18 +569,10 @@ static Bool doPlatformProbe(struct xf86_platform_device *dev, DriverPtr drvp,
             }
         }
 
-#ifdef XF86_PROC_VECTOR_DEBUG
-        xf86ProcVectorDebugSnapshot proc_vector_snapshot;
-        xf86ProcVectorDebugBegin(&proc_vector_snapshot);
-#endif
         if (drvp->platformProbe(drvp, entity, flags, dev, match_data))
             foundScreen = TRUE;
         else
             xf86UnclaimPlatformSlot(dev, gdev);
-#ifdef XF86_PROC_VECTOR_DEBUG
-        xf86ProcVectorDebugEnd(&proc_vector_snapshot, drvp->driverName,
-                               "platformProbe");
-#endif
     }
     return foundScreen;
 }

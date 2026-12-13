@@ -27,7 +27,6 @@
 #include "randrstr.h"
 #include "xf86Modes.h"
 #include "xf86Cursor.h"
-#include "xf86i2c.h"
 #include "damage.h"
 #include "picturestr.h"
 
@@ -1001,9 +1000,6 @@ xf86OutputParseKMSTile(const char *tile_data, int tile_length, struct xf86CrtcTi
  * stored in 'output'
  */
 extern _X_EXPORT DisplayModePtr xf86OutputGetEDIDModes(xf86OutputPtr output);
-
-extern _X_EXPORT xf86MonPtr
-xf86OutputGetEDID(xf86OutputPtr output, I2CBusPtr pDDCBus);
 
 /**
  * Initialize dga for this screen

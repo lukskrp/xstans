@@ -84,10 +84,9 @@ conf_data.set('HAVE_SYSTEMD_DAEMON', build_systemd ? '1' : false)
 conf_data.set('CONFIG_UDEV', build_udev ? '1' : false)
 conf_data.set('CONFIG_UDEV_KMS', build_udev_kms ? '1' : false)
 conf_data.set('HAVE_DBUS', build_dbus ? '1' : false)
-conf_data.set('CONFIG_HAL', build_hal ? '1' : false)
 conf_data.set('SEATD_LIBSEAT', build_seatd_libseat ? '1' : false)
 conf_data.set('SYSTEMD_LOGIND', build_systemd_logind ? '1' : false)
-conf_data.set('NEED_DBUS', build_systemd_logind or build_hal ? '1' : false)
+conf_data.set('NEED_DBUS', build_systemd_logind ? '1' : false)
 
 conf_data.set('HAVE_XSHMFENCE', xshmfence_dep.found() ? '1' : false)
 conf_data.set('WITH_LIBDRM', libdrm_required ? '1' : false)
@@ -219,7 +218,6 @@ conf_data.set('MAXCLIENTS', 2048)
 conf_data.set('DIX_LIMITCLIENTS', 256)
 
 # Legacy NVidia drivers (390, 470) use an older ABI and expect an additional field in ScreenRec */
-conf_data.set('CONFIG_LEGACY_NVIDIA_PADDING', legacy_nvidia_padding ? '1' : false)
 
 # some drivers (eg. xf86-video-intel) still relying on this symbol being set
 conf_data.set('COMPOSITE', '1')
@@ -283,7 +281,6 @@ conf_data.set('CONFIG_DEBUG_WRITETOCLIENT',
 conf_data.set('CONFIG_DEBUG_WRITETOCLIENT_BACKTRACE',
               debug_writetoclient == 'backtrace' ? '1' : false)
 
-conf_data.set('HAVE_APM', (build_apm or build_acpi) ? '1' : false)
 conf_data.set('HAVE_ACPI', build_acpi ? '1' : false)
 
 enable_debugging = get_option('buildtype') == 'debug'
@@ -293,7 +290,6 @@ conf_data.set_quoted('XKB_DFLT_RULES', get_option('xkb_default_rules'))
 conf_data.set('XORGSERVER', build_xorg ? '1' : false)
 conf_data.set_quoted('XCONFIGFILE', 'xorg.conf')
 conf_data.set_quoted('__XSERVERNAME__', 'Xorg')
-conf_data.set('WITH_VGAHW', build_vgahw ? '1' : false)
 
 conf_data.set('XSERVER_LIBPCIACCESS', get_option('pciaccess') ? '1' : false)
 if get_option('pciaccess')
@@ -359,154 +355,3 @@ if with_dtrace
     dtrace_hdr += dtrace_header.process(dtrace_tmpl)
 endif
 
-if build_xorg_sdk
-    install_data(
-        [
-            'Xprintf.h',
-            'callback.h',
-            'colormap.h',
-            'colormapst.h',
-            'compiler.h',
-            'compositeext.h',
-            'cursor.h',
-            'cursorstr.h',
-            'damage.h',
-            'damagestr.h',
-            'dix.h',
-            'dixaccess.h',
-            'dixfont.h',
-            'dixfontstr.h',
-            'dixstruct.h',
-            'dri.h',
-            'dri2.h',
-            'dristruct.h',
-            'edid.h',
-            'events.h',
-            'exa.h',
-            'exevents.h',
-            'extension.h',
-            'extinit.h',
-            'extnsionst.h',
-            'fb.h',
-            'fbdevhw.h',
-            'fboverlay.h',
-            'fbpict.h',
-            'fbrop.h',
-            'wfbrename.h',
-            'fd_notify.h',
-            'fourcc.h',
-            'gc.h',
-            'gcstruct.h',
-            'glamor.h',
-            'globals.h',
-            'glxvndabi.h',
-            'xf86i2c.h',
-            'i2c_def.h',
-            'input.h',
-            'inputstr.h',
-            'list.h',
-            'micmap.h',
-            'micoord.h',
-            'migc.h',
-            'mi.h',
-            'miline.h',
-            'mipointer.h',
-            'mipointrst.h',
-            'mistruct.h',
-            'mizerarc.h',
-            'misc.h',
-            'miscstruct.h',
-            'misync.h',
-            'misyncfd.h',
-            'misyncshm.h',
-            'misyncstr.h',
-            'opaque.h',
-            'optionstr.h',
-            'os.h',
-            'glyphstr.h',
-            'mipict.h',
-            'picture.h',
-            'picturestr.h',
-            'present.h',
-            'pixmap.h',
-            'pixmapstr.h',
-            'privates.h',
-            'property.h',
-            'ptrveloc.h',
-            'randrstr.h',
-            'rrtransform.h',
-            'region.h',
-            'regionstr.h',
-            'resource.h',
-            'rgb.h',
-            'sarea.h',
-            'screenint.h',
-            'scrnintstr.h',
-            'servermd.h',
-            'shadow.h',
-            'shadowfb.h',
-            'syncsdk.h',
-            'validate.h',
-            'displaymode.h',
-            'vndserver.h',
-            'window.h',
-            'windowstr.h',
-            'vgaHW.h',
-            'xaarop.h',
-            'xf86.h',
-            'xf86cmap.h',
-            'xf86Cursor.h',
-            'xf86DDC.h',
-            'xf86fbman.h',
-            'xf86Opt.h',
-            'xf86Optionstr.h',
-            'xf86platformBus.h',
-            'xf86Parser.h',
-            'xf86Optrec.h',
-            'xf86Priv.h',
-            'xf86Privstr.h',
-            'xf86str.h',
-            'xf86Module.h',
-            'xf86Xinput.h',
-            'xf86sbusBus.h',
-            'xf86Pci.h',
-            'xf86_OSlib.h',
-            'xf86_OSproc.h',
-            'xisb.h',
-            'xkbsrv.h',
-            'xkbstr.h',
-            'xkbrules.h',
-            'xorgVersion.h',
-            'Xprintf.h',
-            'xvdix.h',
-            'xvmcext.h',
-            'xserver-properties.h',
-            'xlibre_ptrtypes.h',
-            'xf86Crtc.h',
-            'xf86Modes.h',
-            'xf86RandR12.h',
-            'xlibre_membarrier.h',
-        ],
-        install_dir: xorgsdkdir,
-    )
-
-    if build_dri3
-        install_data(['dri3.h'], install_dir: xorgsdkdir)
-    endif
-
-    if build_dga
-        install_data(['dgaproc.h'], install_dir: xorgsdkdir)
-    endif
-
-    if build_xv
-        install_data(['xf86xv.h', 'xf86xvmc.h'], install_dir: xorgsdkdir)
-    endif
-
-    if build_mitshm
-        install_data(['shmint.h'], install_dir: xorgsdkdir)
-    endif
-
-    if int10 != 'false'
-        install_data(['xf86int10.h', 'vbe.h', 'vbeModes.h'], install_dir: xorgsdkdir)
-    endif
-endif

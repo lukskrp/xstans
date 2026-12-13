@@ -1327,20 +1327,10 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
     }
 
     if (!xf86Info.forceInputDevices && !(foundPointer && foundKeyboard)) {
-#if defined(CONFIG_HAL) || defined(CONFIG_UDEV) || defined(CONFIG_WSCONS)
-        const char *config_backend;
-
-#if defined(CONFIG_HAL)
-        config_backend = "HAL";
-#elif defined(CONFIG_UDEV)
-        config_backend = "udev";
-#else
-        config_backend = "wscons";
-#endif
-        LogMessageVerb(X_INFO, 1, "The server relies on %s to provide the list of "
+#if defined(CONFIG_UDEV)
+        LogMessageVerb(X_INFO, 1, "The server relies on udev to provide the list of "
                        "input devices.\n\tIf no devices become available, "
-                       "reconfigure %s or disable AutoAddDevices.\n",
-                       config_backend, config_backend);
+                       "reconfigure udev or disable AutoAddDevices.\n");
 #else
         LogMessageVerb(X_WARNING, 1, "Hotplugging requested but the server was "
                        "compiled without a config backend. "

@@ -62,7 +62,6 @@
 #include "xf86Module.h"
 #include "loader.h"
 #include "xf86Module_priv.h"
-#include "xf86ProcVectorDebug.h"
 
 
 
@@ -1012,20 +1011,7 @@ LoadModule(const char *module, void *options, const XF86ModReqInfo *modreq,
         goto LoadModule_fail;
     }
     if (ret->SetupProc) {
-#ifdef XF86_PROC_VECTOR_DEBUG
-        bool monitor_proc_vectors =
-            ret->VersionInfo && ret->VersionInfo->moduleclass &&
-            (strstr(ret->VersionInfo->moduleclass, "Video Driver") ||
-             strstr(ret->VersionInfo->moduleclass, "XInput Driver"));
-        xf86ProcVectorDebugSnapshot proc_vector_snapshot;
-        if (monitor_proc_vectors)
-            xf86ProcVectorDebugBegin(&proc_vector_snapshot);
-#endif
         ret->TearDownData = ret->SetupProc(ret, options, errmaj, NULL);
-#ifdef XF86_PROC_VECTOR_DEBUG
-        if (monitor_proc_vectors)
-            xf86ProcVectorDebugEnd(&proc_vector_snapshot, module, "SetupProc");
-#endif
         if (!ret->TearDownData) {
             goto LoadModule_fail;
         }

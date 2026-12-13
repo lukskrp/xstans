@@ -3291,20 +3291,6 @@ xf86OutputGetEDIDModes(xf86OutputPtr output)
     return xf86DDCGetModes(scrn->scrnIndex, edid_mon);
 }
 
-/* maybe we should care about DDC1?  meh. */
-xf86MonPtr
-xf86OutputGetEDID(xf86OutputPtr output, I2CBusPtr pDDCBus)
-{
-    ScrnInfoPtr scrn = output->scrn;
-    xf86MonPtr mon;
-
-    mon = xf86DoEEDID(scrn, pDDCBus, TRUE);
-    if (mon)
-        xf86DDCApplyQuirks(scrn->scrnIndex, mon);
-
-    return mon;
-}
-
 static const char *_xf86ConnectorNames[] = {
     "None", "VGA", "DVI-I", "DVI-D",
     "DVI-A", "Composite", "S-Video",

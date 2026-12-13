@@ -42,13 +42,8 @@ glamor_ddxcomp_egl_screen_init(ScreenPtr screen, struct glamor_context *glamor_c
                 glx_GlxPushProvider(&glamor_provider);
                 vendor_initialized = TRUE;
             } else {
-#ifdef CONFIG_LEGACY_NVIDIA_PADDING
                 GLAMOR_LOG_STR(screen->myNum, X_ERROR,
-                               "loaded glx module symbol GlxPushProvider not found (or glx module not loaded) and XLibre compiled with -Dlegacy_nvidia_padding=true - glamor with continoue without glx provider and limited glx functionality\n");
-#else
-                GLAMOR_LOG_STR(screen->myNum, X_ERROR,
-                               "loaded glx symbol GlxPushProvider not found (or glx module not loaded) - glx won't function correctly (if you loaded old nvidia driver - please compile with `-Dlegacy_nvidia_padding=true` and follow your distribution instructions\n");
-#endif
+                               "loaded glx symbol GlxPushProvider not found (or glx module not loaded) - glx won't function correctly\n");
             }
         }
 

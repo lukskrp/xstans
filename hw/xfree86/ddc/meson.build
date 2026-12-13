@@ -1,5 +1,4 @@
 srcs_xorg_ddc = [
-    'ddc.c',
     'interpret_edid.c',
     'print_edid.c',
     'ddcProperty.c',

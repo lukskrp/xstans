@@ -36,7 +36,6 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include "dixstruct.h"
-#include "../loader/xf86ProcVectorDebug.h"
 
 
 #undef HAS_UTSNAME
@@ -390,31 +389,14 @@ InitOutput(int argc, char **argv)
         for (i = 0; i < xf86NumDrivers; i++) {
             xorgHWFlags flags = HW_IO;
 
-#ifdef XF86_PROC_VECTOR_DEBUG
-            xf86ProcVectorDebugSnapshot proc_vector_snapshot;
-#endif
             if (xf86DriverList[i]->Identify != NULL) {
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugBegin(&proc_vector_snapshot);
-#endif
                 xf86DriverList[i]->Identify(0);
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugEnd(&proc_vector_snapshot,
-                                       xf86DriverList[i]->driverName, "Identify");
-#endif
             }
 
             if (xf86DriverList[i]->driverFunc) {
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugBegin(&proc_vector_snapshot);
-#endif
                 xf86DriverList[i]->driverFunc(NULL,
                                               GET_REQUIRED_HW_INTERFACES,
                                               &flags);
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugEnd(&proc_vector_snapshot,
-                                       xf86DriverList[i]->driverName, "driverFunc");
-#endif
             }
 
             if (NEED_IO_ENABLED(flags))
@@ -469,16 +451,8 @@ InitOutput(int argc, char **argv)
             xf86VGAarbiterScrnInit(xf86Screens[i]);
             xf86VGAarbiterLock(xf86Screens[i]);
             if (xf86Screens[i]->PreInit) {
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugSnapshot proc_vector_snapshot;
-                xf86ProcVectorDebugBegin(&proc_vector_snapshot);
-#endif
                 if (xf86Screens[i]->PreInit(xf86Screens[i], 0))
                     xf86Screens[i]->configured = TRUE;
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugEnd(&proc_vector_snapshot,
-                                       xf86Screens[i]->driverName, "PreInit");
-#endif
             }
             xf86VGAarbiterUnlock(xf86Screens[i]);
         }
@@ -490,16 +464,8 @@ InitOutput(int argc, char **argv)
             xf86VGAarbiterScrnInit(xf86GPUScreens[i]);
             xf86VGAarbiterLock(xf86GPUScreens[i]);
             if (xf86GPUScreens[i]->PreInit) {
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugSnapshot proc_vector_snapshot;
-                xf86ProcVectorDebugBegin(&proc_vector_snapshot);
-#endif
                 if (xf86GPUScreens[i]->PreInit(xf86GPUScreens[i], 0))
                     xf86GPUScreens[i]->configured = TRUE;
-#ifdef XF86_PROC_VECTOR_DEBUG
-                xf86ProcVectorDebugEnd(&proc_vector_snapshot,
-                                       xf86GPUScreens[i]->driverName, "GPU PreInit");
-#endif
             }
             xf86VGAarbiterUnlock(xf86GPUScreens[i]);
         }

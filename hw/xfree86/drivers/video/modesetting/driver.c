@@ -58,7 +58,6 @@
 #include "mipointrst.h"
 #include "micmap.h"
 #include "fb.h"
-#include "xf86i2c.h"
 #include "xf86Crtc.h"
 #include "xf86RandR12.h"
 #include "miscstruct.h"

@@ -49,11 +49,6 @@ endif
 
 conf_data.set('_GNU_SOURCE', '1')
 
-# autoconf checks for /dev/xf86 here, but the test should be based on
-# the target, not the build system.  Could we get rid of this and just
-# ifdef for openbsd?
-conf_data.set('HAS_APERTURE_DRV', host_machine.system() == 'openbsd' ? '1' : false)
-
 if get_option('input_thread') == 'false'
   enable_input_thread = false
 else
@@ -61,9 +56,6 @@ else
 					     'PTHREAD_MUTEX_RECURSIVE')
   if not enable_input_thread and get_option('input_thread') == 'true'
     error('Input thread enabled and PTHREAD_MUTEX_RECURSIVE not found')
-  endif
-  if host_machine.system() == 'windows' and get_option('input_thread') == 'auto'
-      enable_input_thread = false
   endif
 endif
 conf_data.set('INPUTTHREAD', enable_input_thread ? '1' : false)
@@ -96,7 +88,6 @@ conf_data.set('CONFIG_HAL', build_hal ? '1' : false)
 conf_data.set('SEATD_LIBSEAT', build_seatd_libseat ? '1' : false)
 conf_data.set('SYSTEMD_LOGIND', build_systemd_logind ? '1' : false)
 conf_data.set('NEED_DBUS', build_systemd_logind or build_hal ? '1' : false)
-conf_data.set('CONFIG_WSCONS', host_machine.system() in ['openbsd', 'netbsd'] ? '1' : false)
 
 conf_data.set('HAVE_XSHMFENCE', xshmfence_dep.found() ? '1' : false)
 conf_data.set('WITH_LIBDRM', libdrm_required ? '1' : false)
@@ -187,7 +178,7 @@ conf_data.set('HAVE_VASPRINTF', cc.has_function('vasprintf') ? '1' : false)
 conf_data.set('HAVE_VSNPRINTF', cc.has_function('vsnprintf') ? '1' : false)
 conf_data.set('HAVE_WALKCONTEXT', cc.has_function('walkcontext') ? '1' : false)
 conf_data.set('HAVE_XUCRED_CR_PID', cc.has_member('struct xucred', 'cr_pid', prefix : '#include <sys/ucred.h>') ? '1' : false)
-conf_data.set('LOCK_SERVER', host_machine.system() != 'windows' ? '1' : false)
+conf_data.set('LOCK_SERVER', '1')
 
 # Don't let X dependencies typedef 'pointer'
 conf_data.set('_XTYPEDEF_POINTER', '1')
@@ -298,65 +289,11 @@ conf_data.set('HAVE_ACPI', build_acpi ? '1' : false)
 enable_debugging = get_option('buildtype') == 'debug'
 conf_data.set('DEBUG', enable_debugging ? '1' : false)
 
-if build_rootless
-    conf_data.set('ROOTLESS', build_rootless ? '1' : false)
-    conf_data.set('ROOTLESS_SAFEALPHA', 1)
-endif
-
-#
-# for xorg-server.h only
-#
-defines_svr4 = '''#if !defined(SVR4) && !defined(__svr4__) && !defined(__SVR4)
-#error "I am not SVR4"
-#endif
-'''
-
-# BSD specifics
-supports_pcvt = false
-supports_syscons = false
-supports_wscons = false
-csrg_based = false
-
-if host_machine.system() in ['freebsd', 'dragonfly']
-  supports_pcvt = true
-  supports_syscons = true
-  csrg_based = true
-endif
-
-if host_machine.system() == 'kfreebsd'
-  supports_pcvt = true
-  supports_syscons = true
-endif
-
-if host_machine.system() == 'netbsd'
-  supports_pcvt = true
-  supports_wscons = true
-  csrg_based = true
-endif
-
-if host_machine.system() == 'openbsd'
-  supports_pcvt = true
-  supports_wscons = true
-  csrg_based = true
-endif
-
-if host_machine.system() == 'darwin'
-  csrg_based = true
-endif
-
-conf_data.set('SVR4', cc.compiles(defines_svr4) ? '1' : false)
 conf_data.set_quoted('XKB_DFLT_RULES', get_option('xkb_default_rules'))
 conf_data.set('XORGSERVER', build_xorg ? '1' : false)
 conf_data.set_quoted('XCONFIGFILE', 'xorg.conf')
 conf_data.set_quoted('__XSERVERNAME__', 'Xorg')
 conf_data.set('WITH_VGAHW', build_vgahw ? '1' : false)
-
-conf_data.set('CSRG_BASED', csrg_based ? '1' : false)
-conf_data.set('CONFIG_BSD_CONSOLE',
-                  (csrg_based or host_machine.system() == 'kfreebsd') ? '1' : false)
-conf_data.set('PCVT_SUPPORT', supports_pcvt ? '1' : false)
-conf_data.set('SYSCONS_SUPPORT', supports_syscons ? '1' : false)
-conf_data.set('WSCONS_SUPPORT', supports_wscons ? '1' : false)
 
 conf_data.set('XSERVER_LIBPCIACCESS', get_option('pciaccess') ? '1' : false)
 if get_option('pciaccess')
@@ -406,45 +343,10 @@ xorg_data.set_quoted('__XSERVERNAME__', 'Xorg')
 xorg_data.set('XSERVER_LIBPCIACCESS', get_option('pciaccess') ? '1' : false)
 xorg_data.set_quoted('PCI_TXT_IDS_PATH', '')
 xorg_data.set('XSERVER_PLATFORM_BUS', build_udev_kms ? '1' : false)
-xorg_data.set('WSCONS_SUPPORT',
-              host_machine.system() in ['netbsd', 'openbsd'] ? '1' : false)
-
-# those still are used somewhere in the SDK headers - FIXME
-xorg_data.set('CSRG_BASED', csrg_based ? '1' : false)
-xorg_data.set('CONFIG_BSD_CONSOLE',
-                  (csrg_based or host_machine.system() == 'kfreebsd') ? '1' : false)
-xorg_data.set('PCVT_SUPPORT', supports_pcvt ? '1' : false)
-xorg_data.set('SYSCONS_SUPPORT', supports_syscons ? '1' : false)
-xorg_data.set('WSCONS_SUPPORT', supports_wscons ? '1' : false)
-
 xorg_data.set('HAVE_STROPTS_H', cc.has_header('stropts.h') ? '1' : false)
 xorg_data.set('HAVE_SYS_KD_H', cc.has_header('sys/kd.h') ? '1' : false)
 xorg_data.set('HAVE_SYS_VT_H', cc.has_header('sys/vt.h') ? '1' : false)
 xorg_data.set('HAVE_MODESETTING_DRIVER', build_modesetting ? '1' : false)
-
-if host_machine.system() in ['freebsd', 'dragonfly']
-    if host_machine.cpu_family() in ['x86', 'x86_64', 'aarch64']
-        xorg_data.set('USE_DEV_IO', '1')
-    endif
-elif host_machine.system() in ['netbsd', 'openbsd']
-    if host_machine.cpu_family() == 'x86'
-        xorg_data.set('USE_I386_IOPL', '1')
-    endif
-    if host_machine.cpu_family() == 'x86_64'
-        xorg_data.set('USE_AMD64_IOPL', '1')
-    endif
-endif
-
-xwin_data = configuration_data()
-xwin_data.set('HAS_DEVWINDOWS', host_machine.system() == 'cygwin' ? '1' : false,
-              description: 'Has /dev/windows for signaling new win32 messages')
-xwin_data.set('RELOCATE_PROJECTROOT', host_machine.system() == 'windows' ? '1' : false,
-              description: 'Make paths relative to the xserver installation location')
-xwin_data.set10('ENABLE_DEBUG', enable_debugging)
-
-configure_file(output : 'xwin-config.h',
-               input : 'xwin-config.h.meson.in',
-               configuration : xwin_data)
 
 dtrace_hdr = []
 dtrace_tmpl = files('Xserver.d')

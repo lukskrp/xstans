@@ -50,45 +50,4 @@ if get_option('xvfb')
             is_parallel: is_parallel_info,
         )
     endforeach
-
-    # run tests on xephyr inside xvfb
-    if get_option('xephyr') and build_glamor
-        foreach test_walk: avail_tests
-            test(test_walk[0],
-                simple_xinit,
-                args: [
-                    simple_xinit.full_path(),
-                    test_walk[1],
-                    '----',
-                    xephyr_server.full_path(),
-                    '-schedMax', '2000',
-                    '--',
-                    xvfb_args
-                ],
-                suite: 'xehypr info',
-                timeout: 300,
-                is_parallel: is_parallel_info,
-            )
-        endforeach
-    endif
-    if get_option('xephyr') and build_glamor
-        foreach test_walk: avail_tests
-            test(test_walk[0],
-                simple_xinit,
-                args: [
-                    simple_xinit.full_path(),
-                    test_walk[1],
-                    '----',
-                    xephyr_server.full_path(),
-                    '-glamor',
-                    '-schedMax', '2000',
-                    '--',
-                    xvfb_args
-                ],
-                suite: 'xehypr-glamor display info',
-                timeout: 300,
-                is_parallel: is_parallel_info,
-            )
-        endforeach
-    endif
 endif

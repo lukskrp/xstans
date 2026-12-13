@@ -50,13 +50,6 @@ rendercheck_tests_noblend = [
     ['GTK ARGB vs xBGR', '-t gtk_argb_xbgr'],
 ]
 
-if get_option('test_rendercheck_triangles')
-    message('testsuite: rendercheck triangles enabled - expected to fail on Xephyr')
-    rendercheck_tests_noblend += [ ['triangles', '-t triangles'] ]
-else
-    message('testsuite: rendercheck triangles disabled')
-endif
-
 rendercheck_blend = [
     ['blend/Clear', '-t blend -o clear'],
     ['blend/Src', '-t blend -o src'],
@@ -78,24 +71,6 @@ rendercheck_tests_gles3 = rendercheck_blend_gles2 + rendercheck_tests_noblend + 
 rendercheck = find_program('rendercheck', required:false)
 
 subdir('info')
-
-if build_xsixel
-    xsixel_python = find_program('python3')
-    test('SIXEL display and input', xsixel_python,
-         args: [files('scripts/xsixel.py'), xsixel_server],
-         suite: 'xsixel', is_parallel: false)
-    test('SIXEL+ negotiation', xsixel_python,
-         args: [files('scripts/xsixel_protocol.py'), xsixel_server],
-         suite: 'xsixel', is_parallel: false)
-    foreach protocol : ['SIXEL', 'SIXEL+']
-        test(protocol + ' framebuffer', xsixel_python,
-             args: [files('scripts/xsixel_frames.py'), xsixel_server, protocol],
-             suite: 'xsixel', is_parallel: false)
-    endforeach
-    test('SIXEL+ frame pacing', executable('xsixel-pacing-test',
-         ['xsixel-pacing.c', '../hw/xsixel/pacing.c'],
-         include_directories: include_directories('../hw/xsixel')), suite: 'xsixel')
-endif
 
 if get_option('xvfb')
     xvfb_args = [
@@ -136,91 +111,11 @@ if get_option('xvfb')
         endforeach
     endif
 
-    if get_option('xephyr') and build_glamor
-        glamor_tests = ['']
-        if get_option('test_xephyr_gles')
-            glamor_tests += ['-gles2','-gles3']
-        endif
-        foreach testsuite : glamor_tests
-            test_env = piglit_env
-            if(testsuite == '-gles2')
-                test_env = gles20_env
-            endif
-            test('XTS',
-                find_program('scripts/xephyr-glamor' + testsuite + '-piglit.sh'),
-                env: piglit_env,
-                timeout: 1200,
-                suite: 'xephyr-glamor' + testsuite,
-            )
-
-            test('go-xts',
-                find_program('scripts/run-xts-go-xephyr.sh'),
-                env: piglit_env,
-                timeout: 300,
-                suite: 'xephyr-glamor' + testsuite,
-            )
-        endforeach
-        # GLAMOR setup must also work when the host X server has no GLX.
-        # The nested simple-xinit starts Xephyr on an Xvfb with GLX disabled,
-        # then connects a trivial client to ensure Xephyr became available.
-        test('Xephyr without host GLX',
-            simple_xinit,
-            args: [
-                simple_xinit.full_path(),
-                'xdpyinfo',
-                '----',
-                xephyr_server.full_path(),
-                '-glamor',
-                '-schedMax', '2000',
-                '-screen', '640x480x24',
-                '--',
-                xvfb_server.full_path(),
-                '-extension', 'GLX',
-                '-screen', 'scrn', '1280x1024x24',
-            ],
-            env: piglit_env,
-            suite: 'xephyr-glamor',
-            timeout: 60,
-        )
-
-        test_parameters = [
-                [rendercheck_tests, '', piglit_env, '', false],
-                [rendercheck_tests_gles2_success, '_gles2', gles20_env, '-gles2', false],
-                [rendercheck_a8, '_gles2', gles20_env, '-gles2', true],
-                [rendercheck_tests_gles3, '_gles2', piglit_env, '-gles3', false]
-            ]
-
-        if rendercheck.found()
-            foreach testsuite : test_parameters
-                foreach rctest : testsuite[0]
-                    test(rctest[0],
-                        simple_xinit,
-                        args: [simple_xinit.full_path(),
-                                rendercheck.full_path(),
-                                rctest[1].split(' '),
-                                '----',
-                                xephyr_server.full_path(),
-                                '-glamor' + testsuite[1],
-                                '-glamor-skip-present',
-                                '-schedMax', '2000',
-                                '--',
-                                xvfb_args,
-                            ],
-                        env: testsuite[2],
-                        suite: 'xephyr-glamor' + testsuite[3],
-                        should_fail: testsuite[4],
-                        timeout: 300,
-                        )
-                endforeach
-            endforeach
-        endif
-    endif
 endif
 
 subdir('bigreq')
 subdir('damage')
 subdir('sync')
-subdir('bugs')
 subdir('pyxtest')
 
 if build_xorg

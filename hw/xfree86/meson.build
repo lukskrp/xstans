@@ -72,13 +72,7 @@ if build_dri1
     xorg_link += xorg_dri
 endif
 
-if host_machine.system() in ['cygwin', 'windows']
-    linker_export_flags = '-Wl,--export-all-symbols'
-elif host_machine.system() in ['sunos', 'darwin']
-    linker_export_flags = []
-else
-    linker_export_flags = '-Wl,--export-dynamic'
-endif
+linker_export_flags = '-Wl,--export-dynamic'
 
 xorg_deps = [
     pixman_dep,

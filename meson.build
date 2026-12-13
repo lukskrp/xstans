@@ -1,13 +1,17 @@
 project('xserver', 'c',
         default_options: [
             'buildtype=debugoptimized',
-            'c_std=gnu99',
+            'c_std=gnu17',
             'warning_level=1',
         ],
         version: '25.2.0',
         meson_version: '>= 0.61.0',
 )
-release_date = '2026-06-21'
+release_date = '2026-12-13'
+
+if host_machine.system() != 'linux'
+    error('xstans targets Linux only (ADR-004); unsupported host system: ' + host_machine.system())
+endif
 
 cc = meson.get_compiler('c')
 
@@ -15,18 +19,6 @@ add_project_arguments('-fno-strict-aliasing', language : 'c')
 add_project_arguments('-fvisibility=hidden', language : 'c')
 add_project_arguments('-fno-common', language: 'c')
 add_project_arguments('-Wchar-subscripts', language: 'c')
-
-# workaround for mesa bug causing GLsync to be typedef'ed multiple times
-# this is breaking -Werror on FreeBSD
-if host_machine.system() == 'freebsd'
-    add_project_arguments('-Wno-error=typedef-redefinition', language: 'c')
-endif
-
-# workaround for mingw32 bug, which is demanding gnu_print attribute
-# while not actually understanding it
-if host_machine.system() == 'windows'
-    add_project_arguments('-Wno-error=suggest-attribute=format', language: 'c')
-endif
 
 add_project_link_arguments('-fvisibility=hidden', language : 'c')
 
@@ -80,7 +72,7 @@ foreach wflag: test_wflags
     endif
 endforeach
 
-add_project_arguments(common_wflags, language : ['c', 'objc'])
+add_project_arguments(common_wflags, language : 'c')
 
 libdrm_req = '>= 2.4.104'
 libselinux_req = '>= 2.0.86'
@@ -114,7 +106,6 @@ dri2proto_dep = dependency('dri2proto', version: '>= 2.8', fallback: ['xorgproto
 dri3proto_dep = dependency('dri3proto', version: '>= 1.4', fallback: ['xorgproto', 'ext_xorgproto'], required: get_option('dri3') == 'true')
 xineramaproto_dep = dependency('xineramaproto', fallback: ['xorgproto', 'ext_xorgproto'])
 xf86vidmodeproto_dep = dependency('xf86vidmodeproto', version: '>= 2.2.99.1', fallback: ['xorgproto', 'ext_xorgproto'])
-applewmproto_dep = dependency('applewmproto', version: '>= 1.4', fallback: ['xorgproto', 'ext_xorgproto'], required: false)
 xshmfence_dep = dependency('xshmfence', version: xshmfence_req, required: false)
 dpmsproto_dep = dependency('dpmsproto', version: '>= 1.2', required: get_option('dpms'))
 
@@ -184,12 +175,6 @@ if dfp == ''
         join_paths(fontrootdir, '100dpi'),
         join_paths(fontrootdir, '75dpi'),
     ]
-    if host_machine.system() == 'darwin'
-       dfp_elements += [
-       '/Library/Fonts',
-       '/System/Library/Fonts',
-    ]
-    endif
     default_font_path = ','.join(dfp_elements)
 else
     default_font_path = dfp
@@ -198,9 +183,6 @@ endif
 glamor_option = get_option('glamor')
 
 hal_option = get_option('hal')
-if host_machine.system() in ['windows', 'darwin', 'cygwin']
-    hal_option = 'false'
-endif
 
 udev_option = get_option('udev')
 udev_kms_option = get_option('udev_kms')
@@ -235,13 +217,10 @@ endif
 
 build_xorg_sdk = get_option('xorg-sdk')
 
-build_xorg = false
-if (host_machine.system() != 'windows')
-    if get_option('xorg') == 'auto'
-        build_xorg = host_machine.system() not in ['darwin', 'windows']
-    else
-        build_xorg = get_option('xorg') == 'true'
-    endif
+if get_option('xorg') == 'auto'
+    build_xorg = true
+else
+    build_xorg = get_option('xorg') == 'true'
 endif
 
 if build_xorg
@@ -251,64 +230,13 @@ endif
 
 xorgsdkdir = join_paths(get_option('prefix'), get_option('includedir'), 'xorg')
 
-## configure Xnest - nesting X server
-build_xnest = get_option('xnest') != 'false'
-
-build_xwin = false
-if get_option('xwin') == 'auto'
-    if host_machine.system() in ['cygwin', 'windows']
-            build_xwin = true
-    endif
-else
-    build_xwin = get_option('xwin') == 'true'
-endif
-
-build_xquartz = false
-if get_option('xquartz') == 'auto'
-    if host_machine.system() == 'darwin'
-            build_xquartz = true
-    endif
-else
-    build_xquartz = get_option('xquartz') == 'true'
-endif
-
-build_rootless = false
-if build_xquartz
-    build_rootless = true
-endif
-
 build_xvfb = get_option('xvfb')
-build_xsixel = get_option('xsixel')
 
-build_xephyr = get_option('xephyr')
-
-build_xfake = get_option('xfake')
-
-build_xfbdev = get_option('xfbdev')
-
-build_xmodesetting = get_option('xmodesetting')
-
-build_xserver = (build_xorg or
-                 build_xnest or
-                 build_xvfb or
-                 build_xsixel or
-                 build_xquartz or
-                 build_xephyr or
-                 build_xfake or
-                 build_xfbdev or
-                 build_xmodesetting)
+build_xserver = (build_xorg or build_xvfb)
 
 summary({
         'Xorg': build_xorg,
-        'Xnest': build_xnest,
         'Xvfb': build_xvfb,
-        'Xsixel': build_xsixel,
-        'Xwin': build_xwin,
-        'Xquartz': build_xquartz,
-        'Xephyr': build_xephyr,
-        'Xfake': build_xfake,
-        'Xfbdev': build_xfbdev,
-        'Xmodesetting': build_xmodesetting,
     },
     section: 'DDX',
     bool_yn: true,
@@ -316,11 +244,7 @@ summary({
 
 # IPv6 support
 have_AF_INET6 = cc.compiles('''
-#ifdef WIN32
-#include <winsock2.h>
-#else
 #include <sys/socket.h>
-#endif
 int main(void) { int foo = AF_INET6; return foo; }''')
 if get_option('ipv6') == 'auto'
     build_ipv6 = cc.has_function('getaddrinfo') and have_AF_INET6
@@ -335,9 +259,6 @@ message('IPv6 support: ' + (build_ipv6 ? 'YES' : 'NO'))
 int10 = get_option('int10')
 if int10 == 'auto'
     int10 = 'x86emu'
-    if host_machine.cpu_family() in ['ppc', 'ppc64'] and host_machine.system() == 'freebsd'
-        int10 = 'stub'
-    endif
     if host_machine.cpu_family() == 'arm'
         int10 = 'stub'
     endif
@@ -415,13 +336,11 @@ endif
 # The idea behind the ordering here is that we should first prefer system
 # builtin providers, and then smaller implementations of over larger ones.
 test_sha1 = [
-    'libc',          # libmd API is in libc on some BSDs
-    'CommonCrypto',  # darwin API
-    'CryptoAPI',     # windows API
-    'libmd',         # other BSDs & Solaris
-    'libsha1',       # "a tiny library providing a SHA1 implementation, created for facilitating X server compilation on embedded devices where larger libraries containing SHA1 implementations are not needed"
+    'libc',
+    'libmd',
+    'libsha1',
     'libnettle',
-    'libgcrypt',     # in debian base system
+    'libgcrypt',
     'libcrypto',
 ]
 
@@ -433,16 +352,6 @@ sha1_found = false
 foreach t : test_sha1
     if t == 'libc'
         if cc.has_function('SHA1Init')
-            sha1_found = true
-            sha1_dep = dependency('', required: false)
-        endif
-    elif t == 'CommonCrypto'
-        if cc.has_function('CC_SHA1_Init')
-            sha1_found = true
-            sha1_dep = dependency('', required: false)
-        endif
-    elif t == 'CryptoAPI'
-        if cc.has_header('wincrypt.h')
             sha1_found = true
             sha1_dep = dependency('', required: false)
         endif
@@ -542,13 +451,8 @@ else
     build_dri2 = get_option('dri2') == 'true'
 endif
 
-if host_machine.system() in ['freebsd', 'openbsd', 'dragonfly']
-   epoll_dep = dependency('epoll-shim')
-   epoll_inc = join_paths(epoll_dep.get_variable('prefix'), get_option('includedir'), 'libepoll-shim')
-else
-   epoll_dep = []
-   epoll_inc = ''
-endif
+epoll_dep = []
+epoll_inc = ''
 
 have_eventfd = cc.has_header('sys/eventfd.h', dependencies: epoll_dep)
 if get_option('dri3') == 'auto'
@@ -572,19 +476,9 @@ endif
 
 build_modesetting = libdrm_dep.found() and dri2proto_dep.found() and build_gbm
 
-build_vgahw = false
-if get_option('vgahw') == 'auto'
-    if host_machine.system() not in ['darwin', 'windows', 'cygwin']
-        build_vgahw = true
-    endif
-else
-    build_vgahw = get_option('vgahw') == 'true'
-endif
+build_vgahw = get_option('vgahw') != 'false'
 
 build_dpms = get_option('dpms')
-if build_xquartz
-    build_dpms = false
-endif
 
 build_screensaver = get_option('screensaver')
 build_res = get_option('xres')
@@ -668,7 +562,6 @@ common_dep = [
     xineramaproto_dep,
     xf86dgaproto_dep,
     xf86vidmodeproto_dep,
-    applewmproto_dep,
     dpmsproto_dep,
 
     pixman_dep,
@@ -710,12 +603,6 @@ if get_option('xselinux') != 'false'
         common_dep += dep_selinux
         common_dep += dep_audit
     endif
-endif
-
-socket_dep = []
-if host_machine.system() == 'windows'
-    socket_dep = meson.get_compiler('c').find_library('ws2_32')
-    common_dep += socket_dep
 endif
 
 if get_option('libunwind')
@@ -789,14 +676,11 @@ if build_xserver
     subdir('miext/damage')
     subdir('miext/shadow')
     subdir('miext/sync')
-    if build_rootless
-        subdir('miext/rootless')
-    endif
     subdir('Xext')
     if build_glamor
         subdir('glamor')
     endif
-    if build_xorg or get_option('xephyr')
+    if build_xorg
         subdir('exa')
     endif
 
@@ -848,7 +732,7 @@ endif
 subdir('hw')
 subdir('abi')
 
-if (get_option('tests') and host_machine.system() != 'windows' and build_xserver)
+if (get_option('tests') and build_xserver)
     subdir('test')
 endif
 
@@ -915,12 +799,6 @@ if build_xorg_sdk
     sdkconfig.set('misc_man_section', '7')
     sdkconfig.set('server_name', 'Xorg')
     sdkconfig.set('server_config', 'xorg.conf')
-
-    # On Windows, modules built with the SDK will need to link with server and
-    # module implibs to resolve symbols
-    if host_machine.system() in ['cygwin', 'windows']
-        sdkconfig.set('XORG_DRIVER_LIBS', '-lXorg.exe -L\${moduledir} -lshadow -no-undefined')
-    endif
 
     configure_file(
         input: 'xorg-server.pc.in',

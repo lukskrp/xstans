@@ -15,7 +15,7 @@
 
 ## Phase 1 — Surgical Linux-Only Pruning (`v0.1.0-dev`)
 *Goal: Cut ~31.2% C/H LoC (~34.2% total repo lines) before refactoring so every subsequent structural change operates on a lean Linux-only codebase.*
-- [ ] **Wave 1A:** Remove `hw/xwin`, `hw/xquartz`, `hw/kdrive`, `hw/xnest`, `hw/xsixel`, `miext/rootless`, non-Linux `os-support/{bsd,hurd,solaris,stub}`, non-Linux CI workflows, and non-Linux `#ifdef` guards.
+- [x] **Wave 1A:** Removed `hw/xwin`, `hw/xquartz`, `hw/kdrive`, `hw/xnest`, `hw/xsixel`, `miext/rootless`, `Xext/pseudoramiX`, `config/wscons*`, non-Linux `os-support/{bsd,hurd,solaris,stub}`, Xephyr/Xsixel/OSX test scripts, and upstream multi-OS CI workflows (`-93,661` C/H lines / `-18.7%`, `-144,187` total lines / `-23.8%`; `c_std=gnu17` green, `14/14` tests PASS).
 - [ ] **Wave 1B:** Remove `x86emu`, `int10`, `exa`, `vgahw`, `fbdevhw`, `ramdac`, `i2c`, `utils`, `compat`, `shadowfb`, `xorg-wrapper.c`, `abi/`, `legacy_nvidia_*`, `agp`, `linux_apm`, `hal`, `xorg-sdk`.
 - [ ] **Wave 1C:** Remove `DRI1`, `DRI2`, `PanoramiX`/`Xinerama`, `pseudoramiX`, `Xv`/`XvMC`, `XSELinux`, `XC-SECURITY`, `DGA`, `VidMode`, `XDMCP`/`xdmauth`, `dtrace`, `listen_tcp`, and cross-endian byte-swapping paths.
 - [ ] Switch `meson.build` to `project('xstans', 'c', version: '0.1.0-dev', default_options: ['c_std=gnu17', 'warning_level=2'])` and add a reproducible `flake.nix` devShell (with `xkbcomp` & `xkeyboard-config` wired for green `meson test`).

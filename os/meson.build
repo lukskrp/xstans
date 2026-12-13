@@ -65,19 +65,6 @@ endif
 os_dep = []
 os_c_args = []
 
-# eg. struct msghdr -> msg_control 
-if host_machine.system() == 'sunos'
-    os_c_args += '-D_XOPEN_SOURCE=1'
-    os_c_args += '-D_XOPEN_SOURCE_EXTENDED=1'
-    os_c_args += '-D__EXTENSIONS__'
-    os_dep += cc.find_library('socket')
-    os_dep += cc.find_library('nsl')
-endif
-
-if host_machine.system() == 'openbsd'
-    os_dep += cc.find_library('kvm')
-endif
-
 libxlibc = []
 if srcs_libc.length() > 0
     libxlibc = static_library('xlibc',

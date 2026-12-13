@@ -4,35 +4,10 @@ option('xorg-sdk', type: 'boolean', value: false,
        description: 'Enable Xorg X Server SDK (enabled with xorg)')
 option('xf86-proc-vector-debug', type: 'boolean', value: true,
        description: 'Log xf86 driver modifications of the global ProcVector tables')
-option('xephyr', type: 'boolean', value: false,
-       description: 'Enable Xephyr nested X server')
-option('xsixel', type: 'boolean', value: false,
-       description: 'Build the SIXEL terminal X server')
-option('xfake', type: 'boolean', value: false,
-       description: 'Enable the kdrive fake X server')
-option('xfbdev', type: 'boolean', value: false,
-       description: 'Enable the kdrive framebuffer device X server')
-option('xmodesetting', type: 'boolean', value: false,
-       description: 'Enable the kdrive KMS device X server')
 option('glamor', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Enable glamor (default yes for Xorg builds)')
-option('xnest', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable Xnest nested X server')
 option('xvfb', type: 'boolean', value: true,
-       description: 'Enable Xvfb X server')
-option('xwin', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable XWin X server')
-option('xquartz', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'Enable Xquartz X server')
-
-option('kdrive_kbd', type: 'boolean', value: true,
-       description: 'Build kbd driver for kdrive')
-option('kdrive_mouse', type: 'boolean', value: true,
-       description: 'Build mouse driver for kdrive')
-option('kdrive_evdev', type: 'boolean', value: true,
-       description: 'Build evdev driver for kdrive')
-option('kdrive_tslib', type: 'boolean', value: false,
-       description: 'Build kdrive tslib touchscreen support')
+       description: 'Enable Xvfb headless test X server')
 
 option('log_dir', type: 'string')
 option('module_dir', type: 'string', value: 'xorg/modules',
@@ -127,7 +102,7 @@ option('mitshm', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto
        description: 'SHM extension')
 option('agp', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'AGP support')
-option('sha1', type: 'combo', choices: ['libc', 'CommonCrypto', 'CryptoAPI', 'libmd', 'libsha1', 'libnettle', 'libgcrypt', 'libcrypto', 'auto'], value: 'auto',
+option('sha1', type: 'combo', choices: ['libc', 'libmd', 'libsha1', 'libnettle', 'libgcrypt', 'libcrypto', 'auto'], value: 'auto',
        description: 'SHA1 implementation')
 option('tests', type: 'boolean', value: true,
        description: 'Build tests for the X server on platforms that support it')
@@ -137,24 +112,6 @@ option('dri2', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
 option('dri3', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto', description: 'Build DRI3 extension (default: auto)')
 option('drm', type: 'boolean', value: true,
         description: 'Build Xorg with libdrm support')
-
-# Xquartz (MacOS) specific options
-option('apple-applications-dir', type: 'string', value: '/Applications/Utilities',
-        description: 'Applications directory')
-option('apple-application-name', type: 'string', value: 'X11',
-        description: 'Application name')
-option('bundle-id-prefix', type: 'string', value: 'net.xlibre',
-        description: 'RDNS prefix for bundle identifier')
-option('bundle-version', type: 'string', value: 'auto',
-        description: 'The CFBundleVersion for the application bundle')
-option('bundle-version-string', type: 'string', value: 'auto',
-        description: 'The CFBundleShortVersionString for the application bundle')
-option('sparkle-feed-url', type: 'string',
-        description: 'Feed URL for autoupdating with the Sparkle Framework (default: disabled)')
-option('sparkle-public-edkey', type: 'string',
-        description: 'Public EdDSA key for verifying updates from the Sparkle feed (default: disabled)')
-option('xpbproxy', type: 'boolean', value: false,
-        description: 'Build a standalone X pasteboard proxy')
 
 option('libunwind', type: 'boolean', value: false,
         description: 'Use libunwind for backtrace reporting')
@@ -184,8 +141,3 @@ option('legacy_nvidia_padding', type: 'boolean', value: false,
 option('legacy_nvidia_340x', type: 'boolean', value: true,
         description: 'Extra entrypoints for old Nvidia 340x proprietary driver')
 
-# testsuite fine tuning - some things might not run everywhere
-option('test_rendercheck_triangles', type: 'boolean', value: false,
-       description: 'testsuite: run rendercheck triangles tests (might fail on Xephyr)')
-option('test_xephyr_gles', type: 'boolean', value: true,
-       description: 'testsuite: run gles2/gles3 tests on Xephyr (might fail w/o DRI)')

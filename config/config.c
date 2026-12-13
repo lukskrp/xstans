@@ -30,7 +30,6 @@
 
 #include "config/config-hal.h"
 #include "config/config-udev.h"
-#include "config/config-wscons.h"
 #include "config/hotplug_priv.h"
 
 #include "os.h"
@@ -54,8 +53,6 @@ config_init(void)
         ErrorF("[config] failed to initialise udev\n");
     if (!config_hal_init())
         ErrorF("[config] failed to initialise HAL\n");
-    if (!config_wscons_init())
-        ErrorF("[config] failed to initialise wscons\n");
 }
 
 void
@@ -63,7 +60,6 @@ config_fini(void)
 {
     config_udev_fini();
     config_hal_fini();
-    config_wscons_fini();
 }
 
 void

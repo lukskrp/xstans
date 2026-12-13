@@ -190,11 +190,21 @@ if build_xorg
     unit = executable('tests',
          unit_sources,
          c_args: unit_c_args,
-         dependencies: [x11_dep, pixman_dep, randrproto_dep, inputproto_dep, libxcvt_dep],
+         dependencies: [x11_dep, pixman_dep, randrproto_dep, inputproto_dep, libxcvt_dep, libinput_dep, libdrm_dep, gbm_dep, epoxy_dep],
          include_directories: unit_includes,
          link_args: ldwraps,
          link_with: xorg_link,
     )
 
     test('unit', unit)
+
+    input_unit = executable('input-unit',
+         ['input-unit.c', '../mi/miinitext.c', '../mi/micmap.c'],
+         c_args: unit_c_args,
+         dependencies: [x11_dep, pixman_dep, randrproto_dep, inputproto_dep, libxcvt_dep, libinput_dep, libdrm_dep, gbm_dep, epoxy_dep],
+         include_directories: unit_includes,
+         link_with: xorg_link,
+    )
+
+    test('input-unit', input_unit)
 endif

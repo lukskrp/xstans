@@ -33,6 +33,6 @@ from The Open Group.
 
 #include "globals.h"
 
-extern _X_EXPORT Bool bgNoneRoot;
+extern Bool bgNoneRoot;
 
 #endif                          /* OPAQUE_H */

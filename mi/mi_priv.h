@@ -56,7 +56,7 @@ void mieqSetHandler(int event, mieqHandler handler);
 
 void miSendExposures(WindowPtr pWin, RegionPtr pRgn, int dx, int dy);
 
-_X_EXPORT /* used by in-tree libwfb.so module */
+/* used by in-tree libwfb.so module */
 void miWindowExposures(WindowPtr pWin, RegionPtr prgn);
 
 void miPaintWindow(WindowPtr pWin, RegionPtr prgn, int what);
@@ -64,7 +64,7 @@ void miSourceValidate(DrawablePtr pDrawable, int x, int y, int w, int h,
                       unsigned int subWindowMode);
 
 /* only exported for modesetting, not for external drivers (yet) */
-_X_EXPORT Bool miCreateScreenResources(ScreenPtr pScreen);
+Bool miCreateScreenResources(ScreenPtr pScreen);
 
 int miShapedWindowIn(RegionPtr universe, RegionPtr bounding, BoxPtr rect,
                      int x, int y);
@@ -86,7 +86,7 @@ void miMarkUnrealizedWindow(WindowPtr pChild, WindowPtr pWin, Bool fromConfigure
 WindowPtr miSpriteTrace(SpritePtr pSprite, int x, int y);
 WindowPtr miXYToWindow(ScreenPtr pScreen, SpritePtr pSprite, int x, int y);
 
-_X_EXPORT /* used by in-tree libwfb.so module */
+/* used by in-tree libwfb.so module */
 int miExpandDirectColors(ColormapPtr, int, xColorItem *, xColorItem *);
 
 typedef union _MiValidate {

@@ -49,26 +49,26 @@ typedef struct sbus_device {
     const char *device;
 } sbusDevice, *sbusDevicePtr;
 
-extern _X_EXPORT int xf86MatchSbusInstances(const char *driverName,
+extern int xf86MatchSbusInstances(const char *driverName,
                                             int sbusDevId, GDevPtr * devList,
                                             int numDevs, DriverPtr drvp,
                                             int **foundEntities);
-extern _X_EXPORT sbusDevicePtr xf86GetSbusInfoForEntity(int entityIndex);
-extern _X_EXPORT void xf86SbusUseBuiltinMode(ScrnInfoPtr pScrn,
+extern sbusDevicePtr xf86GetSbusInfoForEntity(int entityIndex);
+extern void xf86SbusUseBuiltinMode(ScrnInfoPtr pScrn,
                                              sbusDevicePtr psdp);
-extern _X_EXPORT void *xf86MapSbusMem(sbusDevicePtr psdp,
+extern void *xf86MapSbusMem(sbusDevicePtr psdp,
                                         unsigned long offset,
                                         unsigned long size);
-extern _X_EXPORT void xf86UnmapSbusMem(sbusDevicePtr psdp, void *addr,
+extern void xf86UnmapSbusMem(sbusDevicePtr psdp, void *addr,
                                        unsigned long size);
-extern _X_EXPORT void xf86SbusHideOsHwCursor(sbusDevicePtr psdp);
-extern _X_EXPORT void xf86SbusSetOsHwCursorCmap(sbusDevicePtr psdp, int bg,
+extern void xf86SbusHideOsHwCursor(sbusDevicePtr psdp);
+extern void xf86SbusSetOsHwCursorCmap(sbusDevicePtr psdp, int bg,
                                                 int fg);
-extern _X_EXPORT Bool xf86SbusHandleColormaps(ScreenPtr pScreen,
+extern Bool xf86SbusHandleColormaps(ScreenPtr pScreen,
                                               sbusDevicePtr psdp);
 
-extern _X_EXPORT int sparcPromInit(void);
-extern _X_EXPORT void sparcPromClose(void);
-extern _X_EXPORT int sparcPromGetBool(sbusPromNodePtr pnode, const char *prop);
+extern int sparcPromInit(void);
+extern void sparcPromClose(void);
+extern int sparcPromGetBool(sbusPromNodePtr pnode, const char *prop);
 
 #endif                          /* _XF86_SBUSBUS_H */

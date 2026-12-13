@@ -87,18 +87,18 @@ typedef struct {
     Bool *disablePtr;
 } ExtensionModule;
 
-extern _X_EXPORT unsigned short StandardMinorOpcode(ClientPtr /*client */ );
+extern unsigned short StandardMinorOpcode(ClientPtr /*client */ );
 
-extern _X_EXPORT Bool EnableDisableExtension(const char *name, Bool enable);
+extern Bool EnableDisableExtension(const char *name, Bool enable);
 
-extern _X_EXPORT void EnableDisableExtensionError(const char *name,
+extern void EnableDisableExtensionError(const char *name,
                                                   Bool enable);
 
-extern _X_EXPORT void InitExtensions(int argc, char **argv);
+extern void InitExtensions(int argc, char **argv);
 
-extern _X_EXPORT void CloseDownExtensions(void);
+extern void CloseDownExtensions(void);
 
-extern _X_EXPORT void LoadExtensionList(const ExtensionModule ext[],
+extern void LoadExtensionList(const ExtensionModule ext[],
                                         int listSize, Bool external);
 
 #endif                          /* EXTENSION_H */

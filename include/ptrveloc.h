@@ -81,10 +81,10 @@ typedef struct _DeviceVelocityRec {
     } statistics;
 } DeviceVelocityRec, *DeviceVelocityPtr;
 
-extern _X_EXPORT DeviceVelocityPtr
+extern DeviceVelocityPtr
 GetDevicePredictableAccelData(DeviceIntPtr dev);
 
-extern _X_EXPORT void
+extern void
 SetDeviceSpecificAccelerationProfile(DeviceVelocityPtr vel,
                                      PointerAccelerationProfileFunc profile);
 

@@ -39,26 +39,26 @@
 #include "xf86Privstr.h"
 #include "input.h"
 
-extern _X_EXPORT int xf86FbBpp;
-extern _X_EXPORT int xf86Depth;
+extern int xf86FbBpp;
+extern int xf86Depth;
 
 /* Other parameters */
 
-extern _X_EXPORT xf86InfoRec xf86Info;
-extern _X_EXPORT serverLayoutRec xf86ConfigLayout;
+extern xf86InfoRec xf86Info;
+extern serverLayoutRec xf86ConfigLayout;
 
-extern _X_EXPORT DriverPtr *xf86DriverList;
-extern _X_EXPORT int xf86NumScreens;
+extern DriverPtr *xf86DriverList;
+extern int xf86NumScreens;
 
-extern _X_EXPORT ScrnInfoPtr *xf86GPUScreens;      /* List of pointers to ScrnInfoRecs */
-extern _X_EXPORT int xf86NumGPUScreens;
-extern _X_EXPORT int xf86DRMMasterFd;              /* Command line argument for DRM master file descriptor */
+extern ScrnInfoPtr *xf86GPUScreens;      /* List of pointers to ScrnInfoRecs */
+extern int xf86NumGPUScreens;
+extern int xf86DRMMasterFd;              /* Command line argument for DRM master file descriptor */
 #ifndef DEFAULT_DPI
 #define DEFAULT_DPI		96
 #endif
 
 /* xf86Bus.c */
-extern _X_EXPORT void xf86BusProbe(void);
-extern _X_EXPORT void xf86AddDevToEntity(int entityIndex, GDevPtr dev);
+extern void xf86BusProbe(void);
+extern void xf86AddDevToEntity(int entityIndex, GDevPtr dev);
 
 #endif                          /* _XF86PRIV_H */

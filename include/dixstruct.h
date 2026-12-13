@@ -41,7 +41,7 @@ SOFTWARE.
  *      translation from client ids to server addresses.
  */
 
-extern _X_EXPORT CallbackListPtr ClientStateCallback;
+extern CallbackListPtr ClientStateCallback;
 
 typedef struct {
     ClientPtr client;
@@ -102,20 +102,20 @@ struct _Client {
     struct xorg_list saveSets;
 };
 
-extern _X_EXPORT TimeStamp currentTime;
+extern TimeStamp currentTime;
 
-extern _X_EXPORT int
+extern int
 CompareTimeStamps(TimeStamp /*a */ ,
                   TimeStamp /*b */ );
 
-extern _X_EXPORT TimeStamp
+extern TimeStamp
 ClientTimeToServerTime(CARD32 /*c */ );
 
 /* proc vectors */
 
-extern _X_EXPORT int (*ProcVector[256]) (ClientPtr /*client */ );
+extern int (*ProcVector[256]) (ClientPtr /*client */ );
 
-extern _X_EXPORT int (*SwappedProcVector[256]) (ClientPtr /*client */ );
+extern int (*SwappedProcVector[256]) (ClientPtr /*client */ );
 
 /* fixme: still needed by (public) dix.h */
 extern ReplySwapPtr ReplySwapVector[256];

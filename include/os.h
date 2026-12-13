@@ -102,7 +102,7 @@ typedef struct _NewClientRec *NewClientPtr;
 #include <stdio.h>
 #include <stdarg.h>
 
-extern _X_EXPORT int ReadFdFromClient(ClientPtr client);
+extern int ReadFdFromClient(ClientPtr client);
 
 /**
  * @brief write @p count bytes from @p buf into the client's output buffer
@@ -117,28 +117,28 @@ extern _X_EXPORT int ReadFdFromClient(ClientPtr client);
  * @param buf    data to write
  * @return       number of bytes buffered, 0 on no-op, -1 on error
  */
-extern _X_EXPORT int WriteToClient(ClientPtr /*who */ , int /*count */ ,
+extern int WriteToClient(ClientPtr /*who */ , int /*count */ ,
                                    const void * /*buf */ );
 
 typedef void (*NotifyFdProcPtr)(int fd, int ready, void *data);
 
 #include "fd_notify.h"
 
-extern _X_EXPORT Bool SetNotifyFd(int fd, NotifyFdProcPtr notify_fd, int mask, void *data);
+extern Bool SetNotifyFd(int fd, NotifyFdProcPtr notify_fd, int mask, void *data);
 
 static inline void RemoveNotifyFd(int fd)
 {
     (void) SetNotifyFd(fd, NULL, X_NOTIFY_NONE, NULL);
 }
 
-extern _X_EXPORT void IgnoreClient(ClientPtr /*client */ );
+extern void IgnoreClient(ClientPtr /*client */ );
 
-extern _X_EXPORT void AttendClient(ClientPtr /*client */ );
+extern void AttendClient(ClientPtr /*client */ );
 
-extern _X_EXPORT CARD32 GetTimeInMillis(void);
-extern _X_EXPORT CARD64 GetTimeInMicros(void);
+extern CARD32 GetTimeInMillis(void);
+extern CARD64 GetTimeInMicros(void);
 
-extern _X_EXPORT void AdjustWaitForDelay(void *waitTime, int newdelay);
+extern void AdjustWaitForDelay(void *waitTime, int newdelay);
 
 typedef struct _OsTimerRec *OsTimerPtr;
 
@@ -149,57 +149,57 @@ typedef CARD32 (*OsTimerCallback) (OsTimerPtr timer,
 #define TimerAbsolute (1<<0)
 #define TimerForceOld (1<<1)
 
-extern _X_EXPORT OsTimerPtr TimerSet(OsTimerPtr timer,
+extern OsTimerPtr TimerSet(OsTimerPtr timer,
                                      int flags,
                                      CARD32 millis,
                                      OsTimerCallback func,
                                      void *arg);
 
-extern _X_EXPORT void TimerCancel(OsTimerPtr /* pTimer */ );
-extern _X_EXPORT void TimerFree(OsTimerPtr /* pTimer */ );
+extern void TimerCancel(OsTimerPtr /* pTimer */ );
+extern void TimerFree(OsTimerPtr /* pTimer */ );
 
-extern _X_EXPORT void GiveUp(int /*sig */ );
+extern void GiveUp(int /*sig */ );
 
 /*
  * This function malloc(3)s buffer, terminating the server if there is not
  * enough memory.
  */
-extern _X_EXPORT void *
+extern void *
 XNFalloc(unsigned long /*amount */ ) __attribute__((returns_nonnull));
 
 /*
  * This function calloc(3)s buffer, terminating the server if there is not
  * enough memory.
  */
-extern _X_EXPORT void *
+extern void *
 XNFcalloc(unsigned long /*amount */ ) _X_DEPRECATED;
 
 /*
  * This function calloc(3)s buffer, terminating the server if there is not
  * enough memory or the arguments overflow when multiplied
  */
-extern _X_EXPORT void *
+extern void *
 XNFcallocarray(size_t nmemb, size_t size) __attribute__((returns_nonnull));
 
 /*
  * This function realloc(3)s passed buffer, terminating the server if there is
  * not enough memory.
  */
-extern _X_EXPORT void *
+extern void *
 XNFrealloc(void * /*ptr */ , unsigned long /*amount */ );
 
 /*
  * This function strdup(3)s passed string. The only difference from the library
  * function that it is safe to pass NULL, as NULL will be returned.
  */
-extern _X_EXPORT char *
+extern char *
 Xstrdup(const char *s);
 
 /*
  * This function strdup(3)s passed string, terminating the server if there is
  * not enough memory. If NULL is passed to this function, NULL is returned.
  */
-extern _X_EXPORT char *
+extern char *
 XNFstrdup(const char *s);
 
 /* Include new X*asprintf API */
@@ -207,43 +207,43 @@ XNFstrdup(const char *s);
 
 typedef int (*OsSigWrapperPtr) (int /* sig */ );
 
-extern _X_EXPORT OsSigWrapperPtr
+extern OsSigWrapperPtr
 OsRegisterSigWrapper(OsSigWrapperPtr newWrap);
 
-extern _X_EXPORT Bool
+extern Bool
 PrivsElevated(void);
 
-extern _X_EXPORT int
+extern int
 GetClientFd(ClientPtr);
 
 /* stuff for FlushCallback */
-extern _X_EXPORT CallbackListPtr FlushCallback;
+extern CallbackListPtr FlushCallback;
 
-extern _X_EXPORT int
+extern int
 TimeSinceLastInputEvent(void);
 
 /* Function fallbacks provided by AC_REPLACE_FUNCS in configure.ac */
 
 #ifndef HAVE_REALLOCARRAY
 #define reallocarray xreallocarray
-extern _X_EXPORT void *
+extern void *
 reallocarray(void *optr, size_t nmemb, size_t size);
 #endif
 
 #ifndef HAVE_STRLCPY
-extern _X_EXPORT size_t
+extern size_t
 strlcpy(char * _X_RESTRICT_KYWD dst, const char * _X_RESTRICT_KYWD src, size_t siz);
-extern _X_EXPORT size_t
+extern size_t
 strlcat(char * _X_RESTRICT_KYWD dst, const char * _X_RESTRICT_KYWD src, size_t siz);
 #endif
 
 #ifndef HAVE_STRNDUP
-extern _X_EXPORT char *
+extern char *
 strndup(const char *str, size_t n);
 #endif
 
 #ifndef HAVE_TIMINGSAFE_MEMCMP
-extern _X_EXPORT int
+extern int
 timingsafe_memcmp(const void *b1, const void *b2, size_t len);
 #endif
 
@@ -263,33 +263,33 @@ typedef enum {
     X_UNKNOWN = -1              /* unknown -- this must always be last */
 } MessageType;
 
-extern _X_EXPORT void
+extern void
 LogVMessageVerb(MessageType type, int verb, const char *format, va_list args)
 _X_ATTRIBUTE_PRINTF(3, 0);
-extern _X_EXPORT void
+extern void
 LogMessageVerb(MessageType type, int verb, const char *format, ...)
 _X_ATTRIBUTE_PRINTF(3, 4);
-extern _X_EXPORT void
+extern void
 LogMessage(MessageType type, const char *format, ...)
 _X_ATTRIBUTE_PRINTF(2, 3);
 
-extern _X_EXPORT void
+extern void
 LogHdrMessageVerb(MessageType type, int verb,
                   const char *msg_format, va_list msg_args,
                   const char *hdr_format, ...)
 _X_ATTRIBUTE_PRINTF(3, 0)
 _X_ATTRIBUTE_PRINTF(5, 6);
 
-extern _X_EXPORT void
+extern void
 FatalError(const char *f, ...)
 _X_ATTRIBUTE_PRINTF(1, 2)
     _X_NORETURN;
 
-extern _X_EXPORT void
+extern void
 ErrorF(const char *f, ...)
 _X_ATTRIBUTE_PRINTF(1, 2);
 
-extern _X_EXPORT void
+extern void
 xorg_backtrace(void);
 
 /* should not be used anymore, just for backwards compat with drivers */

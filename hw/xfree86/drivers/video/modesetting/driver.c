@@ -124,7 +124,7 @@ static Bool ms_platform_probe(DriverPtr driver,
                               intptr_t match_data);
 #endif
 
-_X_EXPORT DriverRec modesetting = {
+DriverRec modesetting = {
     1,
     "modesetting",
     Identify,

@@ -6,8 +6,8 @@
 
 /* Global X server variables that are visible to mi, dix, os, and ddx */
 
-extern _X_EXPORT const char *defaultFontPath;
-extern _X_EXPORT int monitorResolution;
-extern _X_EXPORT int defaultColorVisualClass;
+extern const char *defaultFontPath;
+extern int monitorResolution;
+extern int defaultColorVisualClass;
 
 #endif                          /* !_XSERV_GLOBAL_H_ */

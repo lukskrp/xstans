@@ -305,7 +305,7 @@ GlxFreeServerImports(GlxServerImports *imports)
     free(imports);
 }
 
-_X_EXPORT const GlxServerExports glxServer = {
+const GlxServerExports glxServer = {
     .majorVersion = GLXSERVER_VENDOR_ABI_MAJOR_VERSION,
     .minorVersion = GLXSERVER_VENDOR_ABI_MINOR_VERSION,
 

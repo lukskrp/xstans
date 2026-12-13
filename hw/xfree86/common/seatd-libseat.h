@@ -40,13 +40,11 @@ extern void seatd_libseat_fini(void);
  * @warning this function returns <0 in case of error (for example -2)
  * @return file descriptior or <0
  *
- * @warning _X_EXPORT is only for internal consuption (currently for modesetting only, because its `open_hw` function calls open directly)
+ * @warning is only for internal consuption (currently for modesetting only, because its `open_hw` function calls open directly)
  *
  * @note XXX: maybe in future Xlibre public api could gain function for opening device nodes by path?
  **/
-_X_EXPORT
 extern int seatd_libseat_open_graphics(const char *path);
-_X_EXPORT
 extern void seatd_libseat_close_graphics(int fd);
 extern void seatd_libseat_open_device(InputInfoPtr p, int *fd, Bool *paus);
 extern void seatd_libseat_close_device(InputInfoPtr p);

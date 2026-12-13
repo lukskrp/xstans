@@ -251,7 +251,7 @@ typedef struct GlxServerExportsRec {
     Bool (* setClientScreenVendor) (ClientPtr client, ScreenPtr screen, GlxServerVendor *vendor);
 } GlxServerExports;
 
-extern _X_EXPORT const GlxServerExports glxServer;
+extern const GlxServerExports glxServer;
 
 /**
  * Functions exported by the vendor library to libglvnd.

@@ -48,7 +48,7 @@ static inline ssize_t WriteRpcbufToClient(ClientPtr pClient,
  * @param rpcbuf payload buffer, cleared after writing
  * @return X11 result code
  */
-_X_EXPORT int __write_reply_hdr_and_rpcbuf(
+int __write_reply_hdr_and_rpcbuf(
     ClientPtr pClient, void *hdrData, size_t hdrLen, x_rpcbuf_t *rpcbuf);
 
 static inline int __write_reply_hdr_simple(

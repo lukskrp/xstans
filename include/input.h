@@ -250,8 +250,8 @@ typedef struct {
     unsigned char id;
 } LedCtrl;
 
-extern _X_EXPORT KeybdCtrl defaultKeyboardControl;
-extern _X_EXPORT PtrCtrl defaultPointerControl;
+extern KeybdCtrl defaultKeyboardControl;
+extern PtrCtrl defaultPointerControl;
 
 typedef struct _InputOption InputOption;
 typedef struct _XI2Mask XI2Mask;
@@ -282,61 +282,61 @@ typedef struct _InputAttributes {
 #define KEY_POSTED 2
 #define BUTTON_POSTED 2
 
-extern _X_EXPORT void set_key_down(DeviceIntPtr pDev, int key_code, int type);
-extern _X_EXPORT void set_key_up(DeviceIntPtr pDev, int key_code, int type);
-extern _X_EXPORT int key_is_down(DeviceIntPtr pDev, int key_code, int type);
-extern _X_EXPORT void set_button_down(DeviceIntPtr pDev, int button, int type);
-extern _X_EXPORT void set_button_up(DeviceIntPtr pDev, int button, int type);
-extern _X_EXPORT int button_is_down(DeviceIntPtr pDev, int button, int type);
+extern void set_key_down(DeviceIntPtr pDev, int key_code, int type);
+extern void set_key_up(DeviceIntPtr pDev, int key_code, int type);
+extern int key_is_down(DeviceIntPtr pDev, int key_code, int type);
+extern void set_button_down(DeviceIntPtr pDev, int button, int type);
+extern void set_button_up(DeviceIntPtr pDev, int button, int type);
+extern int button_is_down(DeviceIntPtr pDev, int button, int type);
 
-extern _X_EXPORT DeviceIntPtr AddInputDevice(ClientPtr /*client */ ,
+extern DeviceIntPtr AddInputDevice(ClientPtr /*client */ ,
                                              DeviceProc /*deviceProc */ ,
                                              Bool /*autoStart */ );
 
-extern _X_EXPORT Bool EnableDevice(DeviceIntPtr /*device */ ,
+extern Bool EnableDevice(DeviceIntPtr /*device */ ,
                                    BOOL /* sendevent */ );
 
-extern _X_EXPORT Bool ActivateDevice(DeviceIntPtr /*device */ ,
+extern Bool ActivateDevice(DeviceIntPtr /*device */ ,
                                      BOOL /* sendevent */ );
 
-extern _X_EXPORT Bool DisableDevice(DeviceIntPtr /*device */ ,
+extern Bool DisableDevice(DeviceIntPtr /*device */ ,
                                     BOOL /* sendevent */ );
 
-extern _X_EXPORT int RemoveDevice(DeviceIntPtr /*dev */ ,
+extern int RemoveDevice(DeviceIntPtr /*dev */ ,
                                   BOOL /* sendevent */ );
 
-extern _X_EXPORT int NumMotionEvents(void);
+extern int NumMotionEvents(void);
 
-extern _X_EXPORT int dixLookupDevice(DeviceIntPtr * /* dev */ ,
+extern int dixLookupDevice(DeviceIntPtr * /* dev */ ,
                                      int /* id */ ,
                                      ClientPtr /* client */ ,
                                      Mask /* access_mode */ );
 
-extern _X_EXPORT void QueryMinMaxKeyCodes(KeyCode * /*minCode */ ,
+extern void QueryMinMaxKeyCodes(KeyCode * /*minCode */ ,
                                           KeyCode * /*maxCode */ );
 
-extern _X_EXPORT Bool InitButtonClassDeviceStruct(DeviceIntPtr /*device */ ,
+extern Bool InitButtonClassDeviceStruct(DeviceIntPtr /*device */ ,
                                                   int /*numButtons */ ,
                                                   Atom * /* labels */ ,
                                                   CARD8 * /*map */ );
 
-extern _X_EXPORT Bool InitValuatorClassDeviceStruct(DeviceIntPtr /*device */ ,
+extern Bool InitValuatorClassDeviceStruct(DeviceIntPtr /*device */ ,
                                                     int /*numAxes */ ,
                                                     Atom * /* labels */ ,
                                                     int /*numMotionEvents */ ,
                                                     int /*mode */ );
 
-extern _X_EXPORT Bool InitPointerAccelerationScheme(DeviceIntPtr /*dev */ ,
+extern Bool InitPointerAccelerationScheme(DeviceIntPtr /*dev */ ,
                                                     int /*scheme */ );
 
-extern _X_EXPORT Bool InitFocusClassDeviceStruct(DeviceIntPtr /*device */ );
+extern Bool InitFocusClassDeviceStruct(DeviceIntPtr /*device */ );
 
-extern _X_EXPORT Bool InitTouchClassDeviceStruct(DeviceIntPtr /*device */ ,
+extern Bool InitTouchClassDeviceStruct(DeviceIntPtr /*device */ ,
                                                  unsigned int /*max_touches */ ,
                                                  unsigned int /*mode */ ,
                                                  unsigned int /*numAxes */ );
 
-extern _X_EXPORT Bool InitGestureClassDeviceStruct(DeviceIntPtr device,
+extern Bool InitGestureClassDeviceStruct(DeviceIntPtr device,
                                                    unsigned int max_touches);
 
 typedef void (*BellProcPtr) (int percent,
@@ -350,7 +350,7 @@ typedef void (*KbdCtrlProcPtr) (DeviceIntPtr /*device */ ,
 typedef void (*PtrCtrlProcPtr) (DeviceIntPtr /*device */ ,
                                 PtrCtrl * /*ctrl */ );
 
-extern _X_EXPORT Bool InitPtrFeedbackClassDeviceStruct(DeviceIntPtr /*device */
+extern Bool InitPtrFeedbackClassDeviceStruct(DeviceIntPtr /*device */
                                                        ,
                                                        PtrCtrlProcPtr
                                                        /*controlProc */ );
@@ -358,7 +358,7 @@ extern _X_EXPORT Bool InitPtrFeedbackClassDeviceStruct(DeviceIntPtr /*device */
 typedef void (*StringCtrlProcPtr) (DeviceIntPtr /*device */ ,
                                    StringCtrl * /*ctrl */ );
 
-extern _X_EXPORT Bool InitStringFeedbackClassDeviceStruct(DeviceIntPtr
+extern Bool InitStringFeedbackClassDeviceStruct(DeviceIntPtr
                                                           /*device */ ,
                                                           StringCtrlProcPtr
                                                           /*controlProc */ ,
@@ -372,7 +372,7 @@ extern _X_EXPORT Bool InitStringFeedbackClassDeviceStruct(DeviceIntPtr
 typedef void (*BellCtrlProcPtr) (DeviceIntPtr /*device */ ,
                                  BellCtrl * /*ctrl */ );
 
-extern _X_EXPORT Bool InitBellFeedbackClassDeviceStruct(DeviceIntPtr /*device */
+extern Bool InitBellFeedbackClassDeviceStruct(DeviceIntPtr /*device */
                                                         ,
                                                         BellProcPtr
                                                         /*bellProc */ ,
@@ -382,7 +382,7 @@ extern _X_EXPORT Bool InitBellFeedbackClassDeviceStruct(DeviceIntPtr /*device */
 typedef void (*LedCtrlProcPtr) (DeviceIntPtr /*device */ ,
                                 LedCtrl * /*ctrl */ );
 
-extern _X_EXPORT Bool InitLedFeedbackClassDeviceStruct(DeviceIntPtr /*device */
+extern Bool InitLedFeedbackClassDeviceStruct(DeviceIntPtr /*device */
                                                        ,
                                                        LedCtrlProcPtr
                                                        /*controlProc */ );
@@ -390,12 +390,12 @@ extern _X_EXPORT Bool InitLedFeedbackClassDeviceStruct(DeviceIntPtr /*device */
 typedef void (*IntegerCtrlProcPtr) (DeviceIntPtr /*device */ ,
                                     IntegerCtrl * /*ctrl */ );
 
-extern _X_EXPORT Bool InitIntegerFeedbackClassDeviceStruct(DeviceIntPtr
+extern Bool InitIntegerFeedbackClassDeviceStruct(DeviceIntPtr
                                                            /*device */ ,
                                                            IntegerCtrlProcPtr
                                                            /*controlProc */ );
 
-extern _X_EXPORT Bool InitPointerDeviceStruct(DevicePtr /*device */ ,
+extern Bool InitPointerDeviceStruct(DevicePtr /*device */ ,
                                               CARD8 * /*map */ ,
                                               int /*numButtons */ ,
                                               Atom * /* btn_labels */ ,
@@ -404,70 +404,70 @@ extern _X_EXPORT Bool InitPointerDeviceStruct(DevicePtr /*device */ ,
                                               int /*numAxes */ ,
                                               Atom * /* axes_labels */ );
 
-extern _X_EXPORT Bool InitKeyboardDeviceStruct(DeviceIntPtr /*device */ ,
+extern Bool InitKeyboardDeviceStruct(DeviceIntPtr /*device */ ,
                                                XkbRMLVOSet * /*rmlvo */ ,
                                                BellProcPtr /*bellProc */ ,
                                                KbdCtrlProcPtr /*controlProc */
                                                );
 
-extern _X_EXPORT Bool InitKeyboardDeviceStructFromString(DeviceIntPtr dev,
+extern Bool InitKeyboardDeviceStructFromString(DeviceIntPtr dev,
 							 const char *keymap,
 							 int keymap_length,
 							 BellProcPtr bell_func,
 							 KbdCtrlProcPtr ctrl_func);
 
-extern _X_EXPORT void ProcessInputEvents(void);
+extern void ProcessInputEvents(void);
 
-extern _X_EXPORT void InitInput(int /*argc */ ,
+extern void InitInput(int /*argc */ ,
                                 char ** /*argv */ );
-extern _X_EXPORT void CloseInput(void);
+extern void CloseInput(void);
 
-extern _X_EXPORT int GetMaximumEventsNum(void);
+extern int GetMaximumEventsNum(void);
 
-extern _X_EXPORT InternalEvent *InitEventList(int num_events);
-extern _X_EXPORT void FreeEventList(InternalEvent *list, int num_events);
+extern InternalEvent *InitEventList(int num_events);
+extern void FreeEventList(InternalEvent *list, int num_events);
 
-extern _X_EXPORT int GetPointerEvents(InternalEvent *events,
+extern int GetPointerEvents(InternalEvent *events,
                                       DeviceIntPtr pDev,
                                       int type,
                                       int buttons,
                                       int flags, const ValuatorMask *mask);
 
-extern _X_EXPORT void QueuePointerEvents(DeviceIntPtr pDev,
+extern void QueuePointerEvents(DeviceIntPtr pDev,
                                          int type,
                                          int buttons,
                                          int flags, const ValuatorMask *mask);
 
-extern _X_EXPORT int GetKeyboardEvents(InternalEvent *events,
+extern int GetKeyboardEvents(InternalEvent *events,
                                        DeviceIntPtr pDev,
                                        int type,
                                        int key_code);
 
-extern _X_EXPORT void QueueKeyboardEvents(DeviceIntPtr pDev,
+extern void QueueKeyboardEvents(DeviceIntPtr pDev,
                                           int type,
                                           int key_code);
 
-extern _X_EXPORT int GetProximityEvents(InternalEvent *events,
+extern int GetProximityEvents(InternalEvent *events,
                                         DeviceIntPtr pDev,
                                         int type, const ValuatorMask *mask);
 
-extern _X_EXPORT void QueueProximityEvents(DeviceIntPtr pDev,
+extern void QueueProximityEvents(DeviceIntPtr pDev,
                                            int type, const ValuatorMask *mask);
 
-extern _X_EXPORT int GetMotionHistorySize(void);
+extern int GetMotionHistorySize(void);
 
-extern _X_EXPORT void AllocateMotionHistory(DeviceIntPtr pDev);
+extern void AllocateMotionHistory(DeviceIntPtr pDev);
 
-extern _X_EXPORT int GetMotionHistory(DeviceIntPtr pDev,
+extern int GetMotionHistory(DeviceIntPtr pDev,
                                       xTimecoord ** buff,
                                       unsigned long start,
                                       unsigned long stop,
                                       ScreenPtr pScreen, BOOL core);
 
-extern _X_EXPORT DeviceIntPtr GetPairedDevice(DeviceIntPtr kbd);
-extern _X_EXPORT DeviceIntPtr GetMaster(DeviceIntPtr dev, int type);
+extern DeviceIntPtr GetPairedDevice(DeviceIntPtr kbd);
+extern DeviceIntPtr GetMaster(DeviceIntPtr dev, int type);
 
-extern _X_EXPORT int AllocDevicePair(ClientPtr client,
+extern int AllocDevicePair(ClientPtr client,
                                      const char *name,
                                      DeviceIntPtr *ptr,
                                      DeviceIntPtr *keybd,
@@ -475,7 +475,7 @@ extern _X_EXPORT int AllocDevicePair(ClientPtr client,
                                      DeviceProc keybd_proc, Bool master);
 
 /* Helper functions. */
-extern _X_EXPORT int generate_modkeymap(ClientPtr client, DeviceIntPtr dev,
+extern int generate_modkeymap(ClientPtr client, DeviceIntPtr dev,
                                         KeyCode **modkeymap,
                                         int *max_keys_per_mod);
 
@@ -503,79 +503,79 @@ enum GestureListenerType {
     GESTURE_LISTENER_REGULAR
 };
 
-extern _X_EXPORT InputAttributes *DuplicateInputAttributes(InputAttributes *
+extern InputAttributes *DuplicateInputAttributes(InputAttributes *
                                                            attrs);
 
-extern _X_EXPORT void FreeInputAttributes(InputAttributes * attrs);
+extern void FreeInputAttributes(InputAttributes * attrs);
 
 /* Implemented by the DDX. */
-extern _X_EXPORT int NewInputDeviceRequest(InputOption *options,
+extern int NewInputDeviceRequest(InputOption *options,
                                            InputAttributes * attrs,
                                            DeviceIntPtr *dev);
-extern _X_EXPORT void DeleteInputDeviceRequest(DeviceIntPtr dev);
-extern _X_EXPORT void RemoveInputDeviceTraces(const char *config_info);
-extern _X_EXPORT void DDXRingBell(int volume, int pitch, int duration);
-extern _X_EXPORT ValuatorMask *valuator_mask_new(int num_valuators);
-extern _X_EXPORT void valuator_mask_free(ValuatorMask **mask);
-extern _X_EXPORT void valuator_mask_set_range(ValuatorMask *mask,
+extern void DeleteInputDeviceRequest(DeviceIntPtr dev);
+extern void RemoveInputDeviceTraces(const char *config_info);
+extern void DDXRingBell(int volume, int pitch, int duration);
+extern ValuatorMask *valuator_mask_new(int num_valuators);
+extern void valuator_mask_free(ValuatorMask **mask);
+extern void valuator_mask_set_range(ValuatorMask *mask,
                                               int first_valuator,
                                               int num_valuators,
                                               const int *valuators);
-extern _X_EXPORT void valuator_mask_set(ValuatorMask *mask, int valuator,
+extern void valuator_mask_set(ValuatorMask *mask, int valuator,
                                         int data);
-extern _X_EXPORT void valuator_mask_set_double(ValuatorMask *mask, int valuator,
+extern void valuator_mask_set_double(ValuatorMask *mask, int valuator,
                                                double data);
-extern _X_EXPORT void valuator_mask_zero(ValuatorMask *mask);
-extern _X_EXPORT int valuator_mask_size(const ValuatorMask *mask);
-extern _X_EXPORT int valuator_mask_isset(const ValuatorMask *mask, int bit);
-extern _X_EXPORT void valuator_mask_unset(ValuatorMask *mask, int bit);
-extern _X_EXPORT int valuator_mask_num_valuators(const ValuatorMask *mask);
-extern _X_EXPORT void valuator_mask_copy(ValuatorMask *dest,
+extern void valuator_mask_zero(ValuatorMask *mask);
+extern int valuator_mask_size(const ValuatorMask *mask);
+extern int valuator_mask_isset(const ValuatorMask *mask, int bit);
+extern void valuator_mask_unset(ValuatorMask *mask, int bit);
+extern int valuator_mask_num_valuators(const ValuatorMask *mask);
+extern void valuator_mask_copy(ValuatorMask *dest,
                                          const ValuatorMask *src);
-extern _X_EXPORT int valuator_mask_get(const ValuatorMask *mask, int valnum);
-extern _X_EXPORT double valuator_mask_get_double(const ValuatorMask *mask,
+extern int valuator_mask_get(const ValuatorMask *mask, int valnum);
+extern double valuator_mask_get_double(const ValuatorMask *mask,
                                                  int valnum);
-extern _X_EXPORT Bool valuator_mask_fetch(const ValuatorMask *mask,
+extern Bool valuator_mask_fetch(const ValuatorMask *mask,
                                           int valnum, int *val);
-extern _X_EXPORT Bool valuator_mask_fetch_double(const ValuatorMask *mask,
+extern Bool valuator_mask_fetch_double(const ValuatorMask *mask,
                                                  int valnum, double *val);
-extern _X_EXPORT Bool valuator_mask_has_unaccelerated(const ValuatorMask *mask);
-extern _X_EXPORT void valuator_mask_set_unaccelerated(ValuatorMask *mask,
+extern Bool valuator_mask_has_unaccelerated(const ValuatorMask *mask);
+extern void valuator_mask_set_unaccelerated(ValuatorMask *mask,
                                                       int valuator,
                                                       double accel,
                                                       double unaccel);
-extern _X_EXPORT void valuator_mask_set_absolute_unaccelerated(ValuatorMask *mask,
+extern void valuator_mask_set_absolute_unaccelerated(ValuatorMask *mask,
                                                                int valuator,
                                                                int absolute,
                                                                double unaccel);
-extern _X_EXPORT double valuator_mask_get_accelerated(const ValuatorMask *mask,
+extern double valuator_mask_get_accelerated(const ValuatorMask *mask,
                                                       int valuator);
-extern _X_EXPORT double valuator_mask_get_unaccelerated(const ValuatorMask *mask,
+extern double valuator_mask_get_unaccelerated(const ValuatorMask *mask,
                                                         int valuator);
-extern _X_EXPORT Bool valuator_mask_fetch_unaccelerated(const ValuatorMask *mask,
+extern Bool valuator_mask_fetch_unaccelerated(const ValuatorMask *mask,
                                                         int valuator,
                                                         double *accel,
                                                         double *unaccel);
 /* InputOption handling interface */
-extern _X_EXPORT InputOption *input_option_new(InputOption *list,
+extern InputOption *input_option_new(InputOption *list,
                                                const char *key,
                                                const char *value);
-extern _X_EXPORT void input_option_free_list(InputOption **opt);
-extern _X_EXPORT InputOption *input_option_free_element(InputOption *opt,
+extern void input_option_free_list(InputOption **opt);
+extern InputOption *input_option_free_element(InputOption *opt,
                                                         const char *key);
-extern _X_EXPORT InputOption *input_option_find(InputOption *list,
+extern InputOption *input_option_find(InputOption *list,
                                                 const char *key);
-extern _X_EXPORT const char *input_option_get_key(const InputOption *opt);
-extern _X_EXPORT const char *input_option_get_value(const InputOption *opt);
-extern _X_EXPORT void input_option_set_key(InputOption *opt, const char *key);
-extern _X_EXPORT void input_option_set_value(InputOption *opt,
+extern const char *input_option_get_key(const InputOption *opt);
+extern const char *input_option_get_value(const InputOption *opt);
+extern void input_option_set_key(InputOption *opt, const char *key);
+extern void input_option_set_value(InputOption *opt,
                                              const char *value);
 
-extern _X_EXPORT void input_lock(void);
-extern _X_EXPORT void input_unlock(void);
-extern _X_EXPORT void input_force_unlock(void);
-extern _X_EXPORT int in_input_thread(void);
+extern void input_lock(void);
+extern void input_unlock(void);
+extern void input_force_unlock(void);
+extern int in_input_thread(void);
 
-extern _X_EXPORT Bool InputThreadEnable;
+extern Bool InputThreadEnable;
 
 #endif                          /* INPUT_H */

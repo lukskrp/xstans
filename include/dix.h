@@ -99,9 +99,9 @@ SOFTWARE.
 
 typedef struct _TimeStamp *TimeStampPtr;
 
-extern _X_EXPORT ClientPtr clients[];
-extern _X_EXPORT ClientPtr serverClient;
-extern _X_EXPORT int currentMaxClients;
+extern ClientPtr clients[];
+extern ClientPtr serverClient;
+extern int currentMaxClients;
 
 typedef struct _TimeStamp {
     CARD32 months;              /* really ~49.7 days */
@@ -109,9 +109,9 @@ typedef struct _TimeStamp {
 } TimeStamp;
 
 /* dispatch.c */
-extern _X_EXPORT void UpdateCurrentTime(void);
+extern void UpdateCurrentTime(void);
 
-extern _X_EXPORT void UpdateCurrentTimeIf(void);
+extern void UpdateCurrentTimeIf(void);
 
 /*
  * @brief dereference a pixmap and destroy it when not used anymore
@@ -126,24 +126,24 @@ extern _X_EXPORT void UpdateCurrentTimeIf(void);
  * @param pPixmap pointer to pixmap (PixmapPtr) that should be unref'ed
  * @param unused ignored, only for matching the resource destructor prototype
  */
-_X_EXPORT int dixDestroyPixmap(void *pPixmap, XID unused);
+int dixDestroyPixmap(void *pPixmap, XID unused);
 
 /* dixutils.c */
 
-extern _X_EXPORT int dixLookupWindow(WindowPtr *result,
+extern int dixLookupWindow(WindowPtr *result,
                                      XID id,
                                      ClientPtr client, Mask access_mode);
 
-extern _X_EXPORT int dixLookupDrawable(DrawablePtr *result,
+extern int dixLookupDrawable(DrawablePtr *result,
                                        XID id,
                                        ClientPtr client,
                                        Mask type_mask, Mask access_mode);
 
-extern _X_EXPORT int dixLookupFontable(FontPtr *result,
+extern int dixLookupFontable(FontPtr *result,
                                        XID id,
                                        ClientPtr client, Mask access_mode);
 
-extern _X_EXPORT void NoopDDA(void);
+extern void NoopDDA(void);
 
 typedef void (*ServerBlockHandlerProcPtr) (void *blockData,
                                            void *timeout);
@@ -151,32 +151,32 @@ typedef void (*ServerBlockHandlerProcPtr) (void *blockData,
 typedef void (*ServerWakeupHandlerProcPtr) (void *blockData,
                                             int result);
 
-extern _X_EXPORT Bool RegisterBlockAndWakeupHandlers(ServerBlockHandlerProcPtr blockHandler,
+extern Bool RegisterBlockAndWakeupHandlers(ServerBlockHandlerProcPtr blockHandler,
                                                      ServerWakeupHandlerProcPtr wakeupHandler,
                                                      void *blockData);
 
-extern _X_EXPORT void RemoveBlockAndWakeupHandlers(ServerBlockHandlerProcPtr blockHandler,
+extern void RemoveBlockAndWakeupHandlers(ServerBlockHandlerProcPtr blockHandler,
                                                    ServerWakeupHandlerProcPtr wakeupHandler,
                                                    void *blockData);
 
-extern _X_EXPORT Bool QueueWorkProc(Bool (*function)(ClientPtr clientUnused,
+extern Bool QueueWorkProc(Bool (*function)(ClientPtr clientUnused,
                                                      void *closure),
                                     ClientPtr client,
                                     void *closure);
 
 /* atom.c */
 
-extern _X_EXPORT Atom MakeAtom(const char * /*string */ ,
+extern Atom MakeAtom(const char * /*string */ ,
                                unsigned /*len */ ,
                                Bool /*makeit */ );
 
-extern _X_EXPORT Bool ValidAtom(Atom /*atom */ );
+extern Bool ValidAtom(Atom /*atom */ );
 
-extern _X_EXPORT const char *NameForAtom(Atom /*atom */ );
+extern const char *NameForAtom(Atom /*atom */ );
 
 /* events.c */
 
-extern _X_EXPORT void
+extern void
 WriteEventsToClient(ClientPtr /*pClient */ ,
                     int /*count */ ,
                     xEventPtr /*events */ );
@@ -185,7 +185,7 @@ WriteEventsToClient(ClientPtr /*pClient */ ,
  *  ServerGrabCallback stuff
  */
 
-extern _X_EXPORT CallbackListPtr ServerGrabCallback;
+extern CallbackListPtr ServerGrabCallback;
 
 typedef enum { SERVER_GRABBED, SERVER_UNGRABBED,
     CLIENT_PERVIOUS, CLIENT_IMPERVIOUS
@@ -200,7 +200,7 @@ typedef struct {
  *  EventCallback stuff
  */
 
-extern _X_EXPORT CallbackListPtr EventCallback;
+extern CallbackListPtr EventCallback;
 
 typedef struct {
     ClientPtr client;
@@ -213,7 +213,7 @@ typedef struct {
     DeviceIntPtr device;
 } DeviceEventInfoRec;
 
-extern _X_EXPORT void *lastGLContext;
+extern void *lastGLContext;
 
 /**
  * @brief get display string for given screen
@@ -224,6 +224,6 @@ extern _X_EXPORT void *lastGLContext;
  * @param pScreen pointer to ScreenRec to query.
  * @return pointer to string, valid as long as the pScreen is, owned by DIX.
  */
-_X_EXPORT const char *dixGetDisplayName(ScreenPtr *pScreen);
+const char *dixGetDisplayName(ScreenPtr *pScreen);
 
 #endif                          /* DIX_H */

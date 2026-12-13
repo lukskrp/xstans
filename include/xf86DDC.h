@@ -15,18 +15,18 @@
 #include "edid.h"
 #include "xf86str.h"
 
-extern _X_EXPORT xf86MonPtr xf86PrintEDID(xf86MonPtr monPtr);
+extern xf86MonPtr xf86PrintEDID(xf86MonPtr monPtr);
 
 /*
  * Legacy pointer-only parsers: the caller must provide storage for all
  * extension blocks advertised by the base block. Prefer xf86ParseEDID() when
  * the actual buffer length is available.
  */
-extern _X_EXPORT xf86MonPtr xf86InterpretEDID(int screenIndex, uint8_t * block);
+extern xf86MonPtr xf86InterpretEDID(int screenIndex, uint8_t * block);
 
-extern _X_EXPORT xf86MonPtr xf86InterpretEEDID(int screenIndex, uint8_t * block);
+extern xf86MonPtr xf86InterpretEEDID(int screenIndex, uint8_t * block);
 
-extern _X_EXPORT Bool xf86SetDDCproperties(ScrnInfoPtr pScreen, xf86MonPtr DDC);
+extern Bool xf86SetDDCproperties(ScrnInfoPtr pScreen, xf86MonPtr DDC);
 
 /**
  * @brief xf86DoInterpretHDRMetadata fill hdr structure using raw edid data
@@ -34,7 +34,7 @@ extern _X_EXPORT Bool xf86SetDDCproperties(ScrnInfoPtr pScreen, xf86MonPtr DDC);
  * @param monPtr
  * @return true if colorimetry & hdr static metadata is found
  */
-_X_EXPORT bool xf86DoInterpretHDRMetadata(xf86MonPtr monPtr);
+bool xf86DoInterpretHDRMetadata(xf86MonPtr monPtr);
 
 /*
  * parse EDID block and return a newly allocated xf86Monitor
@@ -49,6 +49,6 @@ _X_EXPORT bool xf86DoInterpretHDRMetadata(xf86MonPtr monPtr);
  *                       are zero-filled, and completeness requires all blocks
  * @return              newly allocated xf86MonRec or NULL on failure
  */
-_X_EXPORT xf86MonPtr xf86ParseEDID(ScrnInfoPtr pScreen, uint8_t *block, size_t size);
+xf86MonPtr xf86ParseEDID(ScrnInfoPtr pScreen, uint8_t *block, size_t size);
 
 #endif

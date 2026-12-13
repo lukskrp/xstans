@@ -57,10 +57,10 @@ struct xf86_platform_device {
 /* kernel driver name */
 #define ODEV_ATTRIB_DRIVER      7
 
-_X_EXPORT char *
+char *
 _xf86_get_platform_device_attrib(struct xf86_platform_device *device, int attrib, int (*fake)[0]);
 
-_X_EXPORT int
+int
 _xf86_get_platform_device_int_attrib(struct xf86_platform_device *device, int attrib, int (*fake)[0]);
 
 /* Protect against a mismatch attribute type by generating a compiler
@@ -84,7 +84,7 @@ _xf86_get_platform_device_int_attrib(struct xf86_platform_device *device, int at
 
 #define xf86_get_platform_device_int_attrib(device, attrib, def) _xf86_get_platform_device_int_attrib(device,attrib,_ODEV_ATTRIB_INT_CHECK(attrib,def))
 
-extern _X_EXPORT Bool
+extern Bool
 xf86PlatformDeviceCheckBusID(struct xf86_platform_device *device, const char *busid);
 
 #endif

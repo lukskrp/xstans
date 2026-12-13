@@ -50,7 +50,7 @@ SOFTWARE.
 #include "xlibre_ptrtypes.h"
 #include "window.h"
 
-extern _X_EXPORT int dixChangeWindowProperty(ClientPtr pClient,
+extern int dixChangeWindowProperty(ClientPtr pClient,
                                              WindowPtr pWin,
                                              Atom property,
                                              Atom type,

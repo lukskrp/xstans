@@ -67,10 +67,10 @@ typedef struct _ShmFuncs {
 #define SHMDESC_IS_FD(shmdesc)  (0)
 #endif
 
-_X_EXPORT void ShmRegisterFuncs(ScreenPtr pScreen, ShmFuncsPtr funcs);
-_X_EXPORT void ShmRegisterFbFuncs(ScreenPtr pScreen);
+void ShmRegisterFuncs(ScreenPtr pScreen, ShmFuncsPtr funcs);
+void ShmRegisterFbFuncs(ScreenPtr pScreen);
 
-extern _X_EXPORT int ShmCompletionCode;
-extern _X_EXPORT int BadShmSegCode;
+extern int ShmCompletionCode;
+extern int BadShmSegCode;
 
 #endif                          /* _SHMINT_H_ */

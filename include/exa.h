@@ -755,49 +755,49 @@ typedef struct _ExaDriver {
 /** @} */
 
 /* in exa.c */
-extern _X_EXPORT ExaDriverPtr exaDriverAlloc(void);
+extern ExaDriverPtr exaDriverAlloc(void);
 
-extern _X_EXPORT Bool
+extern Bool
  exaDriverInit(ScreenPtr pScreen, ExaDriverPtr pScreenInfo);
 
-extern _X_EXPORT void
+extern void
  exaDriverFini(ScreenPtr pScreen);
 
-extern _X_EXPORT void
+extern void
  exaMarkSync(ScreenPtr pScreen);
-extern _X_EXPORT void
+extern void
  exaWaitSync(ScreenPtr pScreen);
 
-extern _X_EXPORT unsigned long
+extern unsigned long
  exaGetPixmapOffset(PixmapPtr pPix);
 
-extern _X_EXPORT unsigned long
+extern unsigned long
  exaGetPixmapPitch(PixmapPtr pPix);
 
-extern _X_EXPORT void *exaGetPixmapDriverPrivate(PixmapPtr p);
+extern void *exaGetPixmapDriverPrivate(PixmapPtr p);
 
 /* in exa_offscreen.c */
-extern _X_EXPORT ExaOffscreenArea *exaOffscreenAlloc(ScreenPtr pScreen,
+extern ExaOffscreenArea *exaOffscreenAlloc(ScreenPtr pScreen,
                                                      int size, int align,
                                                      Bool locked,
                                                      ExaOffscreenSaveProc save,
                                                      void *privData);
 
-extern _X_EXPORT ExaOffscreenArea *exaOffscreenFree(ScreenPtr pScreen,
+extern ExaOffscreenArea *exaOffscreenFree(ScreenPtr pScreen,
                                                     ExaOffscreenArea * area);
 
-extern _X_EXPORT void
+extern void
  exaEnableDisableFBAccess(ScreenPtr pScreen, Bool enable);
 
-extern _X_EXPORT Bool
+extern Bool
  exaDrawableIsOffscreen(DrawablePtr pDrawable);
 
 /* in exa.c */
-extern _X_EXPORT void
+extern void
  exaMoveInPixmap(PixmapPtr pPixmap);
 
 /* in exa_unaccel.c */
-extern _X_EXPORT CARD32
+extern CARD32
  exaGetPixmapFirstPixel(PixmapPtr pPixmap);
 
 /**

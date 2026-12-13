@@ -46,7 +46,7 @@ struct _rrTransform {
  *
  * Return TRUE if the resulting transform is not a simple translation.
  */
-extern _X_EXPORT Bool
+extern Bool
 
 RRTransformCompute(int x,
                    int y,

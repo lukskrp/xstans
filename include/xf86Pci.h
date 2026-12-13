@@ -229,6 +229,6 @@
 #define PCI_OPTION_REG			0x40
 
 /* Public PCI access functions */
-extern _X_EXPORT char *DRICreatePCIBusID(const struct pci_device *dev);
+extern char *DRICreatePCIBusID(const struct pci_device *dev);
 
 #endif                          /* _XF86PCI_H */

@@ -26,6 +26,6 @@
 #include <X11/Xdefs.h>
 #include <X11/Xfuncproto.h>
 
-extern _X_EXPORT Bool miSyncShmScreenInit(ScreenPtr pScreen);
+extern Bool miSyncShmScreenInit(ScreenPtr pScreen);
 
 #endif /* _MISYNCSHM_H_ */

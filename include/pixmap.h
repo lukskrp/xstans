@@ -93,7 +93,7 @@ typedef union _PixUnion {
 #define WindowDrawable(type) \
 	(((type) == DRAWABLE_WINDOW) || ((type) == UNDRAWABLE_WINDOW))
 
-extern _X_EXPORT PixmapPtr GetScratchPixmapHeader(ScreenPtr pScreen,
+extern PixmapPtr GetScratchPixmapHeader(ScreenPtr pScreen,
                                                   int width,
                                                   int height,
                                                   int depth,
@@ -101,38 +101,38 @@ extern _X_EXPORT PixmapPtr GetScratchPixmapHeader(ScreenPtr pScreen,
                                                   int devKind,
                                                   void *pPixData);
 
-extern _X_EXPORT void FreeScratchPixmapHeader(PixmapPtr /*pPixmap */ );
+extern void FreeScratchPixmapHeader(PixmapPtr /*pPixmap */ );
 
-extern _X_EXPORT Bool PixmapScreenInit(ScreenPtr /*pScreen */ );
+extern Bool PixmapScreenInit(ScreenPtr /*pScreen */ );
 
-extern _X_EXPORT PixmapPtr AllocatePixmap(ScreenPtr /*pScreen */ ,
+extern PixmapPtr AllocatePixmap(ScreenPtr /*pScreen */ ,
                                           int /*pixDataSize */ );
 
-extern _X_EXPORT void FreePixmap(PixmapPtr /*pPixmap */ );
+extern void FreePixmap(PixmapPtr /*pPixmap */ );
 
-extern _X_EXPORT PixmapPtr
+extern PixmapPtr
 PixmapShareToSecondary(PixmapPtr pixmap, ScreenPtr secondary);
 
-extern _X_EXPORT void
+extern void
 PixmapUnshareSecondaryPixmap(PixmapPtr secondary_pixmap);
 
 #define HAS_DIRTYTRACKING_ROTATION 1
 #define HAS_DIRTYTRACKING_DRAWABLE_SRC 1
-extern _X_EXPORT Bool
+extern Bool
 PixmapStartDirtyTracking(DrawablePtr src,
                          PixmapPtr slave_dst,
                          int x, int y, int dst_x, int dst_y,
                          Rotation rotation);
 
-extern _X_EXPORT Bool
+extern Bool
 PixmapStopDirtyTracking(DrawablePtr src, PixmapPtr slave_dst);
 
 /* helper function, drivers can do this themselves if they can do it more
    efficiently */
-extern _X_EXPORT Bool
+extern Bool
 PixmapSyncDirtyHelper(PixmapDirtyUpdatePtr dirty);
 
-extern _X_EXPORT void
+extern void
 PixmapDirtyCopyArea(PixmapPtr dst, DrawablePtr src,
                     int x, int y, int dst_x, int dst_y,
                     RegionPtr dirty_region);

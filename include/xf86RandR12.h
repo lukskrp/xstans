@@ -25,17 +25,17 @@
 #include <randrstr.h>
 #include <X11/extensions/render.h>
 
-extern _X_EXPORT Bool xf86RandR12Init(ScreenPtr pScreen);
-extern _X_EXPORT void xf86RandR12SetRotations(ScreenPtr pScreen,
+extern Bool xf86RandR12Init(ScreenPtr pScreen);
+extern void xf86RandR12SetRotations(ScreenPtr pScreen,
                                               Rotation rotation);
-extern _X_EXPORT void xf86RandR12SetTransformSupport(ScreenPtr pScreen,
+extern void xf86RandR12SetTransformSupport(ScreenPtr pScreen,
                                                      Bool transforms);
-extern _X_EXPORT Bool xf86RandR12SetConfig(ScreenPtr pScreen, Rotation rotation,
+extern Bool xf86RandR12SetConfig(ScreenPtr pScreen, Rotation rotation,
                                            int rate, RRScreenSizePtr pSize);
-extern _X_EXPORT Rotation xf86RandR12GetRotation(ScreenPtr pScreen);
-extern _X_EXPORT void xf86RandR12GetOriginalVirtualSize(ScrnInfoPtr pScrn,
+extern Rotation xf86RandR12GetRotation(ScreenPtr pScreen);
+extern void xf86RandR12GetOriginalVirtualSize(ScrnInfoPtr pScrn,
                                                         int *x, int *y);
-extern _X_EXPORT Bool xf86RandR12PreInit(ScrnInfoPtr pScrn);
-extern _X_EXPORT void xf86RandR12TellChanged(ScreenPtr pScreen);
+extern Bool xf86RandR12PreInit(ScrnInfoPtr pScrn);
+extern void xf86RandR12TellChanged(ScreenPtr pScreen);
 
 #endif                          /* _XF86_RANDR_H_ */

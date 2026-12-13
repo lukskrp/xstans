@@ -290,7 +290,7 @@ bswap_16(uint16_t x)
 		(dst) = bswap_16((src)); \
 	} while (0)
 
-extern _X_EXPORT void SwapShorts(short *list, unsigned long count);
+extern void SwapShorts(short *list, unsigned long count);
 
 typedef struct _xPoint *DDXPointPtr;
 typedef struct pixman_box16 *BoxPtr;
@@ -300,7 +300,7 @@ typedef struct _GrabRec *GrabPtr;
 
 typedef unsigned long x_server_generation_t;
 
-extern _X_EXPORT unsigned long globalSerialNumber;
-extern _X_EXPORT x_server_generation_t serverGeneration;
+extern unsigned long globalSerialNumber;
+extern x_server_generation_t serverGeneration;
 
 #endif                          /* MISC_H */

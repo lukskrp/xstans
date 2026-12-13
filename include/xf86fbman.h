@@ -66,20 +66,20 @@ typedef void (*RemoveAreaCallbackProcPtr) (FBAreaPtr);
 typedef void (*MoveLinearCallbackProcPtr) (FBLinearPtr, FBLinearPtr);
 typedef void (*RemoveLinearCallbackProcPtr) (FBLinearPtr);
 
-extern _X_EXPORT Bool
+extern Bool
  xf86InitFBManager(ScreenPtr pScreen, BoxPtr FullBox);
 
-extern _X_EXPORT Bool
+extern Bool
  xf86InitFBManagerLinear(ScreenPtr pScreen, int offset, int size);
 
-extern _X_EXPORT FBAreaPtr
+extern FBAreaPtr
 xf86AllocateOffscreenArea(ScreenPtr pScreen,
                           int w, int h,
                           int granularity,
                           MoveAreaCallbackProcPtr moveCB,
                           RemoveAreaCallbackProcPtr removeCB, void *privData);
 
-extern _X_EXPORT FBLinearPtr
+extern FBLinearPtr
 xf86AllocateOffscreenLinear(ScreenPtr pScreen,
                             int length,
                             int granularity,
@@ -87,25 +87,25 @@ xf86AllocateOffscreenLinear(ScreenPtr pScreen,
                             RemoveLinearCallbackProcPtr removeCB,
                             void *privData);
 
-extern _X_EXPORT void xf86FreeOffscreenArea(FBAreaPtr area);
-extern _X_EXPORT void xf86FreeOffscreenLinear(FBLinearPtr area);
+extern void xf86FreeOffscreenArea(FBAreaPtr area);
+extern void xf86FreeOffscreenLinear(FBLinearPtr area);
 
-extern _X_EXPORT Bool
+extern Bool
  xf86ResizeOffscreenArea(FBAreaPtr resize, int w, int h);
 
-extern _X_EXPORT Bool
+extern Bool
  xf86ResizeOffscreenLinear(FBLinearPtr resize, int size);
 
-extern _X_EXPORT Bool
+extern Bool
  xf86PurgeUnlockedOffscreenAreas(ScreenPtr pScreen);
 
-extern _X_EXPORT Bool
+extern Bool
 
 xf86QueryLargestOffscreenArea(ScreenPtr pScreen,
                               int *width, int *height,
                               int granularity, int preferences, int priority);
 
-extern _X_EXPORT Bool
+extern Bool
 
 xf86QueryLargestOffscreenLinear(ScreenPtr pScreen,
                                 int *size, int granularity, int priority);

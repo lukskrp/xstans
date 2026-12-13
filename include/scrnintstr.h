@@ -731,6 +731,6 @@ typedef struct _ScreenInfo {
     int numRoots; /* client-visible numer, usually equals numScreens, except for Xinerama etc */
 } ScreenInfo;
 
-extern _X_EXPORT ScreenInfo screenInfo;
+extern ScreenInfo screenInfo;
 
 #endif                          /* SCREENINTSTRUCT_H */

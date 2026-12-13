@@ -50,9 +50,7 @@
 #ifndef _COMPILER_H
 #define _COMPILER_H
 
-#ifndef _X_EXPORT
 #include <X11/Xfuncproto.h>
-#endif
 
 #include "xlibre_membarrier.h" /* backwards compat, remove in ABI-26 */
 
@@ -63,12 +61,12 @@
 /* note that the appropriate setup via "ioperm" needs to be done */
 /*  *before* any inx/outx is done. */
 
-_X_EXPORT void _outb(unsigned char val, unsigned long port);
-_X_EXPORT void _outw(unsigned short val, unsigned long port);
-_X_EXPORT void _outl(unsigned int val, unsigned long port);
-_X_EXPORT unsigned int _inb(unsigned long port);
-_X_EXPORT unsigned int _inw(unsigned long port);
-_X_EXPORT unsigned int _inl(unsigned long port);
+void _outb(unsigned char val, unsigned long port);
+void _outw(unsigned short val, unsigned long port);
+void _outl(unsigned int val, unsigned long port);
+unsigned int _inb(unsigned long port);
+unsigned int _inw(unsigned long port);
+unsigned int _inl(unsigned long port);
 
 static inline void
 outb(unsigned long port, unsigned char val)
@@ -113,12 +111,12 @@ inl(unsigned long port)
 /* note that the appropriate setup via "ioperm" needs to be done */
 /*  *before* any inx/outx is done. */
 
-_X_EXPORT void outb(unsigned int port, unsigned char val);
-_X_EXPORT void outw(unsigned int port, unsigned short val);
-_X_EXPORT void outl(unsigned int port, unsigned int val);
-_X_EXPORT unsigned char inb(unsigned int port);
-_X_EXPORT unsigned short inw(unsigned int port);
-_X_EXPORT unsigned int inl(unsigned int port);
+void outb(unsigned int port, unsigned char val);
+void outw(unsigned int port, unsigned short val);
+void outl(unsigned int port, unsigned int val);
+unsigned char inb(unsigned int port);
+unsigned short inw(unsigned int port);
+unsigned int inl(unsigned int port);
 
 #  elif defined(__NetBSD__)
 
@@ -156,8 +154,8 @@ static inline void MMIO_OUT32(void *Base, unsigned long Offset, int Value) {
     *(CARD32 *) ((unsigned long) Base + (Offset)) = Value;
 }
 
-_X_EXPORT void xf86SlowBCopyFromBus(unsigned char *src, unsigned char *dst, int count);
-_X_EXPORT void xf86SlowBCopyToBus(unsigned char *src, unsigned char *dst, int count);
+void xf86SlowBCopyFromBus(unsigned char *src, unsigned char *dst, int count);
+void xf86SlowBCopyToBus(unsigned char *src, unsigned char *dst, int count);
 
 static inline void slowbcopy_tobus(unsigned char *src, unsigned char *dst, int count) {
     xf86SlowBCopyToBus(src, dst, count);
@@ -390,7 +388,7 @@ xf86WriteMmio32Le(__volatile__ void *base, const unsigned long offset,
 
 #elif defined(__arm32__) && !defined(__linux__)
 
-extern _X_EXPORT unsigned int IOPortBase;      /* Memory mapped I/O port area */
+extern unsigned int IOPortBase;      /* Memory mapped I/O port area */
 
 static inline void
 outb(unsigned long port, unsigned char val)
@@ -444,7 +442,7 @@ inl(unsigned long port)
 #    define __XLIBRE_MIPS_PORT_ADDR(port) (((unsigned short)(port)) + IOPortBase)
 #  endif
 
-extern _X_EXPORT unsigned int IOPortBase;      /* Memory mapped I/O port area */
+extern unsigned int IOPortBase;      /* Memory mapped I/O port area */
 
 static inline void outb(__XLIBRE_MIPS_PORT_TYPE port, unsigned char val) {
     *(volatile unsigned char *)(__XLIBRE_MIPS_PORT_ADDR(port)) = val;
@@ -503,7 +501,7 @@ xf86WriteMmio32Be(__volatile__ void *base, const unsigned long offset,
 
 #include <sys/mman.h>
 
-extern _X_EXPORT void *ioBase;
+extern void *ioBase;
 
 static inline unsigned char
 xf86ReadMmio8(__volatile__ void *base, const unsigned long offset)

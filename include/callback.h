@@ -60,15 +60,15 @@ typedef struct _CallbackList *CallbackListPtr;
 
 typedef void (*CallbackProcPtr) (CallbackListPtr *, void *, void *);
 
-extern _X_EXPORT Bool AddCallback(CallbackListPtr *pcbl,
+extern Bool AddCallback(CallbackListPtr *pcbl,
                                   CallbackProcPtr callback,
                                   void *data);
 
-extern _X_EXPORT Bool DeleteCallback(CallbackListPtr *pcbl,
+extern Bool DeleteCallback(CallbackListPtr *pcbl,
                                      CallbackProcPtr callback,
                                      void *data);
 
-extern _X_EXPORT void _CallCallbacks(CallbackListPtr *pcbl,
+extern void _CallCallbacks(CallbackListPtr *pcbl,
                                      void *call_data);
 
 static inline void

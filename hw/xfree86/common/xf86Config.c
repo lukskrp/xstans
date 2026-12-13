@@ -74,7 +74,6 @@
 #include "extension.h"
 #include "xf86pciBus.h"
 #include "xf86Xinput.h"
-#include "loaderProcs.h"
 #include "xf86Xinput_priv.h"
 
 #include "picture.h"

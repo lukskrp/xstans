@@ -341,8 +341,8 @@ typedef struct _PictureScreen {
     TriFanProcPtr TriFan;
 } PictureScreenRec, *PictureScreenPtr;
 
-extern _X_EXPORT DevPrivateKeyRec PictureScreenPrivateKeyRec;
-extern _X_EXPORT DevPrivateKeyRec PictureWindowPrivateKeyRec;
+extern DevPrivateKeyRec PictureScreenPrivateKeyRec;
+extern DevPrivateKeyRec PictureWindowPrivateKeyRec;
 
 #define GetPictureScreen(s) ((PictureScreenPtr)dixLookupPrivate(&(s)->devPrivates, &PictureScreenPrivateKeyRec))
 #define GetPictureScreenIfSet(s) (dixPrivateKeyRegistered(&PictureScreenPrivateKeyRec) ? GetPictureScreen((s)) : NULL)
@@ -350,87 +350,87 @@ extern _X_EXPORT DevPrivateKeyRec PictureWindowPrivateKeyRec;
 #define GetPictureWindow(w) ((PicturePtr)dixLookupPrivate(&(w)->devPrivates, &PictureWindowPrivateKeyRec))
 #define SetPictureWindow(w,p) dixSetPrivate(&(w)->devPrivates, &PictureWindowPrivateKeyRec, (p))
 
-extern _X_EXPORT PictFormatPtr
+extern PictFormatPtr
  PictureWindowFormat(WindowPtr pWindow);
 
-extern _X_EXPORT Bool
+extern Bool
  PictureSetSubpixelOrder(ScreenPtr pScreen, int subpixel);
 
-extern _X_EXPORT int
+extern int
  PictureGetSubpixelOrder(ScreenPtr pScreen);
 
-extern _X_EXPORT PictFormatPtr
+extern PictFormatPtr
 PictureMatchVisual(ScreenPtr pScreen, int depth, VisualPtr pVisual);
 
-extern _X_EXPORT PictFormatPtr
+extern PictFormatPtr
 PictureMatchFormat(ScreenPtr pScreen, int depth, CARD32 format);
 
-extern _X_EXPORT Bool
+extern Bool
  PictureInit(ScreenPtr pScreen, PictFormatPtr formats, int nformats);
 
-extern _X_EXPORT int
+extern int
  PictureGetFilterId(const char *filter, int len, Bool makeit);
 
-extern _X_EXPORT char *PictureGetFilterName(int id);
+extern char *PictureGetFilterName(int id);
 
-extern _X_EXPORT int
+extern int
 PictureAddFilter(ScreenPtr pScreen,
                  const char *filter,
                  PictFilterValidateParamsProcPtr ValidateParams,
                  int width, int height);
 
-extern _X_EXPORT Bool
+extern Bool
 PictureSetFilterAlias(ScreenPtr pScreen, const char *filter, const char *alias);
 
-extern _X_EXPORT Bool
+extern Bool
  PictureSetDefaultFilters(ScreenPtr pScreen);
 
-extern _X_EXPORT void
+extern void
  PictureResetFilters(ScreenPtr pScreen);
 
-extern _X_EXPORT PictFilterPtr
+extern PictFilterPtr
 PictureFindFilter(ScreenPtr pScreen, char *name, int len);
 
-extern _X_EXPORT int
+extern int
 SetPicturePictFilter(PicturePtr pPicture, PictFilterPtr pFilter,
                      xFixed * params, int nparams);
 
-extern _X_EXPORT int
+extern int
 SetPictureFilter(PicturePtr pPicture, char *name, int len,
                  xFixed * params, int nparams);
 
-extern _X_EXPORT Bool
+extern Bool
  PictureFinishInit(void);
 
-extern _X_EXPORT PicturePtr
+extern PicturePtr
 CreatePicture(Picture pid,
               DrawablePtr pDrawable,
               PictFormatPtr pFormat,
               Mask mask, XID *list, ClientPtr client, int *error);
 
-extern _X_EXPORT int
+extern int
 ChangePicture(PicturePtr pPicture,
               Mask vmask, XID *vlist, DevUnion *ulist, ClientPtr client);
 
-extern _X_EXPORT int
+extern int
 
 SetPictureClipRects(PicturePtr pPicture,
                     int xOrigin, int yOrigin, int nRect, xRectangle *rects);
 
-extern _X_EXPORT int
+extern int
 SetPictureClipRegion(PicturePtr pPicture,
                      int xOrigin, int yOrigin, RegionPtr pRegion);
 
-extern _X_EXPORT int
+extern int
  SetPictureTransform(PicturePtr pPicture, PictTransform * transform);
 
-extern _X_EXPORT void
+extern void
  ValidatePicture(PicturePtr pPicture);
 
-extern _X_EXPORT int
+extern int
  FreePicture(void *pPicture, XID pid);
 
-extern _X_EXPORT void
+extern void
 CompositePicture(CARD8 op,
                  PicturePtr pSrc,
                  PicturePtr pMask,
@@ -441,7 +441,7 @@ CompositePicture(CARD8 op,
                  INT16 yMask,
                  INT16 xDst, INT16 yDst, CARD16 width, CARD16 height);
 
-extern _X_EXPORT void
+extern void
 CompositeGlyphs(CARD8 op,
                 PicturePtr pSrc,
                 PicturePtr pDst,
@@ -449,19 +449,19 @@ CompositeGlyphs(CARD8 op,
                 INT16 xSrc,
                 INT16 ySrc, int nlist, GlyphListPtr lists, GlyphPtr * glyphs);
 
-extern _X_EXPORT void
+extern void
 CompositeRects(CARD8 op,
                PicturePtr pDst,
                xRenderColor * color, int nRect, xRectangle *rects);
 
-extern _X_EXPORT void
+extern void
 CompositeTrapezoids(CARD8 op,
                     PicturePtr pSrc,
                     PicturePtr pDst,
                     PictFormatPtr maskFormat,
                     INT16 xSrc, INT16 ySrc, int ntrap, xTrapezoid * traps);
 
-extern _X_EXPORT void
+extern void
 CompositeTriangles(CARD8 op,
                    PicturePtr pSrc,
                    PicturePtr pDst,
@@ -469,35 +469,35 @@ CompositeTriangles(CARD8 op,
                    INT16 xSrc,
                    INT16 ySrc, int ntriangles, xTriangle * triangles);
 
-extern _X_EXPORT void
+extern void
 CompositeTriStrip(CARD8 op,
                   PicturePtr pSrc,
                   PicturePtr pDst,
                   PictFormatPtr maskFormat,
                   INT16 xSrc, INT16 ySrc, int npoints, xPointFixed * points);
 
-extern _X_EXPORT void
+extern void
 CompositeTriFan(CARD8 op,
                 PicturePtr pSrc,
                 PicturePtr pDst,
                 PictFormatPtr maskFormat,
                 INT16 xSrc, INT16 ySrc, int npoints, xPointFixed * points);
 
-extern _X_EXPORT void
+extern void
 AddTraps(PicturePtr pPicture,
          INT16 xOff, INT16 yOff, int ntraps, xTrap * traps);
 
-extern _X_EXPORT PicturePtr
+extern PicturePtr
 CreateSolidPicture(Picture pid, xRenderColor * color, int *error);
 
-extern _X_EXPORT PicturePtr
+extern PicturePtr
 CreateLinearGradientPicture(Picture pid,
                             xPointFixed * p1,
                             xPointFixed * p2,
                             int nStops,
                             xFixed * stops, xRenderColor * colors, int *error);
 
-extern _X_EXPORT PicturePtr
+extern PicturePtr
 CreateRadialGradientPicture(Picture pid,
                             xPointFixed * inner,
                             xPointFixed * outer,
@@ -506,7 +506,7 @@ CreateRadialGradientPicture(Picture pid,
                             int nStops,
                             xFixed * stops, xRenderColor * colors, int *error);
 
-extern _X_EXPORT PicturePtr
+extern PicturePtr
 CreateConicalGradientPicture(Picture pid,
                              xPointFixed * center,
                              xFixed angle,
@@ -517,18 +517,18 @@ CreateConicalGradientPicture(Picture pid,
  * matrix.c
  */
 
-extern _X_EXPORT void
+extern void
 PictTransform_from_xRenderTransform(PictTransformPtr pict,
                                     xRenderTransform * render);
 
-extern _X_EXPORT void
+extern void
 xRenderTransform_from_PictTransform(xRenderTransform * render,
                                     PictTransformPtr pict);
 
-extern _X_EXPORT Bool
+extern Bool
  PictureTransformPoint(PictTransformPtr transform, PictVectorPtr vector);
 
-extern _X_EXPORT Bool
+extern Bool
  PictureTransformPoint3d(PictTransformPtr transform, PictVectorPtr vector);
 
 #endif                          /* _PICTURESTR_H_ */

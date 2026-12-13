@@ -10,7 +10,6 @@
 #include "windowstr.h"
 #include "propertyst.h"
 #include "gcstruct.h"
-#include "loaderProcs.h"
 #include "xf86.h"
 #include "xf86Priv.h"
 

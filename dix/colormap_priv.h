@@ -83,7 +83,7 @@ int TellGainedMap(WindowPtr pwin, void *value);
 
 int CopyColormapAndFree(Colormap mid, ColormapPtr pSrc, int client);
 
-_X_EXPORT /* only for internal wfb module, as long as it's still a shared object */
+/* only for internal wfb module, as long as it's still a shared object */
 int AllocColor(ColormapPtr pmap, unsigned short *pred, unsigned short *pgreen,
                unsigned short *pblue, Pixel *pPix, int client );
 
@@ -111,6 +111,6 @@ int StoreColors(ColormapPtr pmap, int count, xColorItem * defs, ClientPtr client
 bool IsMapInstalled(Colormap map, WindowPtr pWin);
 
 /* only exported for glx, but should not be used by external drivers */
-_X_EXPORT Bool ResizeVisualArray(ScreenPtr pScreen, int new_vis_count, DepthPtr depth);
+Bool ResizeVisualArray(ScreenPtr pScreen, int new_vis_count, DepthPtr depth);
 
 #endif /* _XSERVER_DIX_COLORMAP_PRIV_H */

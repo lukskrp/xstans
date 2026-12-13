@@ -408,7 +408,7 @@ typedef struct _rrScrPriv {
     RRCrtcGetProcPtr rrCrtcGet;
 } rrScrPrivRec, *rrScrPrivPtr;
 
-extern _X_EXPORT DevPrivateKeyRec rrPrivKeyRec;
+extern DevPrivateKeyRec rrPrivKeyRec;
 
 #define rrPrivKey (&rrPrivKeyRec)
 
@@ -448,7 +448,7 @@ typedef struct _RRClient {
 /*
  * Set the range of sizes for the screen
  */
-extern _X_EXPORT void
+extern void
 
 RRScreenSetSizeRange(ScreenPtr pScreen,
                      CARD16 minWidth,
@@ -460,13 +460,13 @@ RRScreenSetSizeRange(ScreenPtr pScreen,
  * The driver is responsible for calling this whenever it has changed
  * the size of the screen
  */
-extern _X_EXPORT void
+extern void
  RRScreenSizeNotify(ScreenPtr pScreen);
 
 /*
  * Request that the screen be resized
  */
-extern _X_EXPORT Bool
+extern Bool
 
 RRScreenSizeSet(ScreenPtr pScreen,
                 CARD16 width, CARD16 height, CARD32 mmWidth, CARD32 mmHeight);
@@ -474,29 +474,29 @@ RRScreenSizeSet(ScreenPtr pScreen,
 /*
  * Send ConfigureNotify event to root window when 'something' happens
  */
-extern _X_EXPORT void
+extern void
  RRSendConfigNotify(ScreenPtr pScreen);
 
 /* randr.c */
 /* set a screen change on the primary screen */
-extern _X_EXPORT void
+extern void
 RRSetChanged(ScreenPtr pScreen);
 
 /*
  * Send all pending events
  */
-extern _X_EXPORT void
+extern void
  RRTellChanged(ScreenPtr pScreen);
 
 /*
  * Poll the driver for changed information
  */
-extern _X_EXPORT Bool
+extern Bool
  RRGetInfo(ScreenPtr pScreen, Bool force_query);
 
-extern _X_EXPORT Bool RRScreenInit(ScreenPtr pScreen);
+extern Bool RRScreenInit(ScreenPtr pScreen);
 
-extern _X_EXPORT RROutputPtr RRFirstOutput(ScreenPtr pScreen);
+extern RROutputPtr RRFirstOutput(ScreenPtr pScreen);
 
 /*
  * This is the old interface, deprecated but left
@@ -507,18 +507,18 @@ extern _X_EXPORT RROutputPtr RRFirstOutput(ScreenPtr pScreen);
  * Then, register the specific size with the screen
  */
 
-extern _X_EXPORT RRScreenSizePtr
+extern RRScreenSizePtr
 RRRegisterSize(ScreenPtr pScreen,
                short width, short height, short mmWidth, short mmHeight);
 
-extern _X_EXPORT Bool
+extern Bool
  RRRegisterRate(ScreenPtr pScreen, RRScreenSizePtr pSize, int rate);
 
 /*
  * Finally, set the current configuration of the screen
  */
 
-extern _X_EXPORT void
+extern void
 
 RRSetCurrentConfig(ScreenPtr pScreen,
                    Rotation rotation, int rate, RRScreenSizePtr pSize);
@@ -528,19 +528,19 @@ RRSetCurrentConfig(ScreenPtr pScreen,
 /*
  * Create a CRTC
  */
-extern _X_EXPORT RRCrtcPtr RRCrtcCreate(ScreenPtr pScreen, void *devPrivate);
+extern RRCrtcPtr RRCrtcCreate(ScreenPtr pScreen, void *devPrivate);
 
 /*
  * Set the allowed rotations on a CRTC
  */
-extern _X_EXPORT void
+extern void
  RRCrtcSetRotations(RRCrtcPtr crtc, Rotation rotations);
 
 /*
  * Notify the extension that the Crtc has been reconfigured,
  * the driver calls this whenever it has updated the mode
  */
-extern _X_EXPORT Bool
+extern Bool
 RRCrtcNotify(RRCrtcPtr crtc,
              RRModePtr mode,
              int x,
@@ -551,7 +551,7 @@ RRCrtcNotify(RRCrtcPtr crtc,
 /*
  * Request that the Crtc be reconfigured
  */
-extern _X_EXPORT Bool
+extern Bool
 RRCrtcSet(RRCrtcPtr crtc,
           RRModePtr mode,
           int x,
@@ -561,14 +561,14 @@ RRCrtcSet(RRCrtcPtr crtc,
  * Request that the Crtc gamma be changed
  */
 
-extern _X_EXPORT Bool
+extern Bool
  RRCrtcGammaSet(RRCrtcPtr crtc, CARD16 *red, CARD16 *green, CARD16 *blue);
 
 /*
  * Set the size of the gamma table at server startup time
  */
 
-extern _X_EXPORT Bool
+extern Bool
  RRCrtcGammaSetSize(RRCrtcPtr crtc, int size);
 
 /* rrmode.c */
@@ -576,13 +576,13 @@ extern _X_EXPORT Bool
  * Find, and if necessary, create a mode
  */
 
-extern _X_EXPORT RRModePtr RRModeGet(xRRModeInfo * modeInfo, const char *name);
+extern RRModePtr RRModeGet(xRRModeInfo * modeInfo, const char *name);
 
 /*
  * Destroy a mode.
  */
 
-extern _X_EXPORT void
+extern void
  RRModeDestroy(RRModePtr mode);
 
 /* rroutput.c */
@@ -593,51 +593,51 @@ extern _X_EXPORT void
  * has changed, or whether the change was strictly internal
  * (which crtc is in use)
  */
-extern _X_EXPORT void
+extern void
  RROutputChanged(RROutputPtr output, Bool configChanged);
 
 /*
  * Create an output
  */
 
-extern _X_EXPORT RROutputPtr
+extern RROutputPtr
 RROutputCreate(ScreenPtr pScreen,
                const char *name, int nameLength, void *devPrivate);
 
 /*
  * Notify extension that output parameters have been changed
  */
-extern _X_EXPORT Bool
+extern Bool
  RROutputSetClones(RROutputPtr output, RROutputPtr * clones, int numClones);
 
-extern _X_EXPORT Bool
+extern Bool
 RROutputSetModes(RROutputPtr output,
                  RRModePtr * modes, int numModes, int numPreferred);
 
-extern _X_EXPORT Bool
+extern Bool
  RROutputSetCrtcs(RROutputPtr output, RRCrtcPtr * crtcs, int numCrtcs);
 
-extern _X_EXPORT Bool
+extern Bool
  RROutputSetConnection(RROutputPtr output, CARD8 connection);
 
-extern _X_EXPORT Bool
+extern Bool
  RROutputSetPhysicalSize(RROutputPtr output, int mmWidth, int mmHeight);
 
-extern _X_EXPORT void
+extern void
  RROutputDestroy(RROutputPtr output);
 
-extern _X_EXPORT void
+extern void
  RRDeleteOutputProperty(RROutputPtr output, Atom property);
 
-extern _X_EXPORT Bool
+extern Bool
  RRPostPendingProperties(RROutputPtr output);
 
-extern _X_EXPORT int
+extern int
 RRChangeOutputProperty(RROutputPtr output, Atom property, Atom type,
                        int format, int mode, unsigned long len,
                        const void *value, Bool sendevent, Bool pending);
 
-extern _X_EXPORT int
+extern int
 RRConfigureOutputProperty(RROutputPtr output, Atom property,
                           Bool pending, Bool range, Bool immutable,
                           int num_values, const INT32 *values);
@@ -648,16 +648,16 @@ RRConfigureOutputProperty(RROutputPtr output, Atom property,
 
 /* *just* for backwards compat with legacy proprietary NVidia driver */
 
-extern _X_EXPORT RESTYPE RRCrtcType;      /* X resource type: Randr CRTC */
-extern _X_EXPORT RESTYPE RRModeType;      /* X resource type: Randr MODE */
-extern _X_EXPORT RESTYPE RROutputType;    /* X resource type: Randr OUTPUT */
+extern RESTYPE RRCrtcType;      /* X resource type: Randr CRTC */
+extern RESTYPE RRModeType;      /* X resource type: Randr MODE */
+extern RESTYPE RROutputType;    /* X resource type: Randr OUTPUT */
 
 /*
  * Set non-desktop property on given output. This flag should be TRUE on
  * outputs where usual desktops shouldn't expand onto (eg. head displays,
  * additional display bars in various handhelds, etc)
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 Bool RROutputSetNonDesktop(RROutputPtr output, Bool non_desktop);
 
 /*
@@ -668,7 +668,7 @@ Bool RROutputSetNonDesktop(RROutputPtr output, Bool non_desktop);
  * @param width   return buffer for width value
  * @param height  return buffer for height value
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 void RRCrtcGetScanoutSize(RRCrtcPtr crtc, int *width, int *height);
 
 /*
@@ -677,7 +677,7 @@ void RRCrtcGetScanoutSize(RRCrtcPtr crtc, int *width, int *height);
  * @param crtc    the CRTC to query
  * @return        pointer to CRTCs current transform
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 RRTransformPtr RRCrtcGetTransform(RRCrtcPtr crtc);
 
 /*
@@ -685,7 +685,7 @@ RRTransformPtr RRCrtcGetTransform(RRCrtcPtr crtc);
  *
  * @param crtc    the CRTC to act on
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 void RRCrtcDetachScanoutPixmap(RRCrtcPtr crtc);
 
 /*
@@ -696,7 +696,7 @@ void RRCrtcDetachScanoutPixmap(RRCrtcPtr crtc);
  * @param nameLen size of the provider name
  * @return new provider structure, or NULL on failure
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 RRProviderPtr RRProviderCreate(ScreenPtr pScreen, const char *name,
                                int nameLen);
 
@@ -706,7 +706,7 @@ RRProviderPtr RRProviderCreate(ScreenPtr pScreen, const char *name,
  * @param provider      the provider whose capabilities are to be set
  * @param capabilities  the new capabilities
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 void RRProviderSetCapabilities(RRProviderPtr provider, uint32_t capabilities);
 
 /*
@@ -716,13 +716,13 @@ void RRProviderSetCapabilities(RRProviderPtr provider, uint32_t capabilities);
  * @param pClient the client to check
  * @return TRUE if client using recent enough protocol version
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 Bool RRClientKnowsRates(ClientPtr pClient);
 
 /*
  * Set filter on transform structure
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 Bool RRTransformSetFilter(RRTransformPtr dst, PictFilterPtr filter,
                           xFixed *params, int nparams, int width, int height);
 
@@ -732,7 +732,7 @@ Bool RRTransformSetFilter(RRTransformPtr dst, PictFilterPtr filter,
  * @param crtc the CRTC to set the flag on
  * @param transforms TRUE if transforms are allowed
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 void RRCrtcSetTransformSupport(RRCrtcPtr crtc, Bool transforms);
 
 /*
@@ -741,7 +741,7 @@ void RRCrtcSetTransformSupport(RRCrtcPtr crtc, Bool transforms);
  * @param output  the output to set subpixel order on
  * @param order   subpixel order value to set
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 void RROutputSetSubpixelOrder(RROutputPtr output, int order);
 
 /*
@@ -752,7 +752,7 @@ void RROutputSetSubpixelOrder(RROutputPtr output, int order);
  * @param pending  retrieve pending instead of current value
  * @return pointer to property value or NULL (if not found)
  */
-_X_EXPORT /* just for Nvidia legacy */
+/* just for Nvidia legacy */
 RRPropertyValuePtr RRGetOutputProperty(RROutputPtr output, Atom property, Bool pending);
 
 #endif                          /* _RANDRSTR_H_ */

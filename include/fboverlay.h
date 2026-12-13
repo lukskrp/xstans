@@ -27,7 +27,7 @@
 
 #include "privates.h"
 
-extern _X_EXPORT DevPrivateKey fbOverlayGetScreenPrivateKey(void);
+extern DevPrivateKey fbOverlayGetScreenPrivateKey(void);
 
 #ifndef FB_OVERLAY_MAX
 #define FB_OVERLAY_MAX	2
@@ -60,7 +60,7 @@ typedef struct _fbOverlayScrPriv {
 #define fbOverlayGetScrPriv(s) \
     dixLookupPrivate(&(s)->devPrivates, fbOverlayGetScreenPrivateKey())
 
-extern _X_EXPORT Bool
+extern Bool
 
 fbOverlayFinishScreenInit(ScreenPtr pScreen,
                           void *pbits1,

@@ -55,7 +55,6 @@
 #include "windowstr.h"
 #include "propertyst.h"
 #include "gcstruct.h"
-#include "loaderProcs.h"
 #include "xf86_priv.h"
 #include "xf86Priv.h"
 #include "xf86_OSlib.h"
@@ -95,8 +94,6 @@ xf86DeleteDriver(int drvIndex)
 {
     if (xf86DriverList[drvIndex]
         && (!xf86DriverHasEntities(xf86DriverList[drvIndex]))) {
-        if (xf86DriverList[drvIndex]->module)
-            UnloadModule(xf86DriverList[drvIndex]->module);
         free(xf86DriverList[drvIndex]);
         xf86DriverList[drvIndex] = NULL;
     }
@@ -190,7 +187,7 @@ xf86AllocateScreen(DriverPtr drv, int flags)
 
     pScrn->drv = drv;
     drv->refCount++;
-    pScrn->module = DuplicateModule(drv->module, NULL);
+    pScrn->module = NULL;
 
     pScrn->DriverFunc = drv->driverFunc;
 
@@ -235,9 +232,6 @@ xf86DeleteScreen(ScrnInfoPtr pScrn)
         xf86DeleteMode(&pScrn->modePool, pScrn->modePool);
 
     xf86OptionListFree(pScrn->options);
-
-    if (pScrn->module)
-        UnloadModule(pScrn->module);
 
     if (pScrn->drv)
         pScrn->drv->refCount--;
@@ -1394,76 +1388,45 @@ xf86GetAllowMouseOpenFail(void)
 CARD32
 xf86GetModuleVersion(void *module)
 {
-    return (CARD32) LoaderGetModuleVersion(module);
+    (void)module;
+    return 0;
 }
 
 void *
 xf86LoadDrvSubModule(DriverPtr drv, const char *name)
 {
-    void *ret;
-    int errmaj = 0, errmin = 0;
-
-    ret = LoadSubModule(drv->module, name, NULL, NULL, NULL, NULL,
-                        &errmaj, &errmin);
-    if (!ret)
-        LoaderErrorMsg(NULL, name, errmaj, errmin);
-    return ret;
+    (void)drv;
+    (void)name;
+    return NULL;
 }
 
 void *
 xf86LoadSubModule(ScrnInfoPtr pScrn, const char *name)
 {
-    void *ret;
-    int errmaj = 0, errmin = 0;
-
-    ret = LoadSubModule(pScrn->module, name, NULL, NULL, NULL, NULL,
-                        &errmaj, &errmin);
-    if (!ret)
-        LoaderErrorMsg(pScrn->name, name, errmaj, errmin);
-    return ret;
+    (void)pScrn;
+    (void)name;
+    return NULL;
 }
 
-/*
- * xf86LoadOneModule loads a single module.
- */
 void *
 xf86LoadOneModule(const char *name, void *opt)
 {
-    int errmaj;
-    char *Name;
-    void *mod;
-
-    if (!name)
-        return NULL;
-
-    /* Normalise the module name */
-    Name = xf86NormalizeName(name);
-
-    /* Skip empty names */
-    if (Name == NULL)
-        return NULL;
-    if (*Name == '\0') {
-        free(Name);
-        return NULL;
-    }
-
-    mod = LoadModule(Name, opt, NULL, &errmaj);
-    if (!mod)
-        LoaderErrorMsg(NULL, Name, errmaj, 0);
-    free(Name);
-    return mod;
+    (void)name;
+    (void)opt;
+    return NULL;
 }
 
 void
 xf86UnloadSubModule(void *mod)
 {
-    UnloadSubModule(mod);
+    (void)mod;
 }
 
 Bool
 xf86LoaderCheckSymbol(const char *name)
 {
-    return LoaderSymbol(name) != NULL;
+    (void)name;
+    return FALSE;
 }
 
 typedef enum {

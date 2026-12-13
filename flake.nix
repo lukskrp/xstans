@@ -31,6 +31,7 @@
             libepoxy
             libgbm
             libGL
+            libinput
             libGLU
             libmd
             libpciaccess

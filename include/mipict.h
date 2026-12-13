@@ -47,16 +47,16 @@ typedef struct _miIndexed {
 
 #define miIndexToEntY24(mif,rgb24) ((mif)->ent[CvtR8G8B8toY15((rgb24))])
 
-extern _X_EXPORT int
+extern int
  miCreatePicture(PicturePtr pPicture);
 
-extern _X_EXPORT void
+extern void
  miDestroyPicture(PicturePtr pPicture);
 
-extern _X_EXPORT void
+extern void
  miCompositeSourceValidate(PicturePtr pPicture);
 
-extern _X_EXPORT Bool
+extern Bool
 
 miComputeCompositeRegion(RegionPtr pRegion,
                          PicturePtr pSrc,
@@ -68,16 +68,16 @@ miComputeCompositeRegion(RegionPtr pRegion,
                          INT16 yMask,
                          INT16 xDst, INT16 yDst, CARD16 width, CARD16 height);
 
-extern _X_EXPORT Bool
+extern Bool
  miPictureInit(ScreenPtr pScreen, PictFormatPtr formats, int nformats);
 
-extern _X_EXPORT Bool
+extern Bool
  miRealizeGlyph(ScreenPtr pScreen, GlyphPtr glyph);
 
-extern _X_EXPORT void
+extern void
  miUnrealizeGlyph(ScreenPtr pScreen, GlyphPtr glyph);
 
-extern _X_EXPORT void
+extern void
 
 miGlyphs(CARD8 op,
          PicturePtr pSrc,
@@ -86,37 +86,37 @@ miGlyphs(CARD8 op,
          INT16 xSrc,
          INT16 ySrc, int nlist, GlyphListPtr list, GlyphPtr * glyphs);
 
-extern _X_EXPORT void
+extern void
  miRenderColorToPixel(PictFormatPtr pPict, xRenderColor * color, CARD32 *pixel);
 
-extern _X_EXPORT void
+extern void
  miRenderPixelToColor(PictFormatPtr pPict, CARD32 pixel, xRenderColor * color);
 
-extern _X_EXPORT Bool
+extern Bool
  miIsSolidAlpha(PicturePtr pSrc);
 
-extern _X_EXPORT void
+extern void
 
 miCompositeRects(CARD8 op,
                  PicturePtr pDst,
                  xRenderColor * color, int nRect, xRectangle *rects);
 
-extern _X_EXPORT void
+extern void
  miTrapezoidBounds(int ntrap, xTrapezoid * traps, BoxPtr box);
 
-extern _X_EXPORT void
+extern void
  miPointFixedBounds(int npoint, xPointFixed * points, BoxPtr bounds);
 
-extern _X_EXPORT void
+extern void
  miTriangleBounds(int ntri, xTriangle * tris, BoxPtr bounds);
 
-extern _X_EXPORT Bool
+extern Bool
  miInitIndexed(ScreenPtr pScreen, PictFormatPtr pFormat);
 
-extern _X_EXPORT void
+extern void
  miCloseIndexed(ScreenPtr pScreen, PictFormatPtr pFormat);
 
-extern _X_EXPORT void
+extern void
 
 miUpdateIndexed(ScreenPtr pScreen,
                 PictFormatPtr pFormat, int ndef, xColorItem * pdef);

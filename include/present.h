@@ -153,10 +153,10 @@ typedef struct present_screen_info {
  * Called when 'event_id' occurs. 'ust' and 'msc' indicate when the
  * event actually happened
  */
-extern _X_EXPORT void
+extern void
 present_event_notify(uint64_t event_id, uint64_t ust, uint64_t msc);
 
-extern _X_EXPORT Bool
+extern Bool
 present_screen_init(ScreenPtr screen, present_screen_info_ptr info);
 
 /*
@@ -170,14 +170,14 @@ typedef int (*present_flush_fenced_ptr) (WindowPtr window);
  * Registers the screen's fenced flush; call after present_screen_init.
  * Only screens with one report PresentCapabilitySyncobj to clients.
  */
-extern _X_EXPORT void
+extern void
 present_screen_set_flush_fenced(ScreenPtr screen, present_flush_fenced_ptr func);
 
 /*
  * TRUE when this server handles PresentPixmapSynced for both copies and
  * flips, so drivers can check at run time before registering a fenced flush.
  */
-extern _X_EXPORT Bool
+extern Bool
 present_scmd_supports_syncobj(void);
 
 #endif /* _PRESENT_H_ */

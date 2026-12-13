@@ -65,7 +65,7 @@ typedef struct _Cursor *CursorPtr;
 typedef struct _Cursor const *ConstCursorPtr;
 typedef struct _CursorMetric *CursorMetricPtr;
 
-extern _X_EXPORT int FreeCursor(void *pCurs,
+extern int FreeCursor(void *pCurs,
                                 XID cid);
 
 #endif                          /* CURSOR_H */

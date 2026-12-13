@@ -256,7 +256,7 @@ typedef struct {
     struct monitor_hdr_data hdr;
 } xf86Monitor, *xf86MonPtr;
 
-extern _X_EXPORT xf86MonPtr ConfiguredMonitor;
+extern xf86MonPtr ConfiguredMonitor;
 
 /*
  * check whether monitor supports Generalized Timing Formula
@@ -264,6 +264,6 @@ extern _X_EXPORT xf86MonPtr ConfiguredMonitor;
  * @param  monitor the monitor information structure to check
  * @return true if GTF is supported by the monitor
  */
-_X_EXPORT bool xf86Monitor_gtf_supported(xf86MonPtr monitor);
+bool xf86Monitor_gtf_supported(xf86MonPtr monitor);
 
 #endif                          /* _EDID_H_ */

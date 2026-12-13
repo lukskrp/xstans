@@ -35,7 +35,7 @@
  * global structure that holds the result of parsing the config file
  */
 /* only exported for funny Nvidia legacy - no driver should ever use it */
-extern _X_EXPORT XF86ConfigPtr xf86configptr;
+extern XF86ConfigPtr xf86configptr;
 
 typedef enum _ConfigStatus {
     CONFIG_OK = 0,

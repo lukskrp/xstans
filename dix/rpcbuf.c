@@ -69,7 +69,7 @@ static bool x_rpcbuf_register_region(x_rpcbuf_t *rpcbuf, size_t offset,
 }
 
 /* Used by inline rpcbuf append helpers in modules such as GLX. */
-_X_EXPORT bool x_rpcbuf_append_regions(x_rpcbuf_t *rpcbuf,
+bool x_rpcbuf_append_regions(x_rpcbuf_t *rpcbuf,
                              const x_rpcbuf_t *source, size_t offset)
 {
     if (!source->region_count) {
@@ -145,7 +145,7 @@ err:
     return false;
 }
 
-_X_EXPORT /* only for GLX, not part of public ABI */
+/* only for GLX, not part of public ABI */
 void x_rpcbuf_clear(x_rpcbuf_t *rpcbuf)
 {
     free(rpcbuf->buffer);
@@ -251,7 +251,7 @@ static void x_rpcbuf_swap_regions(x_rpcbuf_t *rpcbuf)
     rpcbuf->region_count = 0;
 }
 
-_X_EXPORT int __write_reply_hdr_and_rpcbuf(
+int __write_reply_hdr_and_rpcbuf(
     ClientPtr pClient, void *hdrData, size_t hdrLen, x_rpcbuf_t *rpcbuf)
 {
     if (rpcbuf->error) {
@@ -280,7 +280,7 @@ _X_EXPORT int __write_reply_hdr_and_rpcbuf(
     return Success;
 }
 
-_X_EXPORT /* only for GLX, not part of public ABI */
+/* only for GLX, not part of public ABI */
 void *x_rpcbuf_reserve0(x_rpcbuf_t *rpcbuf, size_t needed)
 {
     void *buf = x_rpcbuf_reserve(rpcbuf, needed);
@@ -299,7 +299,7 @@ bool x_rpcbuf_write_string_pad(x_rpcbuf_t *rpcbuf, const char *str)
     return __x_rpcbuf_write_bin_pad(rpcbuf, str, strlen(str));
 }
 
-_X_EXPORT /* only for GLX, not part of public ABI */
+/* only for GLX, not part of public ABI */
 bool x_rpcbuf_write_string_0t_pad(x_rpcbuf_t *rpcbuf, const char *str)
 {
     if (!str)
@@ -333,7 +333,7 @@ bool x_rpcbuf_write_CARD16(x_rpcbuf_t *rpcbuf, CARD16 value)
     return true;
 }
 
-_X_EXPORT /* only for GLX, not part of public ABI */
+/* only for GLX, not part of public ABI */
 bool x_rpcbuf_write_CARD32(x_rpcbuf_t *rpcbuf, CARD32 value)
 {
     CARD32 *reserved = x_rpcbuf_reserve(rpcbuf, sizeof(value));
@@ -362,7 +362,7 @@ bool x_rpcbuf_write_CARD64(x_rpcbuf_t *rpcbuf, CARD64 value)
     return true;
 }
 
-_X_EXPORT /* only for GLX, not part of public ABI */
+/* only for GLX, not part of public ABI */
 bool x_rpcbuf_write_CARD8s(x_rpcbuf_t *rpcbuf, const CARD8 *values,
                            size_t count)
 {
@@ -396,7 +396,7 @@ bool x_rpcbuf_write_CARD16s(x_rpcbuf_t *rpcbuf, const CARD16 *values,
     return true;
 }
 
-_X_EXPORT /* only for GLX, not part of public ABI */
+/* only for GLX, not part of public ABI */
 bool x_rpcbuf_write_CARD32s(x_rpcbuf_t *rpcbuf, const CARD32 *values,
                             size_t count)
 {
@@ -434,7 +434,7 @@ bool x_rpcbuf_write_CARD64s(x_rpcbuf_t *rpcbuf, const CARD64 *values,
     return true;
 }
 
-_X_EXPORT /* only for GLX, not part of public ABI */
+/* only for GLX, not part of public ABI */
 bool x_rpcbuf_write_binary_pad(x_rpcbuf_t *rpcbuf, const void *values,
                                size_t size)
 {

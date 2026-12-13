@@ -54,9 +54,9 @@ typedef struct _GlyphList {
 } GlyphListRec, *GlyphListPtr;
 
 #define GLYPH_HAS_GLYPH_PICTURE_ACCESSOR 1 /* used for api compat */
-extern _X_EXPORT PicturePtr
+extern PicturePtr
  GetGlyphPicture(GlyphPtr glyph, ScreenPtr pScreen);
-extern _X_EXPORT void
+extern void
  SetGlyphPicture(GlyphPtr glyph, ScreenPtr pScreen, PicturePtr picture);
 
 #endif                          /* _GLYPHSTR_H_ */

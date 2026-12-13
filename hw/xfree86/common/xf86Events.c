@@ -353,10 +353,10 @@ static void xf86EnableInputHandler(void *handler);
 static void _xf86EnableGeneralHandler(void *handler);
 static void _xf86DisableGeneralHandler(void *handler);
 
-_X_EXPORT /* needs to be exported for Nvidia legacy (470.256.02) */
+/* needs to be exported for Nvidia legacy (470.256.02) */
 void xf86EnableGeneralHandler(void *handler);
 
-_X_EXPORT /* needs to be exported for Nvidia legacy (470.256.02) */
+/* needs to be exported for Nvidia legacy (470.256.02) */
 void xf86DisableGeneralHandler(void *handler);
 
 void xf86EnableGeneralHandler(void *handler) {

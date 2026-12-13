@@ -10,13 +10,11 @@
  *
  * @param mod the module to unload
  */
-void UnloadModule(ModuleDescPtr mod);
 
 /*
  * unload a previously loaded sun-module
  *
  * @param mod the sub-module to unload
  */
-void UnloadSubModule(ModuleDescPtr mod);
 
 #endif /* _XORG_XF86MODULE_PRIV_H */

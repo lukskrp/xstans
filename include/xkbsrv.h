@@ -193,7 +193,7 @@ typedef struct {
 
 #define	Status		int
 
-extern _X_EXPORT void XkbFreeKeyboard(XkbDescPtr /* xkb */ ,
+extern void XkbFreeKeyboard(XkbDescPtr /* xkb */ ,
                                       unsigned int /* which */ ,
                                       Bool      /* freeDesc */
     );
@@ -212,10 +212,10 @@ extern _X_EXPORT void XkbFreeKeyboard(XkbDescPtr /* xkb */ ,
  *
  * @return keysym map, or NULL if an error occurs
  */
-extern _X_EXPORT KeySymsPtr XkbGetCoreMap(DeviceIntPtr  /* keybd */
+extern KeySymsPtr XkbGetCoreMap(DeviceIntPtr  /* keybd */
     );
 
-extern _X_EXPORT void XkbApplyMappingChange(DeviceIntPtr /* pXDev */ ,
+extern void XkbApplyMappingChange(DeviceIntPtr /* pXDev */ ,
                                             KeySymsPtr /* map */ ,
                                             KeyCode /* firstKey */ ,
                                             CARD8 /* num */ ,
@@ -223,7 +223,7 @@ extern _X_EXPORT void XkbApplyMappingChange(DeviceIntPtr /* pXDev */ ,
                                             ClientPtr   /* client */
     );
 
-extern _X_EXPORT void XkbDDXChangeControls(DeviceIntPtr /* dev */ ,
+extern void XkbDDXChangeControls(DeviceIntPtr /* dev */ ,
                                            XkbControlsPtr /* old */ ,
                                            XkbControlsPtr       /* new */
     );
@@ -247,19 +247,19 @@ extern _X_EXPORT void XkbDDXChangeControls(DeviceIntPtr /* dev */ ,
  *              Used only if key == -1
  *
  */
-extern _X_EXPORT void XkbSetRepeatKeys(DeviceIntPtr /* pXDev */ ,
+extern void XkbSetRepeatKeys(DeviceIntPtr /* pXDev */ ,
                                        int /* key */ ,
                                        int      /* onoff */
     );
 
-extern _X_EXPORT void XkbGetRulesDflts(XkbRMLVOSet *    /* rmlvo */
+extern void XkbGetRulesDflts(XkbRMLVOSet *    /* rmlvo */
     );
 
-extern _X_EXPORT void XkbFreeRMLVOSet(XkbRMLVOSet * /* rmlvo */ ,
+extern void XkbFreeRMLVOSet(XkbRMLVOSet * /* rmlvo */ ,
                                       Bool      /* freeRMLVO */
     );
 
-extern _X_EXPORT Bool XkbCopyDeviceKeymap(DeviceIntPtr /* dst */,
+extern Bool XkbCopyDeviceKeymap(DeviceIntPtr /* dst */,
 					  DeviceIntPtr /* src */);
 
 #include "xkbstr.h"

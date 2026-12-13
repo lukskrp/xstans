@@ -526,8 +526,7 @@ present_vblank_scrap(present_vblank_ptr vblank);
 void
 present_vblank_destroy(present_vblank_ptr vblank);
 
-/* only for in-tree modesetting */ _X_EXPORT
-void present_check_flips(WindowPtr window);
+/* only for in-tree modesetting */ void present_check_flips(WindowPtr window);
 
 typedef void (*present_complete_notify_proc)(WindowPtr window,
                                              CARD8 kind,
@@ -536,11 +535,9 @@ typedef void (*present_complete_notify_proc)(WindowPtr window,
                                              uint64_t ust,
                                              uint64_t msc);
 
-/* only for in-tree GLX module */ _X_EXPORT
-void present_register_complete_notify(present_complete_notify_proc proc);
+/* only for in-tree GLX module */ void present_register_complete_notify(present_complete_notify_proc proc);
 
-/* only for in-tree modesetting */ _X_EXPORT
-Bool present_can_window_flip(WindowPtr window);
+/* only for in-tree modesetting */ Bool present_can_window_flip(WindowPtr window);
 
 extern uint32_t FakeScreenFps;
 

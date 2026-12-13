@@ -611,7 +611,7 @@ typedef struct {
     DeviceIntPtr all_master_devices;
 } InputInfo;
 
-extern _X_EXPORT InputInfo inputInfo;
+extern InputInfo inputInfo;
 
 /* for keeping the events for devices grabbed synchronously */
 typedef struct _QdEvent *QdEventPtr;

@@ -46,7 +46,6 @@
 #include "../os-support/linux/systemd-logind.h"
 
 #include "xf86_pci_priv.h"
-#include "loaderProcs.h"
 #include "xf86_priv.h"
 #include "xf86_os_support.h"
 #include "xf86_OSproc.h"
@@ -270,7 +269,6 @@ xf86platformProbe(void)
         pci = FALSE;
     }
 
-    char *path = NULL;
     for (i = 0; i < xf86_num_platform_devices; i++) {
         char *busid = xf86_platform_odev_attributes(i)->busid;
 
@@ -278,104 +276,6 @@ xf86platformProbe(void)
             platform_find_pci_info(xf86_platform_devices[i], busid);
         }
 
-        /*
-         * Deal with OutputClass ModulePath directives, these must be
-         * processed before we do any module loading.
-         */
-        for (cl = cl_head; cl; cl = cl->list.next) {
-            if (!OutputClassMatches(cl, xf86_platform_devices[i]))
-                continue;
-
-            if (xf86ModPathFrom != X_CMDLINE) {
-                if (cl->driver) {
-                    char driver_path[PATH_MAX] = { 0 };
-                    if (cl->modulepath) {
-                        if (*(cl->modulepath)) {
-                            snprintf(driver_path, sizeof(driver_path)-1, "%s,%s", cl->modulepath, xf86ModulePath);
-                            LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" ModulePath for driver %s overridden with \"%s\"\n",
-                                    cl->identifier, cl->driver, driver_path);
-                        } else {
-                            snprintf(driver_path, sizeof(driver_path)-1, "%s", xf86ModulePath);
-                            LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" ModulePath for driver %s reset to standard \"%s\"\n",
-                                    cl->identifier, cl->driver, driver_path);
-                        }
-                    } else {
-                        LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" ModulePath for driver %s reset to default\n",
-                                cl->identifier, cl->driver);
-                    }
-                    if (*(cl->driver)) LoaderSetPath(cl->driver, driver_path);
-                    if (cl->modules) {
-                        LogMessageVerb(X_CONFIG, 1, "    and for modules \"%s\" as well\n",
-                                cl->modules);
-                        char *copy = strdup(cl->modules ? cl->modules : "");
-                        char *curr = copy;
-                        char *next;
-                        while ((curr = strtok_r(curr, ",", &next))) {
-                            if (*curr) LoaderSetPath(curr, driver_path);
-                            curr = NULL;
-                        }
-                        free(copy);
-                    }
-                }
-                else if (cl->modules) {
-                    char driver_path[PATH_MAX] = { 0 };
-                    if (cl->modulepath) {
-                        if (*(cl->modulepath)) {
-                            snprintf(driver_path, sizeof(driver_path)-1, "%s,%s", cl->modulepath, xf86ModulePath);
-                            LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" ModulePath for modules %s overridden with \"%s\"\n",
-                                    cl->identifier, cl->modules, driver_path);
-                        } else {
-                            snprintf(driver_path, sizeof(driver_path)-1, "%s", xf86ModulePath);
-                            LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" ModulePath for modules %s reset to standard \"%s\"\n",
-                                    cl->identifier, cl->modules, driver_path);
-                        }
-                    } else {
-                        LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" ModulePath for modules %s reset to default\n",
-                                cl->identifier, cl->modules);
-                    }
-                    char *copy = strdup(cl->modules ? cl->modules : "");
-                    char *curr = copy;
-                    char *next;
-                    while ((curr = strtok_r(curr, ",", &next))) {
-                        if (*curr) LoaderSetPath(curr, driver_path);
-                        curr = NULL;
-                    }
-                    free(copy);
-                } else if (cl->modulepath) {
-                    if (*(cl->modulepath)) {
-                        char *path2;
-                        if (asprintf(&path2, "%s,%s", cl->modulepath,
-                                path ? path : xf86ModulePath) == -1)
-                            LogMessageVerb(X_ERROR, 1, "memory allocation failed\n");
-                        else {
-                            LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" default ModulePath extended to \"%s\"\n",
-                                cl->identifier, path2);
-                            free(path);
-                            path = path2;
-                        }
-                    } else {
-                        char *path2 = strdup(xf86ModulePath);
-                        if (!path2)
-                            LogMessageVerb(X_ERROR, 1, "memory allocation failed\n");
-                        else {
-                            LogMessageVerb(X_CONFIG, 1, "OutputClass \"%s\" default ModulePath reset to standard \"%s\"\n",
-                                cl->identifier, path2);
-                            free(path);
-                            path = path2;
-                        }
-                    }
-                }
-                /* Otherwise global module search path is left unchanged */
-            }
-        }
-    }
-
-    if (xf86ModPathFrom != X_CMDLINE) {
-        if (path) {
-            LoaderSetPath(NULL, path);
-            free(path);
-        } else
-            LoaderSetPath(NULL, xf86ModulePath);
     }
 
     /* First see if there is an OutputClass match marking a device as primary */
@@ -760,11 +660,9 @@ xf86platformAddDevice(const char *driver_name, int index)
     if (!xf86Info.autoAddGPU)
         return FALSE;
 
-    /* Load modesetting driver if no driver given, or driver open failed */
-    if (!driver_name || !xf86LoadOneModule(driver_name, NULL)) {
+    /* Always bind built-in modesetting KMS driver */
+    if (!driver_name)
         driver_name = "modesetting";
-        xf86LoadOneModule(driver_name, NULL);
-    }
 
     for (i = 0; i < xf86NumDrivers; i++) {
         if (!xf86DriverList[i])

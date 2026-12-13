@@ -109,7 +109,7 @@ CARD32 *x_rpcbuf_reserve_CARD32s(x_rpcbuf_t *rpcbuf, size_t count)
  * @param offset byte offset where source data was appended
  * @return true on success, false if metadata cannot be propagated
  */
-_X_EXPORT bool x_rpcbuf_append_regions(x_rpcbuf_t *rpcbuf,
+bool x_rpcbuf_append_regions(x_rpcbuf_t *rpcbuf,
                                        const x_rpcbuf_t *source,
                                        size_t offset)
     _X_ATTRIBUTE_NONNULL_ARG(1) _X_ATTRIBUTE_NONNULL_ARG(2);

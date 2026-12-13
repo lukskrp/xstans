@@ -26,7 +26,7 @@
 #include "fb.h"
 
 /* fbpict.c */
-extern _X_EXPORT void
+extern void
 fbComposite(CARD8 op,
             PicturePtr pSrc,
             PicturePtr pMask,
@@ -38,7 +38,7 @@ fbComposite(CARD8 op,
 
 /* fbtrap.c */
 
-extern _X_EXPORT void
+extern void
 fbAddTraps(PicturePtr pPicture,
            INT16 xOff, INT16 yOff, int ntrap, xTrap * traps);
 

@@ -75,7 +75,7 @@ typedef struct _GCInterest *GCInterestPtr;
 typedef struct _GC *GCPtr;
 typedef struct _GCOps *GCOpsPtr;
 
-extern _X_EXPORT void ValidateGC(DrawablePtr /*pDraw */ ,
+extern void ValidateGC(DrawablePtr /*pDraw */ ,
                                  GCPtr /*pGC */ );
 
 typedef union {
@@ -83,14 +83,14 @@ typedef union {
     void *ptr;
 } ChangeGCVal, *ChangeGCValPtr;
 
-extern _X_EXPORT int ChangeGC(ClientPtr /*client */ ,
+extern int ChangeGC(ClientPtr /*client */ ,
                               GCPtr /*pGC */ ,
                               BITS32 /*mask */ ,
                               ChangeGCValPtr /*pCGCV */ );
 
-extern _X_EXPORT GCPtr GetScratchGC(unsigned /*depth */ ,
+extern GCPtr GetScratchGC(unsigned /*depth */ ,
                                     ScreenPtr /*pScreen */ );
 
-extern _X_EXPORT void FreeScratchGC(GCPtr /*pGC */ );
+extern void FreeScratchGC(GCPtr /*pGC */ );
 
 #endif                          /* GC_H */

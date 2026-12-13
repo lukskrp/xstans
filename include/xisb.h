@@ -52,10 +52,10 @@ typedef struct _XISBuffer {
  *											of globals.
  *											put locals in the .c file.
  *****************************************************************************/
-extern _X_EXPORT XISBuffer *XisbNew(int fd, ssize_t size);
-extern _X_EXPORT void XisbFree(XISBuffer * b);
-extern _X_EXPORT int XisbRead(XISBuffer * b);
-extern _X_EXPORT void XisbBlockDuration(XISBuffer * b, int block_duration);
+extern XISBuffer *XisbNew(int fd, ssize_t size);
+extern void XisbFree(XISBuffer * b);
+extern int XisbRead(XISBuffer * b);
+extern void XisbBlockDuration(XISBuffer * b, int block_duration);
 
 /*
  *	DO NOT PUT ANYTHING AFTER THIS ENDIF

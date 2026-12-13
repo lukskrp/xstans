@@ -74,7 +74,6 @@
 #include "seatd-libseat.h"
 
 #include "xf86VGAarbiter_priv.h"
-#include "loaderProcs.h"
 
 #include "xf86Module_priv.h"
 #include "xf86_priv.h"
@@ -263,8 +262,6 @@ void
 InitOutput(int argc, char **argv)
 {
     int i, j, k, scr_index;
-    const char **modulelist;
-    void **optionlist;
     bool autoconfig = FALSE;
     bool sigio_blocked = FALSE;
     bool want_hw_access = FALSE;
@@ -301,15 +298,6 @@ InitOutput(int argc, char **argv)
             }
         }
 
-        /* Initialise the loader */
-        LoaderInit();
-
-        /* Tell the loader the default module search path */
-        LoaderSetPath(NULL, xf86ModulePath);
-
-        if (xf86Info.ignoreABI) {
-            LoaderSetIgnoreAbi();
-        }
 
         if (xf86DoShowOptions)
             DoShowOptions();
@@ -336,33 +324,13 @@ InitOutput(int argc, char **argv)
         xf86ExtensionInit();
         xstans_register_builtins();
 
-        /* Load all modules specified explicitly in the config file */
-        if ((modulelist = xf86ModulelistFromConfig(&optionlist))) {
-            xf86LoadModules(modulelist, optionlist);
-            free(modulelist);
-            free(optionlist);
-        }
-
-        /* Load all driver modules specified in the config file */
-        /* If there aren't any specified in the config file, autoconfig them */
-        /* FIXME: Does not handle multiple active screen sections, but I'm not
-         * sure if we really want to handle that case*/
+        /* Ensure default video device is bound to built-in modesetting if unset */
         configured_device = xf86ConfigLayout.screens->screen->device;
         if ((!configured_device) || (!configured_device->driver)) {
             if (!autoConfigDevice(configured_device)) {
                 LogMessageVerb(X_ERROR, 1, "Automatic driver configuration failed\n");
                 return;
             }
-        }
-        if ((modulelist = xf86DriverlistFromConfig())) {
-            xf86LoadModules(modulelist, NULL);
-            free(modulelist);
-        }
-
-        /* Load all input driver modules specified in the config file. */
-        if ((modulelist = xf86InputDriverlistFromConfig())) {
-            xf86LoadModules(modulelist, NULL);
-            free(modulelist);
         }
 
         /*
@@ -742,7 +710,6 @@ CloseInput(void)
     config_fini();
     mieqFini();
     /* strictly speaking the below is not related to input, but ... */
-    LoaderClose();
 }
 
 void ddxInit(void)
@@ -951,7 +918,6 @@ ddxProcessArgument(int argc, char **argv, int i)
         return 1;
     }
     if (!strcmp(argv[i], "-ignoreABI")) {
-        LoaderSetIgnoreAbi();
         return 1;
     }
     if (!strcmp(argv[i], "-verbose")) {
@@ -1244,43 +1210,9 @@ ddxUseMsg(void)
 Bool
 xf86LoadModules(const char **list, void **optlist)
 {
-    int errmaj;
-    void *opt;
-    int i;
-    char *name;
-    bool failed = FALSE;
-
-    if (!list)
-        return TRUE;
-
-    for (i = 0; list[i] != NULL; i++) {
-
-        /* Normalise the module name */
-        name = xf86NormalizeName(list[i]);
-
-        /* Skip empty names */
-        if (name == NULL || *name == '\0') {
-            free(name);
-            continue;
-        }
-
-        /* Replace obsolete keyboard driver with kbd */
-        if (!xf86NameCmp(name, "keyboard")) {
-            strcpy(name, "kbd");
-        }
-
-        if (optlist)
-            opt = optlist[i];
-        else
-            opt = NULL;
-
-        if (!LoadModule(name, opt, NULL, &errmaj)) {
-            LoaderErrorMsg(NULL, name, errmaj, 0);
-            failed = TRUE;
-        }
-        free(name);
-    }
-    return !failed;
+    (void)list;
+    (void)optlist;
+    return TRUE;
 }
 
 /* Pixmap format stuff */
@@ -1337,6 +1269,7 @@ xstans_register_builtins(void)
 #ifdef HAVE_MODESETTING_DRIVER
     xstans_modesetting_register();
 #endif
+    xstans_libinput_register();
 #ifdef XSTANS_BUILTIN_INPUTTEST
     xstans_inputtest_register();
 #endif

@@ -3,12 +3,12 @@ module_abi_dir = join_paths(module_dir, module_abi_tag)
 xorg_inc = include_directories(
     'common',
     'ddc',
-    'loader',
     'modes',
     'os-support',
     'os-support/bus',
     'parser',
     'ramdac',
+    '../../xstans/input',
 )
 
 xorg_c_args = []
@@ -30,7 +30,6 @@ endif
 # Static internal subsystem libraries linked directly into xstans
 subdir('common')
 subdir('ddc')
-subdir('loader')
 subdir('modes')
 subdir('os-support')
 subdir('parser')
@@ -54,7 +53,6 @@ xorg_link = [
     libxserver,
     libglxvnd,
     xorg_common,
-    xorg_loader,
     xorg_ddc,
     xorg_xkb,
     xorg_modes,
@@ -65,6 +63,7 @@ xorg_link = [
     libxserver_miext_shadow,
     libxserver_main,
     libxserver_config,
+    xstans_libinput,
 ]
 if build_glx
     xorg_link += libxserver_glx
@@ -72,8 +71,6 @@ endif
 xorg_link += xstans_glamor_libs
 xorg_link += xstans_builtin_video_libs
 xorg_link += xstans_builtin_input_libs
-
-linker_export_flags = '-Wl,--export-dynamic'
 
 xorg_deps = [
     pixman_dep,
@@ -88,6 +85,7 @@ xorg_deps = [
     libdrm_dep,
     gbm_dep,
     epoxy_dep,
+    libinput_dep,
 ]
 
 xserver_exec = executable(
@@ -96,7 +94,6 @@ xserver_exec = executable(
     include_directories: [inc, xorg_inc],
     link_whole: xorg_link,
     dependencies: xorg_deps,
-    link_args: linker_export_flags,
     c_args: xorg_c_args,
     install: true,
     install_dir: get_option('bindir'),

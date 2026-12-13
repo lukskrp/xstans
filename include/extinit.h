@@ -54,15 +54,15 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "extnsionst.h"
 
 /* required by: libglx */
-extern _X_EXPORT Bool noCompositeExtension;
+extern Bool noCompositeExtension;
 
 /* required by: several video drivers (eg. vmware, sis and nvidia proprietary) */
 #ifdef XINERAMA
-extern _X_EXPORT Bool noPanoramiXExtension;
+extern Bool noPanoramiXExtension;
 #endif /* XINERAMA */
 
 #if defined(XV)
-extern _X_EXPORT Bool noXvExtension;
+extern Bool noXvExtension;
 #endif
 
 #endif

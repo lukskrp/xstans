@@ -65,63 +65,63 @@ typedef struct _damageScreenFuncs {
     DamageScreenDestroyFunc Destroy;
 } DamageScreenFuncsRec, *DamageScreenFuncsPtr;
 
-extern _X_EXPORT void miDamageCreate(DamagePtr);
-extern _X_EXPORT void miDamageRegister(DrawablePtr, DamagePtr);
-extern _X_EXPORT void miDamageUnregister(DrawablePtr, DamagePtr);
-extern _X_EXPORT void miDamageDestroy(DamagePtr);
+extern void miDamageCreate(DamagePtr);
+extern void miDamageRegister(DrawablePtr, DamagePtr);
+extern void miDamageUnregister(DrawablePtr, DamagePtr);
+extern void miDamageDestroy(DamagePtr);
 
-extern _X_EXPORT Bool
+extern Bool
  DamageSetup(ScreenPtr pScreen);
 
-extern _X_EXPORT DamagePtr
+extern DamagePtr
 DamageCreate(DamageReportFunc damageReport,
              DamageDestroyFunc damageDestroy,
              DamageReportLevel damageLevel,
              Bool isInternal, ScreenPtr pScreen, void *closure);
 
-extern _X_EXPORT void
+extern void
  DamageDrawInternal(ScreenPtr pScreen, Bool enable);
 
-extern _X_EXPORT void
+extern void
  DamageRegister(DrawablePtr pDrawable, DamagePtr pDamage);
 
-extern _X_EXPORT void
+extern void
  DamageUnregister(DamagePtr pDamage);
 
-extern _X_EXPORT void
+extern void
  DamageDestroy(DamagePtr pDamage);
 
-extern _X_EXPORT Bool
+extern Bool
  DamageSubtract(DamagePtr pDamage, const RegionPtr pRegion);
 
-extern _X_EXPORT void
+extern void
  DamageEmpty(DamagePtr pDamage);
 
-extern _X_EXPORT RegionPtr
+extern RegionPtr
  DamageRegion(DamagePtr pDamage);
 
-extern _X_EXPORT RegionPtr
+extern RegionPtr
  DamagePendingRegion(DamagePtr pDamage);
 
 /* In case of rendering, call this before the submitting the commands. */
-extern _X_EXPORT void
+extern void
  DamageRegionAppend(DrawablePtr pDrawable, RegionPtr pRegion);
 
 /* Call this directly after the rendering operation has been submitted. */
-extern _X_EXPORT void
+extern void
  DamageRegionProcessPending(DrawablePtr pDrawable);
 
 /* Call this when you create a new Damage and you wish to send an initial damage message (to it). */
-extern _X_EXPORT void
+extern void
  DamageReportDamage(DamagePtr pDamage, RegionPtr pDamageRegion);
 
 /* Avoid using this call, it only exists for API compatibility. */
-extern _X_EXPORT void
+extern void
  DamageDamageRegion(DrawablePtr pDrawable, const RegionPtr pRegion);
 
-extern _X_EXPORT void
+extern void
  DamageSetReportAfterOp(DamagePtr pDamage, Bool reportAfter);
 
-extern _X_EXPORT DamageScreenFuncsPtr DamageGetScreenFuncs(ScreenPtr);
+extern DamageScreenFuncsPtr DamageGetScreenFuncs(ScreenPtr);
 
 #endif                          /* _DAMAGE_H_ */

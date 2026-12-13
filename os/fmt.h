@@ -36,6 +36,6 @@ version_compare(uint32_t a_major, uint32_t a_minor,
 }
 
 /* still needed as long as modesetting is a module */
-_X_EXPORT char **xstrtokenize(const char *str, const char *separators);
+char **xstrtokenize(const char *str, const char *separators);
 
 #endif /* _XSERVER_OS_FMT_H */

@@ -73,24 +73,24 @@ typedef struct _miPointerScreenFuncRec {
         );
 } miPointerScreenFuncRec, *miPointerScreenFuncPtr;
 
-extern _X_EXPORT Bool miDCInitialize(ScreenPtr /*pScreen */ ,
+extern Bool miDCInitialize(ScreenPtr /*pScreen */ ,
                                      miPointerScreenFuncPtr     /*screenFuncs */
     );
 
-extern _X_EXPORT ScreenPtr
+extern ScreenPtr
 miPointerGetScreen(DeviceIntPtr pDev);
 
 /* Returns the current cursor position. */
-extern _X_EXPORT void
+extern void
 miPointerGetPosition(DeviceIntPtr pDev, int *x, int *y);
 
 /* Moves the cursor to the specified position.  May clip the coordinates:
  * x and y are modified in-place. */
-extern _X_EXPORT ScreenPtr
+extern ScreenPtr
 miPointerSetPosition(DeviceIntPtr pDev, int mode, double *x, double *y,
                      int *nevents, InternalEvent *events);
 
-extern _X_EXPORT DevPrivateKeyRec miPointerScreenKeyRec;
+extern DevPrivateKeyRec miPointerScreenKeyRec;
 
 #define miPointerScreenKey (&miPointerScreenKeyRec)
 
@@ -120,7 +120,7 @@ extern _X_EXPORT DevPrivateKeyRec miPointerScreenKeyRec;
                         but wait for somebody else triggering it explicitly
  * @return TRUE on success, FALSE usually indicates allocation failure
  */
-_X_EXPORT Bool
+Bool
 miPointerInitialize(ScreenPtr pScreen,
                     miPointerSpriteFuncPtr spriteFuncs,
                     miPointerScreenFuncPtr screenFuncs,

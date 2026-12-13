@@ -42,7 +42,7 @@ typedef struct {
  * @param buf    data to write
  * @return       number of bytes buffered, 0 on no-op, -1 on error
  */
-_X_EXPORT int dixWriteToClient(ClientPtr who, int count, const void *buf);
+int dixWriteToClient(ClientPtr who, int count, const void *buf);
 
 int FlushClient(ClientPtr who, OsCommPtr oc);
 void FreeOsBuffers(OsCommPtr oc);

@@ -63,7 +63,7 @@ extern HWEventQueuePtr checkForInput[2];
 extern Bool party_like_its_1989;
 
 /* needed by libglx and libglamor (server modules) */
-extern _X_EXPORT Bool enableIndirectGLX;
+extern Bool enableIndirectGLX;
 
 /* whether font server connections are allowed in the font path */
 extern bool enableFontServerConnections;
@@ -73,7 +73,7 @@ extern size_t ConnectionInfoSize;
 extern size_t dixConnBlockScreenStart(const char *connInfo);
 
 /* only exported for in-tree drivers, not part of public SDK */
-extern _X_EXPORT bool autosetDPI;
+extern bool autosetDPI;
 
 /*
  * @brief callback right after one screen's root window has been initialized
@@ -591,7 +591,7 @@ XRetCode AlterSaveSetForClient(ClientPtr pClient,
  * @return 1 if event was delivered, 0 if not or -1 if grab was not set by the
  * client.
  */
-_X_EXPORT // exported for nvidia
+// exported for nvidia
 int TryClientEvents(ClientPtr pClient,
                     DeviceIntPtr device,
                     xEventPtr pEvents,
@@ -615,7 +615,7 @@ int TryClientEvents(ClientPtr pClient,
  * @param count         number of events in xE.
  * @param otherParent   Used for ReparentNotify events.
  */
-_X_EXPORT // exported for nvidia
+// exported for nvidia
 enum EventDeliveryState DeliverEvents(WindowPtr pWindow,
                                       xEventPtr events,
                                       size_t nEvents,
@@ -653,7 +653,7 @@ int DeliverEventsToWindow(DeviceIntPtr pDev, WindowPtr pWindow, xEventPtr pEvent
  * @brief callback when root window has is finalized
  */
 /* only exported temporariy for Nvidia legacy */
-extern _X_EXPORT CallbackListPtr RootWindowFinalizeCallback;
+extern CallbackListPtr RootWindowFinalizeCallback;
 
 /*
  * @brief do post actions necessary when window got a new cursor

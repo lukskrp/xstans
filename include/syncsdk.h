@@ -26,10 +26,10 @@
 
 #include "misync.h"
 
-extern _X_EXPORT int
+extern int
  SyncVerifyFence(SyncFence ** ppFence, XID fid, ClientPtr client, Mask mode);
 
-extern _X_EXPORT SyncObject*
+extern SyncObject*
  SyncCreate(ClientPtr client, XID id, unsigned char type);
 
 #define VERIFY_SYNC_FENCE(pFence, fid, client, mode)			\

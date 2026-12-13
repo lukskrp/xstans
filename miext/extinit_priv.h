@@ -15,7 +15,7 @@ void DRI2ExtensionInit(void);
 #endif
 
 /* required by: the 470 and 390 nvidia DDX drivers */
-extern _X_EXPORT Bool noDamageExtension;
+extern Bool noDamageExtension;
 
 extern Bool noDbeExtension;
 extern Bool noDPMSExtension;

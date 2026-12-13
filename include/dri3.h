@@ -125,7 +125,7 @@ typedef struct dri3_screen_info {
 
 } dri3_screen_info_rec, *dri3_screen_info_ptr;
 
-extern _X_EXPORT Bool
+extern Bool
 dri3_screen_init(ScreenPtr screen, const dri3_screen_info_rec *info);
 
 #endif /* _DRI3_H_ */

@@ -149,16 +149,16 @@ typedef struct {
 	((((maj) & 0xFF) << 24) | (((min) & 0xFF) << 16) | ((patch) & 0xFFFF))
 
 /* Prototypes for Loader functions that are exported to modules */
-extern _X_EXPORT void *LoadSubModule(void *, const char *, const char **,
+extern void *LoadSubModule(void *, const char *, const char **,
                                        const char **, void *,
                                        const XF86ModReqInfo *, int *, int *);
-extern _X_EXPORT void *LoaderSymbol(const char *);
-extern _X_EXPORT void *LoaderSymbolFromModule(void *, const char *);
-extern _X_EXPORT void LoaderErrorMsg(const char *, const char *, int, int);
+extern void *LoaderSymbol(const char *);
+extern void *LoaderSymbolFromModule(void *, const char *);
+extern void LoaderErrorMsg(const char *, const char *, int, int);
 
 /* deprecated, only kept for backwards compat w/ proprietary NVidia driver */
-extern _X_EXPORT Bool LoaderShouldIgnoreABI(void) _X_DEPRECATED;
-extern _X_EXPORT int LoaderGetABIVersion(const char *abiclass) _X_DEPRECATED;
+extern Bool LoaderShouldIgnoreABI(void) _X_DEPRECATED;
+extern int LoaderGetABIVersion(const char *abiclass) _X_DEPRECATED;
 
 typedef void *(*ModuleSetupProc) (void *, void *, int *, int *);
 typedef void (*ModuleTearDownProc) (void *);
@@ -185,8 +185,8 @@ typedef struct {
  * where it reports the version. Servers without this lookup ignore it.
  */
 #define XF86_MODULE_VERSION_SUFFIX(_modname, _suffix)                   \
-    extern _X_EXPORT const char _modname##ModuleVersionSuffix[];        \
-    _X_EXPORT const char _modname##ModuleVersionSuffix[] = _suffix
+    extern const char _modname##ModuleVersionSuffix[];        \
+    const char _modname##ModuleVersionSuffix[] = _suffix
 
 /*
  * declare module version info structure for an input driver module
@@ -226,7 +226,7 @@ typedef struct {
 
 #define XF86_MODULE_DATA_INPUT(_modname, _setup, _teardown, _name, _major, _minor, _patchlevel) \
     XF86_MODULE_VERSION_INPUT(_name, _major, _minor, _patchlevel) \
-    _X_EXPORT XF86ModuleData _modname##ModuleData = { \
+    XF86ModuleData _modname##ModuleData = { \
         .vers = &modVersion, \
         .setup = _setup, \
         .teardown = _teardown, \
@@ -234,7 +234,7 @@ typedef struct {
 
 #define XF86_MODULE_DATA_VIDEO(_modname, _setup, _teardown, _name, _major, _minor, _patchlevel) \
     XF86_MODULE_VERSION_VIDEO(_name, _major, _minor, _patchlevel) \
-    _X_EXPORT XF86ModuleData _modname##ModuleData = { \
+    XF86ModuleData _modname##ModuleData = { \
         .vers = &modVersion, \
         .setup = _setup, \
         .teardown = _teardown, \

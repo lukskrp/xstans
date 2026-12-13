@@ -147,9 +147,9 @@ struct __GLXscreen {
 };
 
 /* exported for glamor */
-_X_EXPORT void __glXScreenInit(__GLXscreen * screen, ScreenPtr pScreen);
+void __glXScreenInit(__GLXscreen * screen, ScreenPtr pScreen);
 
 /* exported for glamor */
-_X_EXPORT void __glXScreenDestroy(__GLXscreen * screen);
+void __glXScreenDestroy(__GLXscreen * screen);
 
 #endif                          /* !__GLX_screens_h__ */

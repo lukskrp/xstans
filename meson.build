@@ -16,7 +16,7 @@ endif
 cc = meson.get_compiler('c')
 
 add_project_arguments('-fno-strict-aliasing', language : 'c')
-add_project_arguments('-fvisibility=hidden', language : 'c')
+add_project_arguments('-fvisibility=hidden', '-D_X_EXPORT=', language : 'c')
 add_project_arguments('-fno-common', language: 'c')
 add_project_arguments('-Wchar-subscripts', language: 'c')
 
@@ -210,6 +210,7 @@ endif
 
 if build_xorg
     libxcvt_dep = dependency('libxcvt', fallback: ['libxcvt', 'libxcvt_dep'], required: build_xorg)
+    libinput_dep = dependency('libinput', version: '>= 1.19', required: build_xorg)
 endif
 
 build_xvfb = get_option('xvfb')
@@ -588,6 +589,9 @@ if build_xserver
     endif
 endif
 
+if build_xorg
+    subdir('xstans/input')
+endif
 subdir('hw')
 
 if (get_option('tests') and build_xserver)

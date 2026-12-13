@@ -69,7 +69,7 @@ typedef struct _miDash *miDashPtr;
 
 /* miarc.c */
 
-extern _X_EXPORT void miPolyArc(DrawablePtr /*pDraw */ ,
+extern void miPolyArc(DrawablePtr /*pDraw */ ,
                                 GCPtr /*pGC */ ,
                                 int /*narcs */ ,
                                 xArc *  /*parcs */
@@ -89,7 +89,7 @@ typedef void (*miCopyProc) (DrawablePtr pSrcDrawable,
                             Bool reverse,
                             Bool upsidedown, Pixel bitplane, void *closure);
 
-extern _X_EXPORT void
+extern void
 
 miCopyRegion(DrawablePtr pSrcDrawable,
              DrawablePtr pDstDrawable,
@@ -98,7 +98,7 @@ miCopyRegion(DrawablePtr pSrcDrawable,
              int dx,
              int dy, miCopyProc copyProc, Pixel bitPlane, void *closure);
 
-extern _X_EXPORT RegionPtr
+extern RegionPtr
 
 miDoCopy(DrawablePtr pSrcDrawable,
          DrawablePtr pDstDrawable,
@@ -118,7 +118,7 @@ typedef struct _DeviceRec *DevicePtr;
 
 /* miexpose.c */
 
-extern _X_EXPORT RegionPtr miHandleExposures(DrawablePtr /*pSrcDrawable */ ,
+extern RegionPtr miHandleExposures(DrawablePtr /*pSrcDrawable */ ,
                                              DrawablePtr /*pDstDrawable */ ,
                                              GCPtr /*pGC */ ,
                                              int /*srcx */ ,
@@ -129,13 +129,13 @@ extern _X_EXPORT RegionPtr miHandleExposures(DrawablePtr /*pSrcDrawable */ ,
                                              int /*dsty */
     );
 
-extern _X_EXPORT void miClearDrawable(DrawablePtr /*pDraw */ ,
+extern void miClearDrawable(DrawablePtr /*pDraw */ ,
                                       GCPtr     /*pGC */
     );
 
 /* miglblt.c */
 
-extern _X_EXPORT void miPolyGlyphBlt(DrawablePtr pDrawable,
+extern void miPolyGlyphBlt(DrawablePtr pDrawable,
                                      GCPtr pGC,
                                      int x,
                                      int y,
@@ -144,7 +144,7 @@ extern _X_EXPORT void miPolyGlyphBlt(DrawablePtr pDrawable,
                                      void *pglyphBase
     );
 
-extern _X_EXPORT void miImageGlyphBlt(DrawablePtr pDrawable,
+extern void miImageGlyphBlt(DrawablePtr pDrawable,
                                       GCPtr pGC,
                                       int x,
                                       int y,
@@ -155,7 +155,7 @@ extern _X_EXPORT void miImageGlyphBlt(DrawablePtr pDrawable,
 
 /* mipoly.c */
 
-extern _X_EXPORT void miFillPolygon(DrawablePtr /*dst */ ,
+extern void miFillPolygon(DrawablePtr /*dst */ ,
                                     GCPtr /*pgc */ ,
                                     int /*shape */ ,
                                     int /*mode */ ,
@@ -165,7 +165,7 @@ extern _X_EXPORT void miFillPolygon(DrawablePtr /*dst */ ,
 
 /* mipolypnt.c */
 
-extern _X_EXPORT void miPolyPoint(DrawablePtr /*pDrawable */ ,
+extern void miPolyPoint(DrawablePtr /*pDrawable */ ,
                                   GCPtr /*pGC */ ,
                                   int /*mode */ ,
                                   int /*npt */ ,
@@ -174,7 +174,7 @@ extern _X_EXPORT void miPolyPoint(DrawablePtr /*pDrawable */ ,
 
 /* mipolyrect.c */
 
-extern _X_EXPORT void miPolyRectangle(DrawablePtr /*pDraw */ ,
+extern void miPolyRectangle(DrawablePtr /*pDraw */ ,
                                       GCPtr /*pGC */ ,
                                       int /*nrects */ ,
                                       xRectangle *      /*pRects */
@@ -182,7 +182,7 @@ extern _X_EXPORT void miPolyRectangle(DrawablePtr /*pDraw */ ,
 
 /* mipolyseg.c */
 
-extern _X_EXPORT void miPolySegment(DrawablePtr /*pDraw */ ,
+extern void miPolySegment(DrawablePtr /*pDraw */ ,
                                     GCPtr /*pGC */ ,
                                     int /*nseg */ ,
                                     xSegment *  /*pSegs */
@@ -190,7 +190,7 @@ extern _X_EXPORT void miPolySegment(DrawablePtr /*pDraw */ ,
 
 /* mipolytext.c */
 
-extern _X_EXPORT int miPolyText8(DrawablePtr /*pDraw */ ,
+extern int miPolyText8(DrawablePtr /*pDraw */ ,
                                  GCPtr /*pGC */ ,
                                  int /*x */ ,
                                  int /*y */ ,
@@ -198,7 +198,7 @@ extern _X_EXPORT int miPolyText8(DrawablePtr /*pDraw */ ,
                                  char * /*chars */
     );
 
-extern _X_EXPORT int miPolyText16(DrawablePtr /*pDraw */ ,
+extern int miPolyText16(DrawablePtr /*pDraw */ ,
                                   GCPtr /*pGC */ ,
                                   int /*x */ ,
                                   int /*y */ ,
@@ -206,7 +206,7 @@ extern _X_EXPORT int miPolyText16(DrawablePtr /*pDraw */ ,
                                   unsigned short *      /*chars */
     );
 
-extern _X_EXPORT void miImageText8(DrawablePtr /*pDraw */ ,
+extern void miImageText8(DrawablePtr /*pDraw */ ,
                                    GCPtr /*pGC */ ,
                                    int /*x */ ,
                                    int /*y */ ,
@@ -214,7 +214,7 @@ extern _X_EXPORT void miImageText8(DrawablePtr /*pDraw */ ,
                                    char *       /*chars */
     );
 
-extern _X_EXPORT void miImageText16(DrawablePtr /*pDraw */ ,
+extern void miImageText16(DrawablePtr /*pDraw */ ,
                                     GCPtr /*pGC */ ,
                                     int /*x */ ,
                                     int /*y */ ,
@@ -224,7 +224,7 @@ extern _X_EXPORT void miImageText16(DrawablePtr /*pDraw */ ,
 
 /* mipushpxl.c */
 
-extern _X_EXPORT void miPushPixels(GCPtr /*pGC */ ,
+extern void miPushPixels(GCPtr /*pGC */ ,
                                    PixmapPtr /*pBitMap */ ,
                                    DrawablePtr /*pDrawable */ ,
                                    int /*dx */ ,
@@ -234,7 +234,7 @@ extern _X_EXPORT void miPushPixels(GCPtr /*pGC */ ,
     );
 
 /* miscrinit.c */
-extern _X_EXPORT Bool miModifyPixmapHeader(PixmapPtr pPixmap,
+extern Bool miModifyPixmapHeader(PixmapPtr pPixmap,
                                            int width,
                                            int height,
                                            int depth,
@@ -243,7 +243,7 @@ extern _X_EXPORT Bool miModifyPixmapHeader(PixmapPtr pPixmap,
                                            void *pPixData
     );
 
-extern _X_EXPORT Bool miScreenInit(ScreenPtr pScreen,
+extern Bool miScreenInit(ScreenPtr pScreen,
                                    void *pbits,
                                    int xsize,
                                    int ysize,
@@ -260,21 +260,21 @@ extern _X_EXPORT Bool miScreenInit(ScreenPtr pScreen,
 
 /* mivaltree.c */
 
-extern _X_EXPORT void miWideLine(DrawablePtr /*pDrawable */ ,
+extern void miWideLine(DrawablePtr /*pDrawable */ ,
                                  GCPtr /*pGC */ ,
                                  int /*mode */ ,
                                  int /*npt */ ,
                                  DDXPointPtr    /*pPts */
     );
 
-extern _X_EXPORT void miWideDash(DrawablePtr /*pDrawable */ ,
+extern void miWideDash(DrawablePtr /*pDrawable */ ,
                                  GCPtr /*pGC */ ,
                                  int /*mode */ ,
                                  int /*npt */ ,
                                  DDXPointPtr    /*pPts */
     );
 
-extern _X_EXPORT void miPolylines(DrawablePtr pDrawable,
+extern void miPolylines(DrawablePtr pDrawable,
                                   GCPtr pGC,
                                   int mode,
                                   int npt,
@@ -282,16 +282,16 @@ extern _X_EXPORT void miPolylines(DrawablePtr pDrawable,
 
 /* mizerarc.c */
 
-extern _X_EXPORT void miZeroPolyArc(DrawablePtr /*pDraw */ ,
+extern void miZeroPolyArc(DrawablePtr /*pDraw */ ,
                                     GCPtr /*pGC */ ,
                                     int /*narcs */ ,
                                     xArc *      /*parcs */
     );
 
-_X_EXPORT void miZeroLine(DrawablePtr dst, GCPtr gc, int mode, int nptInit, xPoint* pptInit);
-_X_EXPORT void miZeroDashLine(DrawablePtr dst, GCPtr pgc, int mode, int nptInit, xPoint *pptInit);
+void miZeroLine(DrawablePtr dst, GCPtr gc, int mode, int nptInit, xPoint* pptInit);
+void miZeroDashLine(DrawablePtr dst, GCPtr pgc, int mode, int nptInit, xPoint *pptInit);
 
-extern _X_EXPORT void miPolyFillArc(DrawablePtr /*pDraw */ ,
+extern void miPolyFillArc(DrawablePtr /*pDraw */ ,
                                     GCPtr /*pGC */ ,
                                     int /*narcs */ ,
                                     xArc *      /*parcs */

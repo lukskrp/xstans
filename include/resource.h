@@ -103,7 +103,7 @@ typedef uint32_t RESTYPE;
 #define RT_NONE		X11_RESTYPE_NONE
 
 
-extern _X_EXPORT unsigned int ResourceClientBits(void);
+extern unsigned int ResourceClientBits(void);
 
 #define BAD_RESOURCE 0xe0000000
 
@@ -141,57 +141,57 @@ typedef void (*SizeType)(void *value,
                          XID id,
                          ResourceSizePtr size);
 
-extern _X_EXPORT RESTYPE CreateNewResourceType(DeleteType deleteFunc,
+extern RESTYPE CreateNewResourceType(DeleteType deleteFunc,
                                                const char *name);
 
 typedef void (*FindTypeSubResources)(void *value,
                                      FindAllRes func,
                                      void *cdata);
 
-extern _X_EXPORT SizeType GetResourceTypeSizeFunc(
+extern SizeType GetResourceTypeSizeFunc(
     RESTYPE /*type*/);
 
-extern _X_EXPORT void SetResourceTypeFindSubResFunc(
+extern void SetResourceTypeFindSubResFunc(
     RESTYPE /*type*/, FindTypeSubResources /*findFunc*/);
 
-extern _X_EXPORT void SetResourceTypeSizeFunc(
+extern void SetResourceTypeSizeFunc(
     RESTYPE /*type*/, SizeType /*sizeFunc*/);
 
-extern _X_EXPORT void SetResourceTypeErrorValue(
+extern void SetResourceTypeErrorValue(
     RESTYPE /*type*/, int /*errorValue*/);
 
-extern _X_EXPORT RESTYPE CreateNewResourceClass(void);
+extern RESTYPE CreateNewResourceClass(void);
 
-extern _X_EXPORT Bool InitClientResources(ClientPtr /*client */ );
+extern Bool InitClientResources(ClientPtr /*client */ );
 
-extern _X_EXPORT XID FakeClientID(int /*client */ );
+extern XID FakeClientID(int /*client */ );
 
 /* Quartz support on Mac OS X uses the CarbonCore
    framework whose AddResource function conflicts here. */
 #ifdef __APPLE__
 #define AddResource Darwin_X_AddResource
 #endif
-extern _X_EXPORT Bool AddResource(XID id,
+extern Bool AddResource(XID id,
                                   RESTYPE type,
                                   void *value);
 
-extern _X_EXPORT void FreeResource(XID /*id */ ,
+extern void FreeResource(XID /*id */ ,
                                    RESTYPE /*skipDeleteFuncType */ );
 
-extern _X_EXPORT void FreeResourceByType(XID /*id */ ,
+extern void FreeResourceByType(XID /*id */ ,
                                          RESTYPE /*type */ ,
                                          Bool /*skipFree */ );
 
-extern _X_EXPORT Bool ChangeResourceValue(XID id,
+extern Bool ChangeResourceValue(XID id,
                                           RESTYPE rtype,
                                           void *value);
 
-extern _X_EXPORT void FindClientResourcesByType(ClientPtr client,
+extern void FindClientResourcesByType(ClientPtr client,
                                                 RESTYPE type,
                                                 FindResType func,
                                                 void *cdata);
 
-extern _X_EXPORT void FindAllClientResources(ClientPtr client,
+extern void FindAllClientResources(ClientPtr client,
                                              FindAllRes func,
                                              void *cdata);
 
@@ -199,39 +199,39 @@ extern _X_EXPORT void FindAllClientResources(ClientPtr client,
 
     @note The XID argument provided to the FindAllRes function
           may be 0 for subresources that don't have an XID */
-extern _X_EXPORT void FindSubResources(void *resource,
+extern void FindSubResources(void *resource,
                                        RESTYPE type,
                                        FindAllRes func,
                                        void *cdata);
 
-extern _X_EXPORT void FreeClientNeverRetainResources(ClientPtr /*client */ );
+extern void FreeClientNeverRetainResources(ClientPtr /*client */ );
 
-extern _X_EXPORT void FreeClientResources(ClientPtr /*client */ );
+extern void FreeClientResources(ClientPtr /*client */ );
 
-extern _X_EXPORT void FreeAllResources(void);
+extern void FreeAllResources(void);
 
-extern _X_EXPORT Bool LegalNewID(XID /*id */ ,
+extern Bool LegalNewID(XID /*id */ ,
                                  ClientPtr /*client */ );
 
-extern _X_EXPORT void *LookupClientResourceComplex(ClientPtr client,
+extern void *LookupClientResourceComplex(ClientPtr client,
                                                      RESTYPE type,
                                                      FindComplexResType func,
                                                      void *cdata);
 
-extern _X_EXPORT int dixLookupResourceByType(void **result,
+extern int dixLookupResourceByType(void **result,
                                              XID id,
                                              RESTYPE rtype,
                                              ClientPtr client,
                                              Mask access_mode);
 
-extern _X_EXPORT int dixLookupResourceByClass(void **result,
+extern int dixLookupResourceByClass(void **result,
                                               XID id,
                                               RESTYPE rclass,
                                               ClientPtr client,
                                               Mask access_mode);
 
-extern _X_EXPORT RESTYPE lastResourceType;
-extern _X_EXPORT RESTYPE TypeMask;
+extern RESTYPE lastResourceType;
+extern RESTYPE TypeMask;
 
 /*
  * @brief allocate a XID (resource ID) for the server itself
@@ -243,6 +243,6 @@ extern _X_EXPORT RESTYPE TypeMask;
  * @obsoletes FakeClientID
  * @return XID the newly allocated XID
  */
-_X_EXPORT XID dixAllocServerXID(void);
+XID dixAllocServerXID(void);
 
 #endif /* RESOURCE_H */

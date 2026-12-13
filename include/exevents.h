@@ -53,9 +53,9 @@ enum ScrollFlags {
     SCROLL_FLAG_PREFERRED = (1 << 2)
 };
 
-extern _X_EXPORT int InitProximityClassDeviceStruct(DeviceIntPtr /* dev */ );
+extern int InitProximityClassDeviceStruct(DeviceIntPtr /* dev */ );
 
-extern _X_EXPORT Bool InitValuatorAxisStruct(DeviceIntPtr /* dev */ ,
+extern Bool InitValuatorAxisStruct(DeviceIntPtr /* dev */ ,
                                              int /* axnum */ ,
                                              Atom /* label */ ,
                                              int /* minval */ ,
@@ -65,18 +65,18 @@ extern _X_EXPORT Bool InitValuatorAxisStruct(DeviceIntPtr /* dev */ ,
                                              int /* max_res */ ,
                                              int /* mode */ );
 
-extern _X_EXPORT Bool SetScrollValuator(DeviceIntPtr /* dev */ ,
+extern Bool SetScrollValuator(DeviceIntPtr /* dev */ ,
                                         int /* axnum */ ,
                                         enum ScrollType /* type */ ,
                                         double /* increment */ ,
                                         int /* flags */ );
 
-extern _X_EXPORT int XIDeleteDeviceProperty(DeviceIntPtr /* device */ ,
+extern int XIDeleteDeviceProperty(DeviceIntPtr /* device */ ,
                                             Atom /* property */ ,
                                             Bool        /* fromClient */
     );
 
-extern _X_EXPORT int XIChangeDeviceProperty(DeviceIntPtr /* dev */ ,
+extern int XIChangeDeviceProperty(DeviceIntPtr /* dev */ ,
                                             Atom /* property */ ,
                                             Atom /* type */ ,
                                             int /* format */ ,
@@ -86,17 +86,17 @@ extern _X_EXPORT int XIChangeDeviceProperty(DeviceIntPtr /* dev */ ,
                                             Bool        /* sendevent */
     );
 
-extern _X_EXPORT int XIGetDeviceProperty(DeviceIntPtr /* dev */ ,
+extern int XIGetDeviceProperty(DeviceIntPtr /* dev */ ,
                                          Atom /* property */ ,
                                          XIPropertyValuePtr *   /* value */
     );
 
-extern _X_EXPORT int XISetDevicePropertyDeletable(DeviceIntPtr /* dev */ ,
+extern int XISetDevicePropertyDeletable(DeviceIntPtr /* dev */ ,
                                                   Atom /* property */ ,
                                                   Bool  /* deletable */
     );
 
-extern _X_EXPORT long XIRegisterPropertyHandler(DeviceIntPtr dev,
+extern long XIRegisterPropertyHandler(DeviceIntPtr dev,
                                                 int (*SetProperty) (DeviceIntPtr
                                                                     dev,
                                                                     Atom
@@ -114,9 +114,9 @@ extern _X_EXPORT long XIRegisterPropertyHandler(DeviceIntPtr dev,
                                                  Atom property)
     );
 
-extern _X_EXPORT Atom XIGetKnownProperty(const char *name);
+extern Atom XIGetKnownProperty(const char *name);
 
-extern _X_EXPORT DeviceIntPtr XIGetDevice(xEvent *ev);
+extern DeviceIntPtr XIGetDevice(xEvent *ev);
 
 /****************************************************************************
  *                      End of driver interface                             *

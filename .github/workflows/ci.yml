@@ -19,7 +19,7 @@ jobs:
             x11proto-dev libx11-dev libxau-dev libxdmcp-dev libxext-dev \
             libxfixes-dev libxfont-dev libxkbfile-dev libxshmfence-dev \
             libpixman-1-dev libdrm-dev libgbm-dev libepoxy-dev libgl-dev \
-            libpciaccess-dev libxcvt-dev libudev-dev libdbus-1-dev \
+            libpciaccess-dev libxcvt-dev libudev-dev libdbus-1-dev libinput-dev \
             libsystemd-dev libssl-dev libbsd-dev xkb-data x11-xkb-utils \
             xfonts-utils libxcb1-dev libxcb-image0-dev libxcb-util-dev \
             libxcb-keysyms1-dev libxcb-render-util0-dev libxcb-icccm4-dev \

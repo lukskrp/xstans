@@ -74,13 +74,13 @@ typedef struct _ExtensionEntry {
  */
 typedef void (*EventSwapPtr) (xEvent *, xEvent *);
 
-extern _X_EXPORT EventSwapPtr EventSwapVector[128];
+extern EventSwapPtr EventSwapVector[128];
 
-extern _X_EXPORT void
+extern void
 NotImplemented(                 /* FIXME: this may move to another file... */
                   xEvent *, xEvent *) _X_NORETURN;
 
-extern _X_EXPORT ExtensionEntry *
+extern ExtensionEntry *
 AddExtension(const char * /*name */ ,
              int /*NumEvents */ ,
              int /*NumErrors */ ,
@@ -90,9 +90,9 @@ AddExtension(const char * /*name */ ,
              unsigned short (* /*MinorOpcodeProc */ )(ClientPtr /*client */ )
     );
 
-extern _X_EXPORT ExtensionEntry *
+extern ExtensionEntry *
 CheckExtension(const char *extname);
-extern _X_EXPORT ExtensionEntry *
+extern ExtensionEntry *
 GetExtensionEntry(int major);
 
 #endif                          /* EXTENSIONSTRUCT_H */

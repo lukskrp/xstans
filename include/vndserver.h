@@ -36,6 +36,6 @@
 #define GLXContextID CARD32
 #define GLXDrawable CARD32
 
-_X_EXPORT const GlxServerExports *glvndGetExports(void);
+const GlxServerExports *glvndGetExports(void);
 
 #endif // VNDSERVER_H

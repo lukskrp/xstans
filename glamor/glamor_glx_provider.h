@@ -31,7 +31,7 @@
 
 #ifdef GLXEXT
 #include "glx_extinit.h"
-extern _X_EXPORT __GLXprovider glamor_provider;
+extern __GLXprovider glamor_provider;
 #endif
 
 #endif /* GLAMOR_GLX_PROVIDER_H */

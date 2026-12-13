@@ -68,7 +68,6 @@
 #include "Xext/xinput/XIstubs.h"
 #include "xf86Optrec.h"
 #include "mipointer.h"
-#include "loaderProcs.h"
 #include "../os-support/linux/systemd-logind.h"
 #include "seatd-libseat.h"
 
@@ -826,7 +825,7 @@ xf86AddInput(InputDriverPtr drv, InputInfoPtr pInfo)
     InputInfoPtr *prev = NULL;
 
     pInfo->drv = drv;
-    pInfo->module = DuplicateModule(drv->module, NULL);
+    pInfo->module = NULL;
 
     for (prev = &xf86InputDevs; *prev; prev = &(*prev)->next);
 
@@ -847,9 +846,6 @@ xf86DeleteInput(InputInfoPtr pInp, int flags)
     /* First check if the inputdev is valid. */
     if (pInp == NULL)
         return;
-
-    if (pInp->module)
-        UnloadModule(pInp->module);
 
     /* This should *really* be handled in drv->UnInit(dev) call instead, but
      * if the driver forgets about it make sure we free it or at least crash
@@ -912,17 +908,7 @@ xf86stat(const char *path, int *maj, int *min)
 static inline InputDriverPtr
 xf86LoadInputDriver(const char *driver_name)
 {
-    InputDriverPtr drv = NULL;
-
-    /* Memory leak for every attached device if we don't
-     * test if the module is already loaded first */
-    drv = xf86LookupInputDriver(driver_name);
-    if (!drv) {
-        if (xf86LoadOneModule(driver_name, NULL))
-            drv = xf86LookupInputDriver(driver_name);
-    }
-
-    return drv;
+    return xf86LookupInputDriver(driver_name);
 }
 
 /**

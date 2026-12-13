@@ -129,7 +129,7 @@ void TimerInit(void);
 /* must be exported for backwards compatibility with legacy nvidia390,
  * not for use in maintained drivers
  */
-_X_EXPORT Bool TimerForce(OsTimerPtr);
+Bool TimerForce(OsTimerPtr);
 
 #if defined(WIN32) && ! defined(__CYGWIN__)
 #include <X11/Xwinsock.h>
@@ -166,10 +166,10 @@ OsSigHandlerPtr OsSignal(int sig, OsSigHandlerPtr handler);
 
 void OsInit(void);
 
-_X_EXPORT /* needed by the int10 module, but should not be used by OOT drivers */
+/* needed by the int10 module, but should not be used by OOT drivers */
 void OsBlockSignals(void);
 
-_X_EXPORT /* needed by the int10 module, but should not be used by OOT drivers */
+/* needed by the int10 module, but should not be used by OOT drivers */
 void OsReleaseSignals(void);
 
 void OsResetSignals(void);

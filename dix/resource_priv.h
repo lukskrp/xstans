@@ -173,7 +173,7 @@ void GetXIDRange(int client,
  * Exported (like FreeResourceByType) because loadable dix modules such as glx
  * call it across the dlopen boundary, even though it stays out of the SDK.
  */
-extern _X_EXPORT void FreeResourceByTypeValue(XID id, RESTYPE type,
+extern void FreeResourceByTypeValue(XID id, RESTYPE type,
                                               void *value, Bool skipFree);
 
 /* Resource state callback */

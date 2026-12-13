@@ -126,7 +126,6 @@ typedef void (*XorgScreenCloseProcPtr)(CallbackListPtr *pcbl,
  *
  * NOTE: only exported for libglamoregl, not supposed to be used by drivers.
  **/
-_X_EXPORT
 void dixScreenHookClose(ScreenPtr pScreen,
                         XorgScreenCloseProcPtr func);
 
@@ -143,7 +142,6 @@ void dixScreenHookClose(ScreenPtr pScreen,
  *
  * NOTE: only exported for libglamoregl, not supposed to be used by drivers.
  **/
-_X_EXPORT
 void dixScreenUnhookClose(ScreenPtr pScreen,
                           XorgScreenCloseProcPtr func);
 
@@ -160,7 +158,6 @@ void dixScreenUnhookClose(ScreenPtr pScreen,
  *
  * NOTE: only exported for libglamoregl, not supposed to be used by drivers.
  **/
-_X_EXPORT
 void dixScreenHookPostClose(ScreenPtr pScreen,
                             XorgScreenCloseProcPtr func);
 
@@ -180,7 +177,6 @@ void dixScreenHookPostClose(ScreenPtr pScreen,
  *
  * NOTE: only exported for libglamoregl, not supposed to be used by drivers.
  **/
-_X_EXPORT
 void dixScreenUnhookPostClose(ScreenPtr pScreen,
                               XorgScreenCloseProcPtr func);
 
@@ -202,7 +198,6 @@ typedef void (*XorgScreenPixmapDestroyProcPtr)(CallbackListPtr *pcbl,
  *
  * NOTE: only exported for libglamoregl, not supposed to be used by drivers.
  **/
-_X_EXPORT
 void dixScreenHookPixmapDestroy(ScreenPtr pScreen,
                                 XorgScreenPixmapDestroyProcPtr func);
 
@@ -219,7 +214,6 @@ void dixScreenHookPixmapDestroy(ScreenPtr pScreen,
  *
  * NOTE: only exported for libglamoregl, not supposed to be used by drivers.
  **/
-_X_EXPORT
 void dixScreenUnhookPixmapDestroy(ScreenPtr pScreen,
                                   XorgScreenPixmapDestroyProcPtr func);
 
@@ -238,7 +232,6 @@ typedef void (*XorgScreenPostCreateResourcesProcPtr)(CallbackListPtr *pcbl,
  * This hook is called when CreateScreenResources() had been called
  * and returned TRUE.
  **/
-_X_EXPORT
 void dixScreenHookPostCreateResources(ScreenPtr pScreen,
                                       XorgScreenPostCreateResourcesProcPtr func);
 
@@ -251,7 +244,6 @@ void dixScreenHookPostCreateResources(ScreenPtr pScreen,
  *
  * @see dixScreenHookPostCreateResources
  **/
-_X_EXPORT
 void dixScreenUnhookPostCreateResources(ScreenPtr pScreen,
                                         XorgScreenPostCreateResourcesProcPtr func);
 

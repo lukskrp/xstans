@@ -35,7 +35,7 @@ extern char *xf86KeyboardName;
 
 extern rgb xf86Weight;
 
-_X_EXPORT /* only for in-tree vgahw module, not supposed to be used by OOT modules */
+/* only for in-tree vgahw module, not supposed to be used by OOT modules */
 extern Bool xf86FlipPixels;
 
 extern Gamma xf86Gamma;
@@ -85,7 +85,7 @@ Bool xf86HasTTYs(void);
 extern MessageType xf86FontserverFrom;
 
 /* xf86Mode.c */
-_X_EXPORT /* only for int10 module, not supposed to be used by OOT modules */
+/* only for int10 module, not supposed to be used by OOT modules */
 const char * xf86ModeStatusToString(ModeStatus status);
 
 ModeStatus xf86CheckModeForDriver(ScrnInfoPtr scrp, DisplayModePtr mode, int flags);

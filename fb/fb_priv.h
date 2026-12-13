@@ -13,7 +13,7 @@
 #define FbBitsStrideToStipStride(s) (((s) << (FB_SHIFT - FB_STIP_SHIFT)))
 
 /* NVidia v.340 legacy driver needs this symbol */
-extern _X_EXPORT DevPrivateKey
+extern DevPrivateKey
 fbGetGCPrivateKey(GCPtr pGC);
 
 #define fbGetGCPrivate(pGC) ((FbGCPrivPtr)dixLookupPrivate(&(pGC)->devPrivates, fbGetGCPrivateKey((pGC))))

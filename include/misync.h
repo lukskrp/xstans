@@ -40,10 +40,10 @@ typedef struct _syncScreenFuncs {
     SyncScreenDestroyFenceFunc DestroyFence;
 } SyncScreenFuncsRec, *SyncScreenFuncsPtr;
 
-extern _X_EXPORT void
+extern void
 miSyncScreenCreateFence(ScreenPtr pScreen, SyncFence * pFence,
                         Bool initially_triggered);
-extern _X_EXPORT void
+extern void
  miSyncScreenDestroyFence(ScreenPtr pScreen, SyncFence * pFence);
 
 typedef void (*SyncFenceSetTriggeredFunc) (SyncFence * pFence);
@@ -60,18 +60,18 @@ typedef struct _syncFenceFuncs {
     SyncFenceDeleteTriggerFunc DeleteTrigger;
 } SyncFenceFuncsRec, *SyncFenceFuncsPtr;
 
-extern _X_EXPORT void
+extern void
 miSyncInitFence(ScreenPtr pScreen, SyncFence * pFence,
                 Bool initially_triggered);
 
-extern _X_EXPORT void
+extern void
  miSyncDestroyFence(SyncFence * pFence);
 
-extern _X_EXPORT void
+extern void
  miSyncTriggerFence(SyncFence * pFence);
 
-extern _X_EXPORT SyncScreenFuncsPtr miSyncGetScreenFuncs(ScreenPtr pScreen);
-extern _X_EXPORT Bool
+extern SyncScreenFuncsPtr miSyncGetScreenFuncs(ScreenPtr pScreen);
+extern Bool
  miSyncSetup(ScreenPtr pScreen);
 
 #endif                          /* _MISYNC_H_ */

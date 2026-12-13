@@ -157,7 +157,7 @@ struct _Window {
     PropertyPtr properties;     /* default: NULL */
 };
 
-extern _X_EXPORT Mask DontPropagateMasks[];
+extern Mask DontPropagateMasks[];
 
 #define wBorderWidth(w)		((int) (w)->borderWidth)
 

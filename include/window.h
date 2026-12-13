@@ -82,28 +82,28 @@ enum RootClipMode {
 typedef int (*VisitWindowProcPtr) (WindowPtr pWin,
                                    void *data);
 
-extern _X_EXPORT int TraverseTree(WindowPtr pWin,
+extern int TraverseTree(WindowPtr pWin,
                                   VisitWindowProcPtr func,
                                   void *data);
 
-extern _X_EXPORT int WalkTree(ScreenPtr pScreen,
+extern int WalkTree(ScreenPtr pScreen,
                               VisitWindowProcPtr func,
                               void *data);
 
-extern _X_EXPORT Bool CreateRootWindow(ScreenPtr /*pScreen */ );
+extern Bool CreateRootWindow(ScreenPtr /*pScreen */ );
 
-extern _X_EXPORT void InitRootWindow(WindowPtr /*pWin */ );
+extern void InitRootWindow(WindowPtr /*pWin */ );
 
 typedef WindowPtr (*RealChildHeadProc) (WindowPtr pWin);
 
-extern _X_EXPORT void RegisterRealChildHeadProc(RealChildHeadProc proc);
+extern void RegisterRealChildHeadProc(RealChildHeadProc proc);
 
-extern _X_EXPORT WindowPtr RealChildHead(WindowPtr /*pWin */ );
+extern WindowPtr RealChildHead(WindowPtr /*pWin */ );
 
-extern _X_EXPORT int DeleteWindow(void *pWin,
+extern int DeleteWindow(void *pWin,
                                   XID wid);
 
-extern _X_EXPORT int DestroySubwindows(WindowPtr /*pWin */ ,
+extern int DestroySubwindows(WindowPtr /*pWin */ ,
                                        ClientPtr /*client */ );
 
 /* Quartz support on Mac OS X uses the HIToolbox
@@ -111,16 +111,16 @@ extern _X_EXPORT int DestroySubwindows(WindowPtr /*pWin */ ,
 #ifdef __APPLE__
 #define ChangeWindowAttributes Darwin_X_ChangeWindowAttributes
 #endif
-extern _X_EXPORT int ChangeWindowAttributes(WindowPtr /*pWin */ ,
+extern int ChangeWindowAttributes(WindowPtr /*pWin */ ,
                                             Mask /*vmask */ ,
                                             XID * /*vlist */ ,
                                             ClientPtr /*client */ );
 
-extern _X_EXPORT int ChangeWindowDeviceCursor(WindowPtr /*pWin */ ,
+extern int ChangeWindowDeviceCursor(WindowPtr /*pWin */ ,
                                               DeviceIntPtr /*pDev */ ,
                                               struct _Cursor * /*pCursor */ );
 
-extern _X_EXPORT struct _Cursor *WindowGetDeviceCursor(WindowPtr /*pWin */ ,
+extern struct _Cursor *WindowGetDeviceCursor(WindowPtr /*pWin */ ,
                                                        DeviceIntPtr
                                                        /*pDev */ );
 
@@ -130,14 +130,14 @@ extern _X_EXPORT struct _Cursor *WindowGetDeviceCursor(WindowPtr /*pWin */ ,
 #define GetWindowAttributes(w,c,x) Darwin_X_GetWindowAttributes((w),(c),(x))
 extern void Darwin_X_GetWindowAttributes(
 #else
-extern _X_EXPORT void GetWindowAttributes(
+extern void GetWindowAttributes(
 #endif
                                              WindowPtr /*pWin */ ,
                                              ClientPtr /*client */ ,
                                              xGetWindowAttributesReply *
                                              /* wa */ );
 
-extern _X_EXPORT void GravityTranslate(int /*x */ ,
+extern void GravityTranslate(int /*x */ ,
                                        int /*y */ ,
                                        int /*oldx */ ,
                                        int /*oldy */ ,
@@ -147,71 +147,71 @@ extern _X_EXPORT void GravityTranslate(int /*x */ ,
                                        int * /*destx */ ,
                                        int * /*desty */ );
 
-extern _X_EXPORT int ConfigureWindow(WindowPtr /*pWin */ ,
+extern int ConfigureWindow(WindowPtr /*pWin */ ,
                                      Mask /*mask */ ,
                                      XID * /*vlist */ ,
                                      ClientPtr /*client */ );
 
-extern _X_EXPORT int CirculateWindow(WindowPtr /*pParent */ ,
+extern int CirculateWindow(WindowPtr /*pParent */ ,
                                      int /*direction */ ,
                                      ClientPtr /*client */ );
 
-extern _X_EXPORT int ReparentWindow(WindowPtr /*pWin */ ,
+extern int ReparentWindow(WindowPtr /*pWin */ ,
                                     WindowPtr /*pParent */ ,
                                     int /*x */ ,
                                     int /*y */ ,
                                     ClientPtr /*client */ );
 
-extern _X_EXPORT int MapWindow(WindowPtr /*pWin */ ,
+extern int MapWindow(WindowPtr /*pWin */ ,
                                ClientPtr /*client */ );
 
-extern _X_EXPORT void MapSubwindows(WindowPtr /*pParent */ ,
+extern void MapSubwindows(WindowPtr /*pParent */ ,
                                     ClientPtr /*client */ );
 
-extern _X_EXPORT int UnmapWindow(WindowPtr /*pWin */ ,
+extern int UnmapWindow(WindowPtr /*pWin */ ,
                                  Bool /*fromConfigure */ );
 
-extern _X_EXPORT void UnmapSubwindows(WindowPtr /*pWin */ );
+extern void UnmapSubwindows(WindowPtr /*pWin */ );
 
-extern _X_EXPORT void HandleSaveSet(ClientPtr /*client */ );
+extern void HandleSaveSet(ClientPtr /*client */ );
 
-extern _X_EXPORT Bool PointInWindowIsVisible(WindowPtr /*pWin */ ,
+extern Bool PointInWindowIsVisible(WindowPtr /*pWin */ ,
                                              int /*x */ ,
                                              int /*y */ );
 
-extern _X_EXPORT RegionPtr NotClippedByChildren(WindowPtr /*pWin */ );
+extern RegionPtr NotClippedByChildren(WindowPtr /*pWin */ );
 
-extern _X_EXPORT void SendVisibilityNotify(WindowPtr /*pWin */ );
+extern void SendVisibilityNotify(WindowPtr /*pWin */ );
 
-extern _X_EXPORT int dixSaveScreens(ClientPtr client, int on, int mode);
+extern int dixSaveScreens(ClientPtr client, int on, int mode);
 
-extern _X_EXPORT int SaveScreens(int on, int mode);
+extern int SaveScreens(int on, int mode);
 
-extern _X_EXPORT WindowPtr FindWindowWithOptional(WindowPtr /*w */ );
+extern WindowPtr FindWindowWithOptional(WindowPtr /*w */ );
 
-extern _X_EXPORT void CheckWindowOptionalNeed(WindowPtr /*w */ );
+extern void CheckWindowOptionalNeed(WindowPtr /*w */ );
 
-extern _X_EXPORT WindowPtr MoveWindowInStack(WindowPtr /*pWin */ ,
+extern WindowPtr MoveWindowInStack(WindowPtr /*pWin */ ,
                                              WindowPtr /*pNextSib */ );
 
-extern _X_EXPORT void SetWinSize(WindowPtr /*pWin */ );
+extern void SetWinSize(WindowPtr /*pWin */ );
 
-extern _X_EXPORT void SetBorderSize(WindowPtr /*pWin */ );
+extern void SetBorderSize(WindowPtr /*pWin */ );
 
-extern _X_EXPORT void ResizeChildrenWinSize(WindowPtr /*pWin */ ,
+extern void ResizeChildrenWinSize(WindowPtr /*pWin */ ,
                                             int /*dx */ ,
                                             int /*dy */ ,
                                             int /*dw */ ,
                                             int /*dh */ );
 
-extern _X_EXPORT void SendShapeNotify(WindowPtr /* pWin */ ,
+extern void SendShapeNotify(WindowPtr /* pWin */ ,
                                       int /* which */);
 
-extern _X_EXPORT RegionPtr CreateBoundingShape(WindowPtr /* pWin */ );
+extern RegionPtr CreateBoundingShape(WindowPtr /* pWin */ );
 
-extern _X_EXPORT RegionPtr CreateClipShape(WindowPtr /* pWin */ );
+extern RegionPtr CreateClipShape(WindowPtr /* pWin */ );
 
-extern _X_EXPORT void SetRootClip(ScreenPtr pScreen, int enable);
+extern void SetRootClip(ScreenPtr pScreen, int enable);
 
-extern _X_EXPORT VisualPtr WindowGetVisual(WindowPtr /*pWin*/);
+extern VisualPtr WindowGetVisual(WindowPtr /*pWin*/);
 #endif                          /* WINDOW_H */

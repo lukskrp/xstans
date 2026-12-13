@@ -47,7 +47,6 @@
 #include "dix/request_priv.h"
 #include "dix/screenint_priv.h"
 #include "miext/extinit_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "compositeext_intern.h"
 #include "compint.h"

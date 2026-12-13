@@ -48,7 +48,6 @@
 #include "include/extinit.h"
 #include "os/fmt.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "handlers.h"
 
 #include "inputstr.h"           /* DeviceIntPtr      */

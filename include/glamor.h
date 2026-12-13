@@ -34,9 +34,6 @@
 #include <gcstruct.h>
 #include <picturestr.h>
 #include <fb.h>
-#ifdef GLAMOR_FOR_XORG
-#include <xf86xv.h>
-#endif
 
 struct glamor_context;
 struct gbm_bo;
@@ -429,9 +426,5 @@ extern _X_EXPORT void glamor_validate_gc(GCPtr gc, unsigned long changes,
 extern _X_EXPORT void glamor_finish(ScreenPtr screen);
 #define HAS_GLAMOR_TEXT 1
 
-#ifdef GLAMOR_FOR_XORG
-extern _X_EXPORT XF86VideoAdaptorPtr glamor_xv_init(ScreenPtr pScreen,
-                                                    int num_texture_ports);
-#endif
 
 #endif                          /* GLAMOR_H */

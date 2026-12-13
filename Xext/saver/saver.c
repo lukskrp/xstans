@@ -47,9 +47,7 @@ in this Software without prior written authorization from the X Consortium.
 #include "os/osdep.h"
 #include "os/screensaver.h"
 #include "Xext/dpms/dpms_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "os.h"
 #include "windowstr.h"

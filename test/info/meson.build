@@ -12,7 +12,6 @@ if get_option('xvfb')
     testlist = [
         ['xdpyinfo', ['xdpyinfo', '-ext', 'all']],
         ['xrandr',   ['xrandr', '--verbose']],
-        ['xvinfo',   ['xvinfo']],
     ]
 
     # Only keep tools that are actually installed: simple-xinit execs the client

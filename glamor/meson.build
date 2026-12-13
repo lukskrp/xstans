@@ -41,10 +41,6 @@ srcs_glamor_ddxcomp_internal = [
 if build_glx
     srcs_glamor += 'glamor_glx_provider.c'
 endif
-if build_xv
-    srcs_glamor += 'glamor_xv.c'
-endif
-
 epoxy_dep = dependency('epoxy')
 
 glamor = static_library('glamor',

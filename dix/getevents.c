@@ -50,9 +50,7 @@
 #include "os/bug_priv.h"
 #include "os/probes_priv.h"
 #include "os/mathx_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "resource.h"
 #include "inputstr.h"

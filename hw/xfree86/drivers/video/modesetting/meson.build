@@ -1,5 +1,4 @@
 modesetting_srcs = [
-    'dri2.c',
     'driver.c',
     'drmmode_bo.c',
     'drmmode_display.c',

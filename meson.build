@@ -1,10 +1,10 @@
-project('xserver', 'c',
+project('xstans', 'c',
         default_options: [
             'buildtype=debugoptimized',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '25.2.0',
+        version: '0.1.0-dev',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-13'
@@ -75,11 +75,9 @@ endforeach
 add_project_arguments(common_wflags, language : 'c')
 
 libdrm_req = '>= 2.4.104'
-libselinux_req = '>= 2.0.86'
 xext_req = '>= 1.0.99.4'
 xproto_req = '>= 7.0.31'
 gbm_req = '>= 10.2'
-xf86dgaproto_req = '>= 2.0.99.1'
 xshmfence_req = '>= 1.1'
 
 x11_dep = dependency('x11')
@@ -96,16 +94,12 @@ xcmiscproto_dep = dependency('xcmiscproto', version: '>= 1.2.0', fallback: ['xor
 bigreqsproto_dep = dependency('bigreqsproto', version: '>= 1.1.0', fallback: ['xorgproto', 'ext_xorgproto'])
 presentproto_dep = dependency('presentproto', version: '>= 1.4', fallback: ['xorgproto', 'ext_xorgproto'])
 
-videoproto_dep = dependency('videoproto', fallback: ['xorgproto', 'ext_xorgproto'])
 compositeproto_dep = dependency('compositeproto', version: '>= 0.4', fallback: ['xorgproto', 'ext_xorgproto'])
 recordproto_dep = dependency('recordproto', version: '>= 1.13.99.1', fallback: ['xorgproto', 'ext_xorgproto'])
 scrnsaverproto_dep = dependency('scrnsaverproto', version: '>= 1.1', fallback: ['xorgproto', 'ext_xorgproto'])
 resourceproto_dep = dependency('resourceproto', version: '>= 1.2.0', fallback: ['xorgproto', 'ext_xorgproto'])
-xf86driproto_dep = dependency('xf86driproto', version: '>= 2.1.0', fallback: ['xorgproto', 'ext_xorgproto'], required: get_option('dri1') == 'true')
-dri2proto_dep = dependency('dri2proto', version: '>= 2.8', fallback: ['xorgproto', 'ext_xorgproto'], required: get_option('dri2') == 'true')
 dri3proto_dep = dependency('dri3proto', version: '>= 1.4', fallback: ['xorgproto', 'ext_xorgproto'], required: get_option('dri3') == 'true')
 xineramaproto_dep = dependency('xineramaproto', fallback: ['xorgproto', 'ext_xorgproto'])
-xf86vidmodeproto_dep = dependency('xf86vidmodeproto', version: '>= 2.2.99.1', fallback: ['xorgproto', 'ext_xorgproto'])
 xshmfence_dep = dependency('xshmfence', version: xshmfence_req, required: false)
 dpmsproto_dep = dependency('dpmsproto', version: '>= 1.2', required: get_option('dpms'))
 
@@ -206,11 +200,6 @@ endif
 
 if build_systemd_logind and build_seatd_libseat
     error('Support for systemd-logind and seatd-libseat are mutually exclusive: choose either.')
-endif
-
-with_dtrace = get_option('dtrace')
-if with_dtrace
-    dtrace = find_program('dtrace', required: true)
 endif
 
 if get_option('xorg') == 'auto'
@@ -369,15 +358,6 @@ else
     endif
 endif
 
-build_xdmcp = get_option('xdmcp')
-xdmcp_dep = dependency('xdmcp', required : build_xdmcp)
-
-has_xdm_auth = get_option('xdm-auth-1')
-
-if not xdmcp_dep.found()
-  has_xdm_auth = false
-endif
-
 build_glx = get_option('glx')
 if build_glx
     build_hashtable = true
@@ -399,18 +379,6 @@ endif
 
 libdrm_dep = dependency('libdrm', version: libdrm_req, required: false)
 
-if get_option('dri1') == 'auto'
-    build_dri1 = xf86driproto_dep.found() and libdrm_dep.found()
-else
-    build_dri1 = get_option('dri1') == 'true'
-endif
-
-if get_option('dri2') == 'auto'
-    build_dri2 = dri2proto_dep.found() and libdrm_dep.found()
-else
-    build_dri2 = get_option('dri2') == 'true'
-endif
-
 epoll_dep = []
 epoll_inc = ''
 
@@ -429,12 +397,12 @@ else
     endif
 endif
 
-libdrm_required = (build_dri1 or build_dri2 or build_dri3) and get_option('drm') == true
+libdrm_required = build_dri3 and get_option('drm') == true
 if not libdrm_dep.found() and libdrm_required
-    error('DRI requested, but LIBDRM not found')
+    error('DRI3 requested, but LIBDRM not found')
 endif
 
-build_modesetting = libdrm_dep.found() and dri2proto_dep.found() and build_gbm
+build_modesetting = libdrm_dep.found() and build_gbm
 
 build_dpms = get_option('dpms')
 
@@ -444,27 +412,7 @@ if build_res
     build_hashtable = true
 endif
 
-build_xinerama = get_option('xinerama')
-build_xsecurity = get_option('xcsecurity')
 build_namespace = get_option('namespace')
-
-build_xv = get_option('xv')
-build_xvmc = get_option('xvmc')
-if not build_xv
-    build_xvmc = false
-endif
-
-build_dga = false
-xf86dgaproto_dep = dependency('', required: false)
-if get_option('dga') == 'auto'
-    xf86dgaproto_dep = dependency('xf86dgaproto', version: xf86dgaproto_req, required: false)
-    if xf86dgaproto_dep.found()
-        build_dga = true
-    endif
-elif get_option('dga') == 'true'
-    xf86dgaproto_dep = dependency('xf86dgaproto', version: xf86dgaproto_req, required: true)
-    build_dga = true
-endif
 
 build_acpi = false
 if get_option('linux_acpi')
@@ -498,30 +446,23 @@ common_dep = [
     presentproto_dep,
     libsystemd_daemon_dep,
 
-    videoproto_dep,
     compositeproto_dep,
     recordproto_dep,
     scrnsaverproto_dep,
     resourceproto_dep,
-    xf86driproto_dep,
-    dri2proto_dep,
     dri3proto_dep,
     xineramaproto_dep,
-    xf86dgaproto_dep,
-    xf86vidmodeproto_dep,
     dpmsproto_dep,
 
     pixman_dep,
     libbsd_dep,
     xkbfile_dep,
     xfont2_dep,
-    xdmcp_dep,
 ]
 
 inc = include_directories(
     '.',
     'Xext',
-    'Xext/dri2',
     'fb',
     'glamor',
     'mi',
@@ -533,23 +474,6 @@ inc = include_directories(
     'include',
     epoll_inc,
 )
-
-build_xselinux = false
-if get_option('xselinux') != 'false'
-    dep_selinux = dependency('libselinux', version: libselinux_req,
-			     required: get_option('xselinux') == 'true')
-    dep_audit = dependency('audit', required: get_option('xselinux') == 'true')
-    if get_option('xselinux') == 'true'
-        build_xselinux = true
-    else
-        build_xselinux = dep_selinux.found() and dep_audit.found()
-    endif
-
-    if build_xselinux
-        common_dep += dep_selinux
-        common_dep += dep_audit
-    endif
-endif
 
 if get_option('libunwind')
     common_dep += dependency('libunwind', required: true)
@@ -642,29 +566,21 @@ if build_xserver
         libxserver_xext,
         libxserver_xcmisc,
         libxserver_sync,
-        libxserver_security,
         libxserver_miext_sync,
         libxserver_xfixes,
         libxserver_xi,
         libxserver_xkeyboard,
         libxserver_record,
         libxserver_os,
-        libxserver_dri2,
         libxserver_dri3,
-        libxserver_xinerama,
         libxserver_shm,
         libxserver_dpms,
-        libxserver_xv,
         libxserver_xtest,
         libxserver_shape,
         libxserver_saver,
         libxserver_bigreq,
         libxserver_geext
     ]
-
-    if build_xselinux
-        libxserver += libxserver_xselinux
-    endif
 
     if build_namespace
         subdir('Xext/namespace')

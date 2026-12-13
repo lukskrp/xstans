@@ -108,7 +108,6 @@ Equipment Corporation.
 #include "os/serverlock.h"
 #include "Xext/dpms/dpms_priv.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "scrnintstr.h"
 #include "os.h"
@@ -238,11 +237,6 @@ dix_main(int argc, char *argv[], char *envp[])
     }
 
     rootCursor = RefCursor(rootCursor);
-
-    /*
-     * Consolidate window and colourmap information for each screen
-     */
-    PanoramiXConsolidate();
 
     DIX_FOR_EACH_SCREEN({
         InitRootWindow(walkScreen->root);

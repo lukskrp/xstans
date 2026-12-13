@@ -41,9 +41,7 @@
 #include "include/misc.h"
 #include "miext/extinit_priv.h"
 #include "os/osdep.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "os.h"
 #include "dixstruct.h"

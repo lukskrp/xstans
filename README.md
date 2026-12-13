@@ -2,7 +2,7 @@
 
 **xstans** *(from Latin `exstans` — "to stand out")* is a modular, Linux-first display server hard-forked from [X11Libre/xserver](https://github.com/X11Libre/xserver) (commit `02176e3c`, tagged `fork-point/xlibre-2026-12`).
 
-> **Status: Experimental / Early Architecture Phase (`Phase 0` complete).**  
+> **Status: Experimental (`Phase 1` complete — `v0.1.0-dev`, −33.6% C/H LoC pruned; entering `Phase 2` modular decomposition).**  
 > `xstans` is being developed as a clean-break, modular successor display server in parallel with [TulsiOS](https://github.com/lukskrp/TulsiOS), which continues shipping production `xlibre-xserver` until `xstans` reaches desktop readiness.
 
 ---

@@ -35,8 +35,6 @@
 #include "miext/extinit_priv.h"
 #include "os/client_priv.h"
 #include "Xext/damage/damageext_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
 #include "Xext/xfixes/xfixes.h"
 

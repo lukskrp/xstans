@@ -62,7 +62,6 @@
 #include "xf86RandR12.h"
 #include "miscstruct.h"
 #include "dixstruct.h"
-#include "xf86xv.h"
 #include <xorg-config.h>
 #ifdef XSERVER_PLATFORM_BUS
 #include "xf86platformBus_priv.h"
@@ -783,7 +782,7 @@ ms_tearfree_do_flips(ScreenPtr pScreen)
         /* Skip if the last flip is still pending, a DRI client is flipping, or
          * there isn't any damage on the front buffer.
          */
-        if (trf->flip_seq || ms->drmmode.dri2_flipping ||
+        if (trf->flip_seq ||
             ms->drmmode.present_flipping ||
             RegionNil(&trf->buf[trf->back_idx ^ 1].dmg))
             continue;
@@ -1183,7 +1182,6 @@ load_glamor(ScrnInfoPtr pScrn)
     ms->glamor.set_drawable_modifiers_func = LoaderSymbolFromModule(mod, "glamor_set_drawable_modifiers_func");
     ms->glamor.shareable_fd_from_pixmap = LoaderSymbolFromModule(mod, "glamor_shareable_fd_from_pixmap");
     ms->glamor.supports_pixmap_import_export = LoaderSymbolFromModule(mod, "glamor_supports_pixmap_import_export");
-    ms->glamor.xv_init = LoaderSymbolFromModule(mod, "glamor_xv_init");
     ms->glamor.egl_get_driver_name = LoaderSymbolFromModule(mod, "glamor_egl_get_driver_name");
     ms->glamor.egl_flush_fence_fd = LoaderSymbolFromModule(mod, "glamor_egl_flush_fence_fd");
     ms->glamor.egl_syncobj_supported = LoaderSymbolFromModule(mod, "glamor_egl_syncobj_supported");
@@ -2328,11 +2326,6 @@ ScreenInit(ScreenPtr pScreen, int argc, char **argv)
 
 #ifdef GLAMOR
     if (ms->drmmode.glamor_gbm) {
-        if (!(ms->drmmode.dri2_enable = ms_dri2_screen_init(pScreen))) {
-            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                       "Failed to initialize the DRI2 extension.\n");
-        }
-
         /* enable reverse prime if we are a GPU screen, and accelerated, and not
          * i915, evdi or udl. i915 is happy scanning out from sysmem.
          * evdi and udl are virtual drivers scanning out from sysmem
@@ -2462,12 +2455,6 @@ CloseScreen(ScreenPtr pScreen)
 
     /* Clear mask of assigned crtc's in this generation */
     ms_ent->assigned_crtcs = 0;
-
-#ifdef GLAMOR
-    if (ms->drmmode.dri2_enable) {
-        ms_dri2_close_screen(pScreen);
-    }
-#endif
 
     ms_vblank_close_screen(pScreen);
 

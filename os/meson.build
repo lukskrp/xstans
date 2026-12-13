@@ -18,7 +18,6 @@ srcs_os = [
     'string.c',
     'transport.c',
     'utils.c',
-    'xdmauth.c',
     'xhostname.c',
     'xsha1.c',
     'xprintf.c',
@@ -58,10 +57,6 @@ if conf_data.get('HAVE_SIGACTION').to_int() != 0
     srcs_os += 'busfault.c'
 endif
 
-if build_xdmcp
-    srcs_os += 'xdmcp.c'
-endif
-
 os_dep = []
 os_c_args = []
 
@@ -84,7 +79,6 @@ libxserver_os = static_library('xserver_os',
     srcs_os,
     include_directories: inc,
     dependencies: [
-        dtrace_dep,
         common_dep,
         dl_dep,
         sha1_dep,

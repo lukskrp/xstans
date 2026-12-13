@@ -32,7 +32,6 @@
 #include "os/bug_priv.h"
 
 #include "glamor.h"
-#include "xvdix.h"
 
 #if XSYNC
 #include "misyncshm.h"
@@ -937,59 +936,6 @@ glamor_solid_boxes(DrawablePtr drawable,
                    BoxPtr box, int nbox, unsigned long fg_pixel);
 
 
-/* glamor_xv */
-typedef struct {
-    uint32_t transform_index;
-    uint32_t gamma;             /* gamma value x 1000 */
-    int brightness;
-    int saturation;
-    int hue;
-    int contrast;
-
-    DrawablePtr pDraw;
-    PixmapPtr pPixmap;
-    uint32_t src_pitch;
-    uint8_t *src_addr;
-    int src_w, src_h, dst_w, dst_h;
-    int src_x, src_y, drw_x, drw_y;
-    int w, h;
-    RegionRec clip;
-    PixmapPtr src_pix[3];       /* y, u, v for planar */
-    int src_pix_w, src_pix_h;
-    /* Port optimization */
-    int prev_fmt;
-    glamor_program xv_prog;
-} glamor_port_private;
-
-extern XvAttributeRec glamor_xv_attributes[];
-extern int glamor_xv_num_attributes;
-extern XvImageRec glamor_xv_images[];
-extern int glamor_xv_num_images;
-
-void glamor_xv_init_port(glamor_port_private *port_priv);
-void glamor_xv_stop_video(glamor_port_private *port_priv);
-void glamor_xv_free_port_data(glamor_port_private *port_priv);
-int glamor_xv_set_port_attribute(glamor_port_private *port_priv,
-                                 Atom attribute, INT32 value);
-int glamor_xv_get_port_attribute(glamor_port_private *port_priv,
-                                 Atom attribute, INT32 *value);
-int glamor_xv_query_image_attributes(int id,
-                                     unsigned short *w, unsigned short *h,
-                                     int *pitches, int *offsets);
-int glamor_xv_put_image(glamor_port_private *port_priv,
-                        DrawablePtr pDrawable,
-                        short src_x, short src_y,
-                        short drw_x, short drw_y,
-                        short src_w, short src_h,
-                        short drw_w, short drw_h,
-                        int id,
-                        unsigned char *buf,
-                        short width,
-                        short height,
-                        Bool sync,
-                        RegionPtr clipBoxes);
-void glamor_xv_core_init(ScreenPtr screen);
-void glamor_xv_render(glamor_port_private *port_priv, int id);
 
 Bool glamor_set_pixmap_texture(PixmapPtr pixmap, unsigned int tex);
 

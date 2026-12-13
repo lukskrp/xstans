@@ -125,9 +125,7 @@ Equipment Corporation.
 #include "os/osdep.h"
 #include "os/screensaver.h"
 #include "Xext/composite/compint.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "scrnintstr.h"
 #include "os.h"

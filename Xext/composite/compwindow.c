@@ -52,7 +52,6 @@
 #include "include/extinit.h"
 #include "os/osdep.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "compint.h"
 #include "compositeext_priv.h"

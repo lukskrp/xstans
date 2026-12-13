@@ -12,7 +12,6 @@ srcs_xorg_common = [
     'xf86AutoConfig.c',
     'xf86Option.c',
     'xf86Init.c',
-    'xf86VidMode.c',
     'xf86fbman.c',
     'xf86cmap.c',
     'xf86Helper.c',
@@ -29,14 +28,6 @@ srcs_xorg_common = [
 fallback_driver = get_option('fallback_input_driver')
 if fallback_driver == 'auto'
     fallback_driver = 'libinput'
-endif
-
-if build_dga
-    srcs_xorg_common += 'xf86DGA.c'
-endif
-
-if build_xv
-    srcs_xorg_common += ['xf86xv.c', 'xf86xvmc.c']
 endif
 
 if build_udev

@@ -16,9 +16,6 @@ srcs_randr = [
     'rrtransform.c',
 ]
 
-if build_xinerama
-    srcs_randr += 'rrxinerama.c'
-endif
 
 libxserver_randr = static_library('xserver_randr',
     srcs_randr,

@@ -28,8 +28,6 @@
 #include "dix/request_priv.h"
 #include "dix/rpcbuf_priv.h"
 #include "dix/window_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "Xext/render/picturestr_priv.h"
 
 #include "xfixesint.h"

@@ -85,8 +85,6 @@ Equipment Corporation.
 #include "include/extinit.h"
 #include "include/misc.h"
 #include "mi/mi_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "regionstr.h"

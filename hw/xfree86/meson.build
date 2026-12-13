@@ -24,15 +24,11 @@ endif
 # subdirs for convenience libraries statically linked into Xorg
 subdir('common')
 subdir('ddc')
-if build_dri1
-    subdir('dri')
-endif
 subdir('loader')
 subdir('modes')
 subdir('os-support')
 subdir('parser')
 subdir('ramdac')
-subdir('xext')
 subdir('xkb')
 
 srcs_xorg = [
@@ -52,14 +48,9 @@ xorg_link = [
     xorg_parser,
     xorg_ramdac,
     libxserver_fb,
-    libxserver_xext_vidmode,
     libxserver_main,
     libxserver_config,
 ]
-if build_dri1
-    xorg_link += xorg_dri
-endif
-
 linker_export_flags = '-Wl,--export-dynamic'
 
 xorg_deps = [
@@ -69,7 +60,6 @@ xorg_deps = [
     pciaccess_dep,
     sha1_dep,
     dependency('xau'),
-    xdmcp_dep,
     xfont2_dep,
     xshmfence_dep,
     config_dep,

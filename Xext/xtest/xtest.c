@@ -50,8 +50,6 @@
 #include "miext/extinit_priv.h"
 #include "os/client_priv.h"
 #include "os/osdep.h"
-#include "Xext/panoramiX/panoramiX.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "Xext/xinput/exglobals.h"
 
 #include "os.h"

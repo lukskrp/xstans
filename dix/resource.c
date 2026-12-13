@@ -131,9 +131,7 @@ Equipment Corporation.
 #include "include/misc.h"
 #include "os/osdep.h"
 #include "os/probes_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "os.h"
 #include "resource.h"

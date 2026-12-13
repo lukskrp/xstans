@@ -18,7 +18,6 @@
 #include "dix/screenint_priv.h"
 #include "dix/server_priv.h"
 #include "dix/window_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
 
 size_t ConnectionInfoSize = 0;

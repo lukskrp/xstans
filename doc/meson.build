@@ -36,4 +36,3 @@ if build_docs_devel
     endforeach
 endif
 
-subdir('dtrace')

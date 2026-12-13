@@ -13,12 +13,12 @@
 
 ---
 
-## Phase 1 — Surgical Linux-Only Pruning (`v0.1.0-dev`)
+## Phase 1 — Surgical Linux-Only Pruning (`v0.1.0-dev`) *(Complete)*
 *Goal: Cut ~31.2% C/H LoC (~34.2% total repo lines) before refactoring so every subsequent structural change operates on a lean Linux-only codebase.*
 - [x] **Wave 1A:** Removed `hw/xwin`, `hw/xquartz`, `hw/kdrive`, `hw/xnest`, `hw/xsixel`, `miext/rootless`, `Xext/pseudoramiX`, `config/wscons*`, non-Linux `os-support/{bsd,hurd,solaris,stub}`, Xephyr/Xsixel/OSX test scripts, and upstream multi-OS CI workflows (`-93,661` C/H lines / `-18.7%`, `-144,187` total lines / `-23.8%`; `c_std=gnu17` green, `14/14` tests PASS).
 - [x] **Wave 1B:** Removed `x86emu`, `int10`, `exa`, `vgahw`, `fbdevhw`, `i2c`, `ddc.c`, `utils`, `compat`, `shadowfb`, `xorg-wrapper.c`, `sdksyms.sh`, `abi/`, `hal`, `agp`, `legacy_nvidia_*`, `linux_apm`, `xf86-proc-vector-debug`, and `xorg-sdk` (keeping `hw/xfree86/ramdac/` hardware-cursor helpers for `modesetting` until Phase 2/3 `xstans-kms`) (`-43,730` C/H lines, `-46,346` total lines; cumulative `-137,391` C/H / `-27.4%`, `-190,533` total / `-31.5%`; `632/632` targets in `24 s`, `5/5` tests PASS).
-- [ ] **Wave 1C:** Remove `DRI1`, `DRI2`, `PanoramiX`/`Xinerama`, `pseudoramiX`, `Xv`/`XvMC`, `XSELinux`, `XC-SECURITY`, `DGA`, `VidMode`, `XDMCP`/`xdmauth`, `dtrace`, `listen_tcp`, and cross-endian byte-swapping paths.
-- [ ] Switch `meson.build` to `project('xstans', 'c', version: '0.1.0-dev', default_options: ['c_std=gnu17', 'warning_level=2'])` and add a reproducible `flake.nix` devShell (with `xkbcomp` & `xkeyboard-config` wired for green `meson test`).
+- [x] **Wave 1C:** Removed `DRI1`, `DRI2`, `glxdri2`, `PanoramiX`/`Xinerama` (+ `rrxinerama.c`), `Xv`/`XvMC` (+ `glamor_xv`/`glamor_xf86_xv`), `XSELinux`, `XC-SECURITY`, `DGA` (+ `xf86DiDGA.c`), `VidMode`, `XDMCP`/`xdmauth`, `dtrace`, and `listen_tcp` (`-31,215` C/H lines, `-32,287` total lines; Phase 1 cumulative: `-168,606` C/H / `-33.6%`, `-222,820` total / `-36.8%`; `605/605` targets in `22 s`, `5/5` `xstans:*` tests PASS). *(Cross-endian byte-swap dispatch table cleanup deferred cleanly to Phase 2 `xstans-compat-x11`.)*
+- [x] Rebranded `meson.build` to `project('xstans', 'c', version: '0.1.0-dev', default_options: ['c_std=gnu17', ...])` and added reproducible `flake.nix` devShell (`XSTANS_XKB_BIN`/`XSTANS_XKB_DIR` wired for green `meson test`).
 
 ---
 

@@ -41,9 +41,7 @@ in this Software without prior written authorization from The Open Group.
 #include "dix/window_priv.h"
 #include "include/misc.h"
 #include "miext/extinit_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "os.h"
 #include "windowstr.h"

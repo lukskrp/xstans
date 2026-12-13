@@ -29,8 +29,6 @@ cc.compiles('''
 ''',
     name: 'CLOCK_MONOTONIC') ? '1' : false)
 
-conf_data.set('XSERVER_DTRACE', with_dtrace ? '1' : false)
-
 if host_machine.endian() == 'little'
     conf_data.set('X_BYTE_ORDER', 'X_LITTLE_ENDIAN')
 else
@@ -120,7 +118,6 @@ conf_data.set('XORG_VERSION_CURRENT', release)
 conf_data.set_quoted('XLIBRE_VERSION_STRING', meson.project_version())
 conf_data.set_quoted('PACKAGE_VERSION_SUFFIX', version_suffix)
 
-conf_data.set('HASXDMAUTH', has_xdm_auth ? '1' : false)
 
 conf_data.set('HAVE_DLFCN_H', cc.has_header('dlfcn.h') ? '1' : false)
 conf_data.set('HAVE_EXECINFO_H', cc.has_header('execinfo.h') ? '1' : false)
@@ -183,7 +180,7 @@ conf_data.set('LOCK_SERVER', '1')
 conf_data.set('_XTYPEDEF_POINTER', '1')
 conf_data.set('_XITYPEDEF_POINTER', '1')
 
-conf_data.set('LISTEN_TCP', get_option('listen_tcp'))
+conf_data.set('LISTEN_TCP', false)
 conf_data.set('LISTEN_UNIX', get_option('listen_unix'))
 conf_data.set('LISTEN_LOCAL', get_option('listen_local'))
 
@@ -224,9 +221,7 @@ conf_data.set('COMPOSITE', '1')
 
 conf_data.set('DAMAGE', '1')
 conf_data.set('DBE', '1')
-conf_data.set('DGA', build_dga ? '1' : false)
 conf_data.set('DPMSExtension', build_dpms ? '1' : false)
-conf_data.set('DRI2', build_dri2 ? '1' : false)
 conf_data.set('DRI3', build_dri3 ? '1' : false)
 if build_glx
     if build_glx_dri
@@ -237,9 +232,6 @@ endif
 conf_data.set('MITSHM', build_mitshm ? '1' : false)
 conf_data.set('CONFIG_MITSHM', build_mitshm ? '1' : false)
 
-# for backwards compat with drivers, still setting the old PANORAMIX symbol
-conf_data.set('PANORAMIX', build_xinerama ? '1' : false)
-conf_data.set('XINERAMA', build_xinerama ? '1' : false)
 
 conf_data.set('PRESENT', '1')
 conf_data.set('RANDR', '1')
@@ -249,27 +241,16 @@ conf_data.set('SCREENSAVER', build_screensaver ? '1' : false)
 conf_data.set('SHAPE', '1')
 conf_data.set('XACE', '1')
 conf_data.set('XCMISC', '1')
-conf_data.set('XCSECURITY', build_xsecurity ? '1' : false)
 conf_data.set('CONFIG_NAMESPACE', build_namespace ? '1' : false)
-conf_data.set('XDMCP', build_xdmcp ? '1' : false)
-conf_data.set('XF86DRI', build_dri1 ? '1' : false)
-conf_data.set('XF86VIDMODE', 1)
 conf_data.set('XFIXES', '1')
-conf_data.set('XFreeXDGA', build_dga ? '1' : false)
-conf_data.set('XINERAMA', build_xinerama ? '1' : false)
 conf_data.set('XINPUT', '1')
 conf_data.set('XRECORD', '1')
-conf_data.set('XSELINUX', build_xselinux ? '1' : false)
 conf_data.set('XSYNC', '1')
 conf_data.set('XTEST', '1')
-conf_data.set('XV', build_xv ? '1' : false)
-conf_data.set('XvExtension', build_xv ? '1' : false)
-conf_data.set('XvMCExtension', build_xvmc ? '1' : false)
-
 # needed by several extensions
-build_registry_resource = (build_xselinux or build_res or build_namespace)
+build_registry_resource = (build_res or build_namespace)
 conf_data.set('X_REGISTRY_RESOURCE', build_registry_resource ? '1' : false)
-build_registry_request = (build_xselinux or build_xsecurity or with_dtrace or build_namespace)
+build_registry_request = build_namespace
 conf_data.set('X_REGISTRY_REQUEST', build_registry_request ? '1' : false)
 
 conf_data.set('HAVE_SHA1_IN_' + sha1.to_upper(), '1', description: 'Use @0@ SHA1 functions'.format(sha1))
@@ -344,14 +325,5 @@ xorg_data.set('HAVE_SYS_KD_H', cc.has_header('sys/kd.h') ? '1' : false)
 xorg_data.set('HAVE_SYS_VT_H', cc.has_header('sys/vt.h') ? '1' : false)
 xorg_data.set('HAVE_MODESETTING_DRIVER', build_modesetting ? '1' : false)
 
-dtrace_hdr = []
-dtrace_tmpl = files('Xserver.d')
-if with_dtrace
-    dtrace_header = generator(dtrace,
-        output: '@BASENAME@-dtrace.h',
-        arguments: ['-h', '-s', '@INPUT@', '-o', '@OUTPUT@']
-    )
 
-    dtrace_hdr += dtrace_header.process(dtrace_tmpl)
-endif
 

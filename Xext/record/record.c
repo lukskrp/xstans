@@ -51,8 +51,6 @@ and Jim Haggerty of Metheus.
 #include "os/io_priv.h"
 #include "os/mathx_priv.h"
 #include "os/osdep.h"
-#include "Xext/panoramiX/panoramiX.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "dixstruct.h"
 #include "extnsionst.h"

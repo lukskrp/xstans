@@ -28,14 +28,9 @@ srcs_glx = [
     'xfont.c',
 ]
 
-srcs_glxdri2 = []
 if build_glx_dri
     srcs_glx += 'glx_dri/glxdriswrast.c'
     srcs_glx += 'glx_dri/glxdricommon.c'
-
-    if build_dri2 or build_dri3
-        srcs_glxdri2 = files('glx_dri/glxdri2.c')
-    endif
 endif
 
 libxserver_glx = []

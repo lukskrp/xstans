@@ -56,9 +56,7 @@ SOFTWARE.
 #include "dix/window_priv.h"
 #include "include/extinit.h"
 #include "os/mathx_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 
 #include "windowstr.h"
 #include "propertyst.h"

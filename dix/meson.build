@@ -51,22 +51,10 @@ atom_generator = generator(
 
 builtinatoms_src = atom_generator.process('BuiltInAtoms')
 
-dtrace_src = []
-if with_dtrace
-    dtrace_object = generator(dtrace,
-        output: '@BASENAME@.o',
-        arguments: ['-G', '-s', '@INPUT@', '-o', '@OUTPUT@']
-    )
-
-    dtrace_src += dtrace_object.process(dtrace_tmpl)
-endif
-
-dtrace_dep = declare_dependency(sources: [dtrace_src, dtrace_hdr])
-
 libxserver_dix = static_library('xserver_dix',
     [ srcs_dix, builtinatoms_src ],
     include_directories: inc,
-    dependencies: [ dtrace_dep, common_dep, ]
+    dependencies: [ common_dep, ]
 )
 
 libxserver_main = static_library('xserver_main',

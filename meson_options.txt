@@ -21,8 +21,6 @@ option('glx_dri', type: 'combo', choices: ['true', 'false', 'auto'], value: 'aut
         description: 'Build the dri-based glx backends. Default: true')
 
 option('glx', type: 'boolean', value: true)
-option('xdmcp', type: 'boolean', value: true)
-option('xdm-auth-1', type: 'boolean', value: true)
 option('ipv6', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto')
 option('input_thread', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto')
 
@@ -37,11 +35,6 @@ option('xkb_default_options', type: 'string')
 
 option('fallback_input_driver', type: 'string', value: 'auto')
 
-option('dtrace', type: 'boolean', value: false,
-       description: 'Enable dtrace hooks')
-
-option('listen_tcp', type: 'boolean', value: false,
-       description: 'Listen on TCP by default')
 option('listen_unix', type: 'boolean', value: true,
        description: 'Listen on Unix by default')
 option('listen_local', type: 'boolean', value: true,
@@ -67,20 +60,8 @@ option('screensaver', type: 'boolean', value: true,
        description: 'ScreenSaver extension')
 option('xres', type: 'boolean', value: true,
        description: 'XRes extension')
-option('xselinux', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'XSELINUX extension')
 option('namespace', type: 'boolean', value: true,
        description: 'Container/namespace extension')
-option('xinerama', type: 'boolean', value: true,
-       description: 'Xinerama extension')
-option('xcsecurity', type: 'boolean', value: false,
-       description: 'Security extension')
-option('xv', type: 'boolean', value: true,
-       description: 'Xv extension')
-option('xvmc', type: 'boolean', value: false,
-       description: 'XvMC extension')
-option('dga', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
-       description: 'DGA extension')
 option('linux_acpi', type: 'boolean', value: true,
        description: 'ACPI support on Linux')
 option('mitshm', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
@@ -90,8 +71,6 @@ option('sha1', type: 'combo', choices: ['libc', 'libmd', 'libsha1', 'libnettle',
 option('tests', type: 'boolean', value: true,
        description: 'Build tests for the X server on platforms that support it')
 
-option('dri1', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto', description: 'Build DRI1 extension (default: auto)')
-option('dri2', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto', description: 'Build DRI2 extension (default: auto)')
 option('dri3', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto', description: 'Build DRI3 extension (default: auto)')
 option('drm', type: 'boolean', value: true,
         description: 'Build Xorg with libdrm support')

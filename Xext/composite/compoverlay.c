@@ -48,7 +48,6 @@
 
 #include "dix/window_priv.h"
 #include "include/extinit.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
 
 #include "compositeext_intern.h"

@@ -142,9 +142,7 @@ Equipment Corporation.
 #include "os/io_priv.h"
 #include "os/log_priv.h"
 #include "os/probes_priv.h"
-#include "Xext/panoramiX/panoramiX.h"
 #include "Xext/panoramiX/panoramiX_priv.h"
-#include "Xext/panoramiX/panoramiXsrv.h"
 #include "Xext/xinput/exglobals.h"
 #include "Xext/xkeyboard/xkbsrv_priv.h"
 

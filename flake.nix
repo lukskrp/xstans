@@ -13,7 +13,7 @@
       packages = forAllSystems (pkgs: rec {
         xstans = pkgs.stdenv.mkDerivation {
           pname = "xstans";
-          version = "0.7.0-dev";
+          version = "0.7.0";
 
           src = self;
 
@@ -62,6 +62,7 @@
             mesa-gl-headers
             openssl
             pixman
+            python3
             systemdLibs
             udev
             xorgproto

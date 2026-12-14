@@ -66,7 +66,6 @@
 #include "xstans/output.h"
 #include "xstans/server.h"
 
-static void drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode);
 
 static Bool drmmode_xf86crtc_resize(ScrnInfoPtr scrn, int width, int height);
 static PixmapPtr drmmode_create_pixmap_header(ScreenPtr pScreen, int width, int height,
@@ -5295,7 +5294,7 @@ drmmode_xstans_commit_vrr(xstans_output_t *xout, bool enabled, void *driver_priv
     return true;
 }
 
-static void
+void
 drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
 {
     if (!pScrn || !drmmode)
@@ -5380,6 +5379,24 @@ drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
                 drmModeFreePlane(kplane);
             }
             drmModeFreePlaneResources(pres);
+        }
+    }
+
+    /* Remove any fallback VIRTUAL-* placeholders created before DRM sync */
+    if (config->num_output > 0) {
+        size_t n_existing = xstans_server_output_count(srv);
+        uint32_t stale_ids[XSTANS_MAX_OUTPUTS];
+        size_t n_stale = 0;
+        for (size_t ei = 0; ei < n_existing && n_stale < XSTANS_MAX_OUTPUTS; ei++) {
+            const xstans_output_t *eo = xstans_server_output_at(srv, ei);
+            if (eo && eo->gpu_id == gpu_id && strncmp(eo->name, "VIRTUAL-", 8) == 0)
+                stale_ids[n_stale++] = eo->id;
+        }
+        if (n_stale > 0 && n_stale == n_existing) {
+            xstans_server_clear_outputs(srv);
+        } else {
+            for (size_t si = 0; si < n_stale; si++)
+                xstans_server_remove_output(srv, stale_ids[si]);
         }
     }
 

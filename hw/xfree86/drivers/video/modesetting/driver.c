@@ -1853,6 +1853,7 @@ modesetCreateScreenResources(ScreenPtr pScreen)
         return FALSE;
 
     drmmode_uevent_init(pScrn, &ms->drmmode);
+    drmmode_sync_xstans_topology(pScrn, &ms->drmmode);
     xstans_kms_present_init(pScreen, ms);
 
     if (!ms->drmmode.glamor_gbm) {

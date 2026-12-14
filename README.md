@@ -2,7 +2,7 @@
 
 **xstans** *(from Latin `exstans` — "to stand out")* is a modular, Linux-first display server hard-forked from [X11Libre/xserver](https://github.com/X11Libre/xserver) (commit `02176e3c`, tagged `fork-point/xlibre-2026-12`).
 
-> **Status: `v0.5.0` shipped & evaluated in TulsiOS KVM VMs (`dwm` + `Ocimum Desktop` + `GTK3-O`); entering `Phase 6` (`v0.6.0-dev` — server-owned scene/presentation model, real DRM/RandR output topology, and global atomic plane allocator).**  
+> **Status: `v0.7.0` shipped — Native Scene Compositor (`-compositor native|external`), `XSTANS-SURFACE` v2.0, Glamor `RGBA16F` + 10-bit/FP16 HDR scanout, live `DRM_MODE_ATOMIC_TEST_ONLY` plane allocation, and `dwm` native-mode KVM evaluation complete.**  
 > `xstans` coexists side-by-side with `xlibre-xserver` (`0` file collisions) in [tulsipkgs](https://github.com/lukskrp/tulsipkgs) and [TulsiOS](https://github.com/lukskrp/TulsiOS) via `tulsi.display.server = "xstans"`.
 
 ---
@@ -18,7 +18,7 @@ Modern Linux graphics is caught between two structural extremes:
 
 ---
 
-## Architectural Highlights (`v0.5.0` Shipped → `v0.6.0-dev`)
+## Architectural Highlights (`v0.7.0` Shipped)
 
 1. **Full Git History, Clean ABI Break:** Preserves upstream git history (`fork-point/xlibre-2026-12`) while eliminating `1,418 → 0` dynamically exported internal symbols, `77 → 0` mutable `ProcVector` tables, `11 → 0` loadable DDX `.so` modules, and `−36.9%` C/H lines.
 2. **Linux-Only Hardware Stack:** Built-in DRM/KMS `modesetting` + `glamor_egl`, built-in native `libinput`, `libdisplay-info` EDID/DisplayID/HDR/VRR parsing, Atomic KMS + VRR `auto`, explicit-sync pageflip state machine, RGBA16F HDR/WCG color pipeline, and `XSTANS-DISPLAY` v1.0 (`1/120` fractional scaling + HDR metadata).
@@ -33,8 +33,10 @@ Modern Linux graphics is caught between two structural extremes:
 - [`docs/adr/005-compositor-and-presentation-ownership.md`](docs/adr/005-compositor-and-presentation-ownership.md) — ADR-005: Native vs. Legacy External compositor ownership & WM boundaries.
 - [`docs/adr/006-window-surface-buffer-scene-output-model.md`](docs/adr/006-window-surface-buffer-scene-output-model.md) — ADR-006: `window` → `surface` → `buffer` → `scene_node` → `output` → `gpu/crtc/plane` lifecycle.
 - [`docs/CAPABILITY_BUS.md`](docs/CAPABILITY_BUS.md) — `XSTANS-CAP` v1.0 wire protocol, capability taxonomy, and `XSTANS_CAP_ASK` delegation.
+- [`docs/SURFACE_PROTOCOL_V2.md`](docs/SURFACE_PROTOCOL_V2.md) — Narrow `XSTANS-SURFACE` v2.0 wire protocol (viewports, presentation hints, HDR metadata, and scanout feedback).
+- [`docs/BENCHMARKS_V07.md`](docs/BENCHMARKS_V07.md) — Measured `v0.7.0` `-compositor external` vs. `-compositor native` benchmarks and TulsiOS `dwm` KVM evaluation.
 - [`docs/BENCHMARKS_V05.md`](docs/BENCHMARKS_V05.md) — Measured `v0.5.0` head-to-head benchmarks against `xlibre-xserver` and TulsiOS KVM VM results.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Completed Phases 0–5 and Phase 6+ trajectory.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Completed Phases 0–7 (`v0.7.0`) and Phase 8+ trajectory.
 - [`docs/XLIBRE_ANALYSIS.md`](docs/XLIBRE_ANALYSIS.md) & [`docs/PRUNING_AUDIT.md`](docs/PRUNING_AUDIT.md) — Fork-point audit and Phase 1 pruning manifest.
 
 ---

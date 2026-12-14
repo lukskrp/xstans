@@ -23,6 +23,6 @@ xstans_modesetting = static_library(
 
 install_man(configure_file(
     input: 'modesetting.man',
-    output: 'modesetting.4',
+    output: get_option('xorg_compat_symlink') ? 'modesetting.4' : 'xstans-modesetting.4',
     configuration: manpage_config,
 ))

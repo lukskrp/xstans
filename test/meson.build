@@ -291,6 +291,11 @@ if build_xorg
                  '/tmp/xstans-cap-test-delegate.sock',
              ],
         )
+
+        test('xstans-ctl-smoke',
+             simple_xinit,
+             args: [xstans_ctl, 'cap-status', '--', xvfb_server],
+        )
     endif
 
     python3_prog = find_program('python3')

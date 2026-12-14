@@ -8,6 +8,6 @@ xstans_inputtest = static_library(
 
 install_man(configure_file(
     input: 'inputtestdrv.man',
-    output: 'inputtestdrv.4',
+    output: get_option('xorg_compat_symlink') ? 'inputtestdrv.4' : 'xstans-inputtestdrv.4',
     configuration: manpage_config,
 ))

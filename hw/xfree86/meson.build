@@ -142,19 +142,19 @@ endif
 
 install_man(configure_file(
     input: 'man/Xorg.man',
-    output: 'Xorg.1',
+    output: get_option('xorg_compat_symlink') ? 'Xorg.1' : 'xstans.1',
     configuration: manpage_config,
 ))
 
 install_man(configure_file(
     input: 'man/xorg.conf.man',
-    output: 'xorg.conf.5',
+    output: get_option('xorg_compat_symlink') ? 'xorg.conf.5' : 'xstans.conf.5',
     configuration: manpage_config,
 ))
 
 install_man(configure_file(
     input: 'man/xorg.conf.d.man',
-    output: 'xorg.conf.d.5',
+    output: get_option('xorg_compat_symlink') ? 'xorg.conf.d.5' : 'xstans.conf.d.5',
     configuration: manpage_config,
 ))
 

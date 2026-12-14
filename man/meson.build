@@ -32,6 +32,6 @@ manpage_config.set('default_font_path', default_font_path.replace(',', ',\\:'))
 
 install_man(configure_file(
     input: 'Xserver.man',
-    output: 'Xserver.1',
+    output: get_option('xorg_compat_symlink') ? 'Xserver.1' : 'xstans-server.1',
     configuration: manpage_config,
 ))

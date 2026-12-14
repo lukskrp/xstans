@@ -4,7 +4,7 @@ project('xstans', 'c',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '0.4.0-dev',
+        version: '0.5.0-dev',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-13'
@@ -486,7 +486,7 @@ xstans_public_inc = include_directories('include')
 
 serverconfigdir = get_option('serverconfigdir')
 if serverconfigdir == ''
-    serverconfigdir = join_paths(get_option('prefix'), get_option('libdir'), 'xorg')
+    serverconfigdir = join_paths(get_option('prefix'), get_option('libdir'), get_option('xorg_compat_symlink') ? 'xorg' : 'xstans')
 endif
 
 subdir('man')
@@ -662,6 +662,43 @@ if build_xorg
     subdir('xstans/input')
 endif
 subdir('hw')
+subdir('tools')
+
+# Install public pure-C17 headers, example policy, and pkg-config metadata
+install_headers(
+    'include/xstans/cap.h',
+    'include/xstans/cap_client.h',
+    'include/xstans/cap_proto.h',
+    'include/xstans/client.h',
+    'include/xstans/color.h',
+    'include/xstans/display_client.h',
+    'include/xstans/edid.h',
+    'include/xstans/output.h',
+    'include/xstans/pageflip.h',
+    'include/xstans/proto.h',
+    'include/xstans/server.h',
+    'include/xstans/surface.h',
+    subdir: 'xstans',
+)
+
+install_data(
+    'docs/cap-policy.conf.example',
+    install_dir: join_paths(get_option('datadir'), 'xstans'),
+)
+
+pkg = import('pkgconfig')
+pkg.generate(
+    name: 'xstans',
+    filebase: 'xstans',
+    version: meson.project_version(),
+    description: 'xstans modular Linux display server public C17 protocol & capability headers',
+    variables: [
+        'bindir=${prefix}/' + get_option('bindir'),
+        'cap_abi_version=2',
+        'display_protocol=1.0',
+        'cap_protocol=1.0',
+    ],
+)
 
 if (get_option('tests') and build_xserver)
     subdir('test')

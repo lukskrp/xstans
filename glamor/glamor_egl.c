@@ -32,6 +32,7 @@
 #include <assert.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <errno.h>
@@ -1734,6 +1735,61 @@ glamor_egl_flush_fence_fd(ScreenPtr screen)
     eglDestroySyncKHR(glamor_egl->display, sync);
 
     return fd;
+}
+
+Bool
+glamor_egl_wait_fence_fd(ScreenPtr screen, int fence_fd)
+{
+    if (fence_fd < 0)
+        return TRUE;
+
+    if (screen) {
+        glamor_egl_priv_t *glamor_egl = glamor_egl_get_screen_private(screen);
+        if (glamor_egl &&
+            glamor_egl->has_native_fence_sync &&
+            epoxy_has_egl_extension(glamor_egl->display, "EGL_KHR_wait_sync")) {
+            int dup_fd = dup(fence_fd);
+            if (dup_fd >= 0) {
+                const EGLint attribs[] = {
+                    EGL_SYNC_NATIVE_FENCE_FD_ANDROID, dup_fd,
+                    EGL_NONE
+                };
+                glamor_make_current(glamor_get_screen_private(screen));
+                EGLSyncKHR sync = eglCreateSyncKHR(glamor_egl->display,
+                                                   EGL_SYNC_NATIVE_FENCE_ANDROID,
+                                                   attribs);
+                if (sync != EGL_NO_SYNC_KHR) {
+                    /* EGL owns dup_fd once eglCreateSyncKHR succeeds. */
+                    EGLint rc = eglWaitSyncKHR(glamor_egl->display, sync, 0);
+                    eglDestroySyncKHR(glamor_egl->display, sync);
+                    if (rc == EGL_TRUE)
+                        return TRUE;
+                } else {
+                    close(dup_fd);
+                }
+            }
+        }
+    }
+
+    struct pollfd pfd = { .fd = fence_fd, .events = POLLIN };
+    int pr;
+    do {
+        pr = poll(&pfd, 1, 100);
+    } while (pr < 0 && errno == EINTR);
+    return pr >= 0;
+}
+
+int
+glamor_egl_flush_fence_fd_direct(ScreenPtr screen)
+{
+    if (!screen)
+        return -1;
+
+    glamor_egl_priv_t *glamor_egl = glamor_egl_get_screen_private(screen);
+    if (!glamor_egl || !glamor_egl->has_native_fence_sync)
+        return -1;
+
+    return glamor_egl_flush_fence_fd(screen);
 }
 
 Bool

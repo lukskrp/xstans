@@ -78,9 +78,12 @@ valid_color_enums(uint8_t primaries, uint8_t transfer, uint8_t tonemap)
            tonemap <= XSTANS_TONEMAP_BT2390;
 }
 
-static xstans_surface_t *
-ensure_surface_for_window(WindowPtr pWin, ClientPtr client)
+xstans_surface_t *
+xstans_surface_ensure_for_window(WindowPtr pWin, ClientPtr client)
 {
+    if (!pWin || !dixPrivateKeyRegistered(xstansSurfaceExtWinKey))
+        return NULL;
+
     xstans_server_t *srv = xstans_server_default();
     xstans_scene_t *scene = xstans_server_scene(srv);
     xstans_scene_node_t *node =
@@ -93,10 +96,13 @@ ensure_surface_for_window(WindowPtr pWin, ClientPtr client)
 
     xstans_surface_ext_priv_t *priv =
         dixLookupPrivate(&pWin->devPrivates, xstansSurfaceExtWinKey);
+    if (!priv)
+        return NULL;
+
     if (!priv->configured) {
         xstans_surface_init(&priv->owned_surface,
                             (uint64_t) pWin->drawable.id,
-                            (uint32_t) client->index);
+                            client ? (uint32_t) client->index : 0u);
         priv->owned_surface.x11_window_id = (uint32_t) pWin->drawable.id;
         xstans_surface_set_geometry(&priv->owned_surface,
                                     pWin->drawable.x, pWin->drawable.y,
@@ -110,6 +116,39 @@ ensure_surface_for_window(WindowPtr pWin, ClientPtr client)
         xstans_scene_node_attach_surface(node, &priv->owned_surface);
 
     return &priv->owned_surface;
+}
+
+void
+xstans_surface_on_window_destroy(WindowPtr pWin)
+{
+    if (!pWin)
+        return;
+
+    xstans_server_t *srv = xstans_server_default();
+    xstans_scene_t *scene = xstans_server_scene(srv);
+    if (scene && pWin->drawable.id != None) {
+        xstans_scene_node_t *node =
+            xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id);
+        if (node && node->surface) {
+            xstans_surface_fini(node->surface);
+            node->surface = NULL;
+        }
+    }
+
+    if (dixPrivateKeyRegistered(xstansSurfaceExtWinKey)) {
+        xstans_surface_ext_priv_t *priv =
+            dixLookupPrivate(&pWin->devPrivates, xstansSurfaceExtWinKey);
+        if (priv && priv->configured) {
+            xstans_surface_fini(&priv->owned_surface);
+            priv->configured = false;
+        }
+    }
+}
+
+static xstans_surface_t *
+ensure_surface_for_window(WindowPtr pWin, ClientPtr client)
+{
+    return xstans_surface_ensure_for_window(pWin, client);
 }
 
 static xstans_surface_feedback_sub_t *

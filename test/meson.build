@@ -219,7 +219,7 @@ if build_xorg
     scene_object_unit = executable('scene-object-unit',
          'scene-object-unit.c',
          include_directories: xstans_public_inc,
-         link_with: xstans_core_ctx,
+         link_with: [xstans_core_ctx, xstans_kms_edid],
     )
 
     test('scene-object-unit', scene_object_unit)
@@ -380,6 +380,24 @@ if build_xorg
              simple_xinit,
              args: [
                  compositor_live_unit,
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'native',
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'surface-proto-policy.conf'),
+             ],
+             suite: 'xstans',
+        )
+
+        present_buffer_unit = executable('present-buffer-unit',
+             'present-buffer-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('present-buffer',
+             simple_xinit,
+             args: [
+                 present_buffer_unit,
                  '--',
                  xvfb_server,
                  '-compositor', 'native',

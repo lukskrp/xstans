@@ -410,6 +410,17 @@ extern const char *glamor_egl_get_driver_name(ScreenPtr screen);
  */
 extern int glamor_egl_flush_fence_fd(ScreenPtr screen);
 
+/* Insert a non-blocking GPU-side wait for a sync_file fd into glamor's EGL
+ * command stream (EGL_ANDROID_native_fence_sync + EGL_KHR_wait_sync), falling
+ * back to poll(100ms) when unsupported. Caller retains ownership of fence_fd.
+ */
+extern Bool glamor_egl_wait_fence_fd(ScreenPtr screen, int fence_fd);
+
+/* Null-safe wrapper over glamor_egl_flush_fence_fd() for xstans native scene
+ * passes; returns caller-owned sync_file fd or -1 if unsupported.
+ */
+extern int glamor_egl_flush_fence_fd_direct(ScreenPtr screen);
+
 /* TRUE if glamor's DRI3 imports timeline sync objects on this screen
  * (DRI3 1.4). Probes the kernel once per screen and logs the result.
  */

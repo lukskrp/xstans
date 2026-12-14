@@ -24,6 +24,10 @@
 #include <unistd.h>
 
 #include "Xext/present/present_priv.h"
+#include "Xext/xstans_surface/xstans_surface_priv.h"
+#include "xstans/buffer.h"
+#include "xstans/server.h"
+#include "xstans/surface_proto.h"
 
 #ifdef DRI3
 #include <sys/eventfd.h>
@@ -82,25 +86,45 @@ present_execute_wait(present_vblank_ptr vblank, uint64_t crtc_msc)
     }
 
 #ifdef DRI3
-    /* Defer execution of explicitly synchronized presents until the
-     * acquire point has signalled.
+    /* In -compositor native zero-copy mode, wait only until the acquire
+     * syncobj fence is submitted (GPU-side eglWaitSyncKHR / KMS IN_FENCE_FD
+     * handles completion with zero CPU stall). Otherwise wait until signaled.
      */
-    if (vblank->acquire_syncobj &&
-        !vblank->acquire_syncobj->is_signaled(vblank->acquire_syncobj,
-                                              vblank->acquire_point)) {
-        vblank->efd = eventfd(0, EFD_CLOEXEC);
-        if (vblank->efd < 0) {
-            /* Check the acquire point again at the next MSC */
-            if (screen_priv->queue_vblank(screen, window, vblank->crtc,
-                                          vblank->event_id, crtc_msc + 1) == Success)
-                return TRUE;
-            return FALSE;
+    if (vblank->acquire_syncobj) {
+        bool native_gpu_sync =
+            (xstans_server_compositor_mode(xstans_server_default()) == XSTANS_COMPOSITOR_MODE_NATIVE) &&
+            vblank->acquire_syncobj->has_fence != NULL &&
+            vblank->acquire_syncobj->submitted_eventfd != NULL &&
+            xstans_surface_can_zero_copy_present(window, vblank->pixmap,
+                                                 vblank->update == NULL,
+                                                 vblank->x_off, vblank->y_off);
+
+        Bool ready = native_gpu_sync
+            ? vblank->acquire_syncobj->has_fence(vblank->acquire_syncobj,
+                                                 vblank->acquire_point)
+            : vblank->acquire_syncobj->is_signaled(vblank->acquire_syncobj,
+                                                   vblank->acquire_point);
+        if (!ready) {
+            vblank->efd = eventfd(0, EFD_CLOEXEC);
+            if (vblank->efd < 0) {
+                /* Check the acquire point again at the next MSC */
+                if (screen_priv->queue_vblank(screen, window, vblank->crtc,
+                                              vblank->event_id, crtc_msc + 1) == Success)
+                    return TRUE;
+                return FALSE;
+            }
+            SetNotifyFd(vblank->efd, present_syncobj_triggered, X_NOTIFY_READ, vblank);
+            if (native_gpu_sync) {
+                vblank->acquire_syncobj->submitted_eventfd(vblank->acquire_syncobj,
+                                                           vblank->acquire_point,
+                                                           vblank->efd);
+            } else {
+                vblank->acquire_syncobj->signaled_eventfd(vblank->acquire_syncobj,
+                                                          vblank->acquire_point,
+                                                          vblank->efd);
+            }
+            return TRUE;
         }
-        SetNotifyFd(vblank->efd, present_syncobj_triggered, X_NOTIFY_READ, vblank);
-        vblank->acquire_syncobj->signaled_eventfd(vblank->acquire_syncobj,
-                                                  vblank->acquire_point,
-                                                  vblank->efd);
-        return TRUE;
     }
 #endif /* DRI3 */
 
@@ -123,6 +147,63 @@ present_execute_copy(present_vblank_ptr vblank, uint64_t crtc_msc)
                                              vblank->exec_msc)) {
         vblank->queued = TRUE;
         return;
+    }
+
+    if (xstans_server_compositor_mode(xstans_server_default()) == XSTANS_COMPOSITOR_MODE_NATIVE) {
+        bool zero_copy = false;
+        xstans_buffer_t *attached_buf = NULL;
+        struct dri3_syncobj *acq_sync = NULL;
+        struct dri3_syncobj *rel_sync = NULL;
+        uint64_t acq_pt = 0;
+        uint64_t rel_pt = 0;
+#ifdef DRI3
+        acq_sync = vblank->acquire_syncobj;
+        acq_pt = vblank->acquire_point;
+        rel_sync = vblank->release_syncobj;
+        rel_pt = vblank->release_point;
+#endif
+        if (xstans_surface_attach_present_pixmap(window,
+                                                 vblank->pixmap,
+                                                 vblank->update == NULL,
+                                                 vblank->x_off,
+                                                 vblank->y_off,
+                                                 vblank->serial,
+                                                 &vblank->idle_fence,
+                                                 acq_sync,
+                                                 acq_pt,
+                                                 rel_sync,
+                                                 rel_pt,
+                                                 &zero_copy,
+                                                 &attached_buf)) {
+            if (zero_copy) {
+                /* Native Glamor compositor samples buf->x11_pixmap_id directly
+                 * and signals release_syncobj / idle_fence after GPU/KMS pass. */
+                xstans_buffer_unref(attached_buf);
+                return;
+            }
+
+            /* Software fb / headless / partial update fallback: copy into window
+             * backing pixmap and signal buffer release immediately after flush. */
+            present_copy_region(&window->drawable, vblank->pixmap, vblank->update,
+                                vblank->x_off, vblank->y_off);
+            vblank->update = NULL;
+#ifdef DRI3
+            if (vblank->release_syncobj) {
+                int fence_fd = screen_priv->flush_fenced(window);
+                if (fence_fd >= 0)
+                    xstans_buffer_attach_release_fence(attached_buf, fence_fd);
+                xstans_buffer_signal_release(attached_buf);
+            } else
+#endif /* DRI3 */
+            {
+                screen_priv->flush(window);
+                xstans_buffer_signal_release(attached_buf);
+                present_pixmap_idle(vblank->pixmap, vblank->window,
+                                    vblank->serial, vblank->idle_fence);
+            }
+            xstans_buffer_unref(attached_buf);
+            return;
+        }
     }
 
     present_copy_region(&window->drawable, vblank->pixmap, vblank->update, vblank->x_off, vblank->y_off);

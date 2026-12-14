@@ -4,7 +4,7 @@ project('xstans', 'c',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '0.8.0',
+        version: '0.9.0-dev',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-14'
@@ -617,6 +617,7 @@ if build_xserver
     endif
     xstans_compat_x11_deps = [
         common_dep,
+        libdrm_dep,
         xshmfence_dep,
         dl_dep,
         xstans_cap_dep,

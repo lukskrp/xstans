@@ -119,6 +119,7 @@ Equipment Corporation.
 #include "xstans/surface_proto.h"
 #include "xstans/input_proto.h"
 #include "Xext/xstans_input/xstans_input_priv.h"
+#include "Xext/xstans_surface/xstans_surface_priv.h"
 #include "xstans/server.h"
 #include "dix/selection_priv.h"
 #include "dix/screenint_priv.h"
@@ -1068,6 +1069,8 @@ FreeWindowResources(WindowPtr pWin)
         dixDestroyPixmap(pWin->background.pixmap, 0);
 
     DeleteAllWindowProperties(pWin);
+
+    xstans_surface_on_window_destroy(pWin);
 
     /* We SHOULD check for an error value here XXX */
     dixScreenRaiseWindowDestroy(pWin);

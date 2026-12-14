@@ -24,9 +24,11 @@
 #include "dix/property_priv.h"
 #include "propertyst.h"
 #include "windowstr.h"
+#include "glamor.h"
 #include "glamor_priv.h"
 #include "glamor_color.h"
 #include "glamor_xstans_scene.h"
+#include "xstans/buffer.h"
 #include "xstans/server.h"
 
 #define GLAMOR_XSTANS_SHADER_CACHE_SIZE 32u
@@ -584,6 +586,27 @@ lookup_root_wallpaper_texture(ScreenPtr screen)
 }
 
 static GLuint
+lookup_pixmap_texture(uint32_t x11_pixmap_id)
+{
+    if (x11_pixmap_id == 0 || !serverClient)
+        return 0;
+
+    PixmapPtr pix = NULL;
+    if (dixLookupResourceByType((void **) &pix, (XID) x11_pixmap_id,
+                                X11_RESTYPE_PIXMAP, serverClient,
+                                DixReadAccess) != Success ||
+        !pix) {
+        return 0;
+    }
+
+    glamor_pixmap_private *priv = glamor_get_pixmap_private(pix);
+    if (!priv || !priv->fbo || priv->gl_fbo == GLAMOR_FBO_UNATTACHED)
+        return 0;
+
+    return priv->fbo->tex;
+}
+
+static GLuint
 lookup_window_texture(ScreenPtr screen, uint32_t x11_win_id)
 {
     if (!screen || x11_win_id == 0 || !serverClient)
@@ -762,15 +785,44 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
         }
     }
 
+    xstans_buffer_t *sampled_bufs[XSTANS_COMPOSITOR_MAX_QUADS];
+    size_t num_sampled = 0;
+
     /* Draw all non-offloaded visible scene quads bottom-to-top */
     for (size_t i = 0; i < pass->num_quads; i++) {
         const xstans_compositor_quad_t *q = &pass->quads[i];
         if (!q->node || q->dst_width == 0 || q->dst_height == 0)
             continue;
 
-        GLuint tex = lookup_window_texture(ctx->screen, q->node->x11_window_id);
+        xstans_buffer_t *buf =
+            (q->node->surface && q->node->surface->committed.buffer)
+                ? q->node->surface->committed.buffer
+                : NULL;
+
+        GLuint tex = 0;
+        if (buf && buf->x11_pixmap_id != 0)
+            tex = lookup_pixmap_texture(buf->x11_pixmap_id);
+        if (!tex)
+            tex = lookup_window_texture(ctx->screen, q->node->x11_window_id);
         if (!tex)
             continue;
+
+        if (buf) {
+            int acq_fd = xstans_buffer_take_acquire_fence(buf);
+            if (acq_fd >= 0) {
+                (void) glamor_egl_wait_fence_fd(ctx->screen, acq_fd);
+                close(acq_fd);
+            }
+            bool already = false;
+            for (size_t s = 0; s < num_sampled; s++) {
+                if (sampled_bufs[s] == buf) {
+                    already = true;
+                    break;
+                }
+            }
+            if (!already && num_sampled < XSTANS_COMPOSITOR_MAX_QUADS)
+                sampled_bufs[num_sampled++] = xstans_buffer_ref(buf);
+        }
 
         const xstans_color_state_t *dst_cs = use_linear ? &linear_space : &q->dst_color;
         bool passthrough = !use_linear && !q->needs_color_transform;
@@ -852,7 +904,24 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
         }
     }
 
-    glFlush();
+    if (num_sampled > 0) {
+        int rel_fd = glamor_egl_flush_fence_fd_direct(ctx->screen);
+        if (rel_fd < 0)
+            glFlush();
+        for (size_t s = 0; s < num_sampled; s++) {
+            if (rel_fd >= 0) {
+                int dup_fd = dup(rel_fd);
+                if (dup_fd >= 0)
+                    xstans_buffer_attach_release_fence(sampled_bufs[s], dup_fd);
+            }
+            xstans_buffer_signal_release(sampled_bufs[s]);
+            xstans_buffer_unref(sampled_bufs[s]);
+        }
+        if (rel_fd >= 0)
+            close(rel_fd);
+    } else {
+        glFlush();
+    }
 
     /* Restore Glamor GL state */
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint) prev_fbo);

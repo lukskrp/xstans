@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: MIT
  *
- * Pure-C17 refcounted xstans_buffer_t implementation (ADR-006, Phase 6 Wave 6C).
+ * Pure-C17 refcounted xstans_buffer_t implementation (ADR-006, Wave 6C / Wave 9A).
  * Compiled strictly against xstans_public_inc.
  */
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+#include <linux/sync_file.h>
 
 #include "xstans/buffer.h"
 
@@ -29,6 +32,12 @@ xstans_buffer_create(uint64_t id,
     buf->height = height;
     buf->fourcc = fourcc;
     buf->modifier = modifier;
+    buf->drm_fd = -1;
+    buf->owns_kms_fb = false;
+    buf->acquire_fence_fd = -1;
+    buf->release_fence_fd = -1;
+    buf->release_signaled = false;
+    buf->x11_pixmap_id = 0u;
     buf->refcount = 1u;
     for (uint32_t i = 0; i < XSTANS_BUFFER_MAX_PLANES; i++)
         buf->planes[i].fd = -1;
@@ -72,6 +81,18 @@ xstans_buffer_set_sync(xstans_buffer_t *buf,
 }
 
 void
+xstans_buffer_set_release_cb(xstans_buffer_t *buf,
+                             xstans_buffer_release_fn on_release,
+                             void *user_data)
+{
+    if (!buf)
+        return;
+
+    buf->on_release = on_release;
+    buf->release_user_data = user_data;
+}
+
+void
 xstans_buffer_set_retire_cb(xstans_buffer_t *buf,
                             xstans_buffer_retire_fn on_retire,
                             void *user_data)
@@ -81,6 +102,80 @@ xstans_buffer_set_retire_cb(xstans_buffer_t *buf,
 
     buf->on_retire = on_retire;
     buf->retire_user_data = user_data;
+}
+
+void
+xstans_buffer_set_acquire_fence(xstans_buffer_t *buf, int fence_fd)
+{
+    if (!buf) {
+        if (fence_fd >= 0)
+            close(fence_fd);
+        return;
+    }
+
+    if (buf->acquire_fence_fd >= 0 && buf->acquire_fence_fd != fence_fd)
+        close(buf->acquire_fence_fd);
+    buf->acquire_fence_fd = fence_fd;
+}
+
+int
+xstans_buffer_take_acquire_fence(xstans_buffer_t *buf)
+{
+    if (!buf || buf->acquire_fence_fd < 0)
+        return -1;
+
+    int fd = buf->acquire_fence_fd;
+    buf->acquire_fence_fd = -1;
+    return fd;
+}
+
+void
+xstans_buffer_attach_release_fence(xstans_buffer_t *buf, int fence_fd)
+{
+    if (fence_fd < 0)
+        return;
+
+    if (!buf || buf->release_signaled) {
+        close(fence_fd);
+        return;
+    }
+
+    if (buf->release_fence_fd < 0) {
+        buf->release_fence_fd = fence_fd;
+        return;
+    }
+
+    if (buf->release_fence_fd == fence_fd)
+        return;
+
+    /* Merge multiple GPU/CRTC completion fences via Linux SYNC_IOC_MERGE. */
+    struct sync_merge_data merge;
+    memset(&merge, 0, sizeof(merge));
+    memcpy(merge.name, "xstans-rel", sizeof("xstans-rel"));
+    merge.fd2 = fence_fd;
+    merge.fence = -1;
+
+    if (ioctl(buf->release_fence_fd, SYNC_IOC_MERGE, &merge) == 0 &&
+        merge.fence >= 0) {
+        close(buf->release_fence_fd);
+        close(fence_fd);
+        buf->release_fence_fd = merge.fence;
+    } else {
+        /* Fallback (e.g. non-sync_file FD in tests): keep latest fence without leaking. */
+        close(buf->release_fence_fd);
+        buf->release_fence_fd = fence_fd;
+    }
+}
+
+void
+xstans_buffer_signal_release(xstans_buffer_t *buf)
+{
+    if (!buf || buf->release_signaled)
+        return;
+
+    buf->release_signaled = true;
+    if (buf->on_release)
+        buf->on_release(buf, buf->release_fence_fd, buf->release_user_data);
 }
 
 xstans_buffer_t *
@@ -101,8 +196,18 @@ xstans_buffer_unref(xstans_buffer_t *buf)
 
     buf->refcount--;
     if (buf->refcount == 0) {
+        /* Guarantee client release signaling even on dropped/superseded frames. */
+        xstans_buffer_signal_release(buf);
         if (buf->on_retire)
             buf->on_retire(buf, buf->retire_user_data);
+        if (buf->acquire_fence_fd >= 0) {
+            close(buf->acquire_fence_fd);
+            buf->acquire_fence_fd = -1;
+        }
+        if (buf->release_fence_fd >= 0) {
+            close(buf->release_fence_fd);
+            buf->release_fence_fd = -1;
+        }
         free(buf);
     }
 }

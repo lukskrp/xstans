@@ -14,13 +14,18 @@
  * Compiled strictly against xstans_public_inc and linked only against xstans_core_ctx.
  */
 #include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "xstans/buffer.h"
+#include "xstans/drm_topology.h"
 #include "xstans/output.h"
+#include "xstans/plane_alloc.h"
 #include "xstans/scene.h"
 #include "xstans/surface.h"
 
@@ -226,12 +231,215 @@ test_scene_graph_multi_output_occlusion_and_scanout(void)
     xstans_surface_fini(&bg_surf);
 }
 
+typedef struct {
+    int release_count;
+    int last_release_fd;
+    int retire_count;
+    int order_release_before_retire;
+} sync_release_tracker_t;
+
+static void
+on_buf_release_cb(xstans_buffer_t *buf, int release_fence_fd, void *user_data)
+{
+    (void) buf;
+    sync_release_tracker_t *t = user_data;
+    t->release_count++;
+    t->last_release_fd = release_fence_fd;
+    if (t->retire_count == 0)
+        t->order_release_before_retire = 1;
+}
+
+static void
+on_buf_retire_sync_cb(xstans_buffer_t *buf, void *user_data)
+{
+    (void) buf;
+    sync_release_tracker_t *t = user_data;
+    t->retire_count++;
+}
+
+static bool
+fd_is_closed(int fd)
+{
+    errno = 0;
+    return fcntl(fd, F_GETFD) == -1 && errno == EBADF;
+}
+
+static void
+test_buffer_explicit_sync_fences_and_release(void)
+{
+    /* 1. Acquire fence lifecycle: replace closes old FD, take transfers ownership */
+    int p1[2], p2[2];
+    assert(pipe(p1) == 0);
+    assert(pipe(p2) == 0);
+
+    xstans_buffer_t *buf =
+        xstans_buffer_create(301, XSTANS_BUFFER_DMABUF, 1920, 1080,
+                             XSTANS_FORMAT_XRGB8888, 0ULL);
+    assert(buf != NULL);
+    assert(buf->acquire_fence_fd == -1 && buf->release_fence_fd == -1);
+    assert(!buf->release_signaled);
+
+    xstans_buffer_set_acquire_fence(buf, p1[0]);
+    assert(buf->acquire_fence_fd == p1[0]);
+    /* Replacing acquire fence must close previous FD */
+    xstans_buffer_set_acquire_fence(buf, p2[0]);
+    assert(fd_is_closed(p1[0]));
+    assert(buf->acquire_fence_fd == p2[0]);
+
+    int taken = xstans_buffer_take_acquire_fence(buf);
+    assert(taken == p2[0]);
+    assert(buf->acquire_fence_fd == -1);
+    assert(xstans_buffer_take_acquire_fence(buf) == -1);
+    close(taken);
+    close(p1[1]);
+    close(p2[1]);
+
+    /* 2. Release fence attachment + single-fire xstans_buffer_signal_release() */
+    int r1[2], r2[2], r3[2];
+    assert(pipe(r1) == 0 && pipe(r2) == 0 && pipe(r3) == 0);
+
+    sync_release_tracker_t t1 = { 0, -1, 0, 0 };
+    xstans_buffer_set_release_cb(buf, on_buf_release_cb, &t1);
+    xstans_buffer_set_retire_cb(buf, on_buf_retire_sync_cb, &t1);
+
+    xstans_buffer_attach_release_fence(buf, r1[0]);
+    assert(buf->release_fence_fd == r1[0]);
+    /* Attaching second non-sync_file FD falls back cleanly without leaking r1[0] */
+    xstans_buffer_attach_release_fence(buf, r2[0]);
+    assert(fd_is_closed(r1[0]));
+    assert(buf->release_fence_fd == r2[0]);
+
+    xstans_buffer_signal_release(buf);
+    assert(t1.release_count == 1 && t1.last_release_fd == r2[0]);
+    assert(t1.retire_count == 0);
+    /* Second signal must be a no-op (single-fire guarantee) */
+    xstans_buffer_signal_release(buf);
+    assert(t1.release_count == 1);
+    /* Attaching a fence after already signaled must immediately close it */
+    xstans_buffer_attach_release_fence(buf, r3[0]);
+    assert(fd_is_closed(r3[0]));
+
+    xstans_buffer_unref(buf);
+    assert(t1.release_count == 1 && t1.retire_count == 1);
+    assert(t1.order_release_before_retire == 1);
+    assert(fd_is_closed(r2[0]));
+    close(r1[1]);
+    close(r2[1]);
+    close(r3[1]);
+
+    /* 3. Dropped frame: xstans_buffer_unref() guarantees release fires before retire */
+    int a_drop[2];
+    assert(pipe(a_drop) == 0);
+    xstans_buffer_t *dropped =
+        xstans_buffer_create(302, XSTANS_BUFFER_DMABUF, 1280, 720,
+                             XSTANS_FORMAT_XRGB8888, 0ULL);
+    assert(dropped != NULL);
+    xstans_buffer_set_acquire_fence(dropped, a_drop[0]);
+
+    sync_release_tracker_t t2 = { 0, -1, 0, 0 };
+    xstans_buffer_set_release_cb(dropped, on_buf_release_cb, &t2);
+    xstans_buffer_set_retire_cb(dropped, on_buf_retire_sync_cb, &t2);
+    xstans_buffer_unref(dropped);
+
+    assert(t2.release_count == 1);
+    assert(t2.retire_count == 1);
+    assert(t2.order_release_before_retire == 1);
+    assert(fd_is_closed(a_drop[0]));
+    close(a_drop[1]);
+}
+
+static void
+test_client_buffer_direct_scanout_and_plane_alloc(void)
+{
+    xstans_gpu_t gpu;
+    xstans_gpu_init(&gpu, 0, "test-gpu", -1);
+    xstans_crtc_t *crtc = xstans_gpu_add_crtc(&gpu, 31, 0);
+    assert(crtc != NULL);
+    crtc->active = true;
+    crtc->mode_width = 2560;
+    crtc->mode_height = 1440;
+    crtc->refresh_mhz = 144000;
+
+    xstans_plane_t *pri = xstans_gpu_add_plane(&gpu, 41, XSTANS_PLANE_PRIMARY, 1u);
+    assert(pri != NULL);
+    assert(xstans_plane_add_format(pri, XSTANS_FORMAT_XRGB8888, 0ULL));
+
+    xstans_output_t out;
+    xstans_output_init(&out, 1, "DP-1");
+    xstans_output_set_geometry(&out, 0, 0, 2560, 1440, 2560, 1440);
+    out.connected = true;
+    out.crtc_id = 31;
+
+    xstans_scene_t scene;
+    xstans_scene_init(&scene);
+
+    xstans_buffer_t *client_buf =
+        xstans_buffer_create(401, XSTANS_BUFFER_DMABUF, 2560, 1440,
+                             XSTANS_FORMAT_XRGB8888, 0ULL);
+    assert(client_buf != NULL);
+    client_buf->kms_fb_id = 999u;
+    client_buf->x11_pixmap_id = 0x40001u;
+
+    xstans_surface_t surf;
+    xstans_surface_init(&surf, 0x40000u, 3);
+    xstans_surface_set_geometry(&surf, 0, 0, 2560, 1440, 2560, 1440);
+    xstans_surface_set_opaque_rect(&surf, true, (xstans_rect_t){ 0, 0, 2560, 1440 });
+    xstans_surface_attach_buffer(&surf, client_buf);
+    (void) xstans_surface_commit(&surf);
+
+    xstans_scene_node_t *node =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x40000u);
+    xstans_scene_node_attach_surface(node, &surf);
+    xstans_scene_node_set_geometry(node, 0, 0, 2560, 1440);
+    xstans_scene_node_set_z_order(node, 10);
+    xstans_scene_node_set_visible(node, true);
+
+    xstans_scene_update_visibility(&scene, &out, 1);
+    assert(scene.output_state[0].direct_scanout_node == node);
+
+    xstans_buffer_t *gpu_fb =
+        xstans_buffer_create(402, XSTANS_BUFFER_DMABUF, 2560, 1440,
+                             XSTANS_FORMAT_XRGB8888, 0ULL);
+    assert(gpu_fb != NULL);
+    gpu_fb->kms_fb_id = 100u;
+
+    xstans_scene_node_t *vis[4];
+    size_t nvis = xstans_scene_collect_visible_for_output(&scene, 0, vis, 4);
+    assert(nvis == 1u && vis[0] == node);
+
+    xstans_crtc_scene_input_t in = {
+        .crtc_id = 31,
+        .pipe_index = 0,
+        .output = &out,
+        .visible_nodes = vis,
+        .num_visible_nodes = nvis,
+        .direct_scanout_node = scene.output_state[0].direct_scanout_node,
+        .gpu_composite_buffer = gpu_fb,
+    };
+    xstans_gpu_plan_t plan;
+    assert(xstans_plane_alloc_solve(&gpu, &in, 1, NULL, NULL, &plan));
+    assert(plan.num_crtcs == 1u);
+    assert(plan.crtcs[0].direct_scanout_active == true);
+    assert(plan.crtcs[0].needs_gpu_composite == false);
+    assert(plan.crtcs[0].num_assigned_planes == 1u);
+    assert(plan.num_assignments == 1u);
+    assert(plan.assignments[0].buffer == client_buf);
+    assert(plan.assignments[0].buffer->kms_fb_id == 999u);
+
+    xstans_scene_fini(&scene);
+    xstans_surface_fini(&surf);
+    xstans_buffer_unref(client_buf);
+    xstans_buffer_unref(gpu_fb);
+}
+
 int
 main(void)
 {
     test_buffer_refcount_and_scanout_retirement();
     test_surface_double_buffering_and_damage();
     test_scene_graph_multi_output_occlusion_and_scanout();
-    printf("xstans:scene-object-unit: buffer/surface/scene-graph lifecycle & occlusion passed\n");
+    test_buffer_explicit_sync_fences_and_release();
+    test_client_buffer_direct_scanout_and_plane_alloc();
+    printf("xstans:scene-object-unit: buffer/surface/scene-graph/explicit-sync & scanout passed\n");
     return 0;
 }

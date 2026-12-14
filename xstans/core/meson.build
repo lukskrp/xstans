@@ -5,9 +5,11 @@
 xstans_core_ctx = static_library(
     'xstans_core_ctx',
     [
+        'xstans_buffer.c',
         'xstans_client.c',
         'xstans_drm_topology.c',
         'xstans_output.c',
+        'xstans_scene.c',
         'xstans_surface.c',
     ],
     include_directories: xstans_public_inc,

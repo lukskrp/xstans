@@ -34,6 +34,7 @@
 #include "xstans/drm_topology.h"
 #include "xstans/output.h"
 #include "xstans/proto.h"
+#include "xstans/scene.h"
 #include "xstans/server.h"
 #include "xstans/surface.h"
 #include "Xext/xstans_cap/xstans_cap_priv.h"
@@ -303,10 +304,18 @@ ensure_window_surface(WindowPtr pWin, ClientPtr client)
     if (!priv->configured) {
         xstans_surface_init(&priv->surface, (uint64_t) pWin->drawable.id,
                             (uint32_t) client->index);
+        priv->surface.x11_window_id = (uint32_t) pWin->drawable.id;
         priv->color = xstans_color_state_srgb();
-        priv->surface.color_state = &priv->color;
+        xstans_surface_set_color(&priv->surface, &priv->color);
+        (void) xstans_surface_commit(&priv->surface);
         priv->scale_120 = XSTANS_SCALE_DENOM;
         priv->configured = true;
+
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        xstans_scene_node_t *node =
+            scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
+        if (node)
+            xstans_scene_node_attach_surface(node, &priv->surface);
     }
     return priv;
 }
@@ -329,14 +338,15 @@ ProcXstansDisplaySetSurfaceScale(ClientPtr client)
 
     xstans_window_surface_priv_t *priv = ensure_window_surface(pWin, client);
     priv->scale_120 = stuff->scale_120;
-    xstans_surface_set_scale(&priv->surface,
-                             (double) stuff->scale_120 / (double) XSTANS_SCALE_DENOM);
-    xstans_surface_set_geometry(
-        &priv->surface,
-        pWin->drawable.x, pWin->drawable.y,
-        xstans_scale_physical_to_logical(pWin->drawable.width, stuff->scale_120),
-        xstans_scale_physical_to_logical(pWin->drawable.height, stuff->scale_120),
-        pWin->drawable.width, pWin->drawable.height);
+    uint32_t lw = xstans_scale_physical_to_logical(pWin->drawable.width, stuff->scale_120);
+    uint32_t lh = xstans_scale_physical_to_logical(pWin->drawable.height, stuff->scale_120);
+    (void) xstans_surface_set_viewport(&priv->surface, NULL, lw, lh,
+                                       stuff->scale_120, XSTANS_TRANSFORM_NORMAL);
+    xstans_surface_set_geometry(&priv->surface,
+                                pWin->drawable.x, pWin->drawable.y,
+                                lw, lh,
+                                pWin->drawable.width, pWin->drawable.height);
+    (void) xstans_surface_commit(&priv->surface);
     return Success;
 }
 
@@ -366,6 +376,8 @@ ProcXstansDisplaySetSurfaceColorState(ClientPtr client)
     if (stuff->min_luminance_nits_x10000 > 0)
         priv->color.min_luminance_nits = (float) stuff->min_luminance_nits_x10000 / 10000.0f;
     priv->color.reference_white_nits = priv->color.hdr_enabled ? 203.0f : 80.0f;
+    xstans_surface_set_color(&priv->surface, &priv->color);
+    (void) xstans_surface_commit(&priv->surface);
     return Success;
 }
 

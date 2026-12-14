@@ -216,6 +216,14 @@ if build_xorg
 
     test('context-unit', context_unit)
 
+    scene_object_unit = executable('scene-object-unit',
+         'scene-object-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: xstans_core_ctx,
+    )
+
+    test('scene-object-unit', scene_object_unit)
+
     cap_abi = executable('cap-abi',
          'cap-abi.c',
          include_directories: xstans_public_inc,

@@ -11,6 +11,7 @@
 #include "include/scrnintstr.h"
 #include "xstans/drm_topology.h"
 #include "xstans/output.h"
+#include "xstans/scene.h"
 #include "xstans/server.h"
 
 struct xstans_server {
@@ -27,6 +28,10 @@ struct xstans_server {
     bool                 output_used[XSTANS_MAX_OUTPUTS];
     uint32_t             next_output_id;
     void                *display_listeners;
+
+    /* Authoritative scene graph (ADR-005 / ADR-006, Wave 6C). */
+    xstans_scene_t       scene;
+    bool                 scene_initialized;
 };
 
 static struct xstans_server g_default_server = {
@@ -441,4 +446,25 @@ void **
 xstans_server_display_listeners_slot(xstans_server_t *srv)
 {
     return srv ? &srv->display_listeners : NULL;
+}
+
+xstans_scene_t *
+xstans_server_scene(xstans_server_t *srv)
+{
+    if (!srv)
+        return NULL;
+    if (!srv->scene_initialized) {
+        xstans_scene_init(&srv->scene);
+        srv->scene_initialized = true;
+    }
+    return &srv->scene;
+}
+
+void
+xstans_server_reset_scene(xstans_server_t *srv)
+{
+    if (!srv || !srv->scene_initialized)
+        return;
+    xstans_scene_fini(&srv->scene);
+    srv->scene_initialized = false;
 }

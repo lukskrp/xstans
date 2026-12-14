@@ -51,7 +51,8 @@ test_surface_handle(void)
     assert(surf.id == 0x10042ULL);
     assert(surf.owner_client_id == 3);
     assert(xstans_surface_scale(&surf) == 1.0);
-    assert(surf.color_state == NULL);
+    assert(surf.color_state == &surf.committed.color);
+    assert(surf.committed.color.primaries == XSTANS_PRIMARIES_SRGB);
 
     xstans_surface_set_geometry(&surf, 100, 200, 800, 600, 1600, 1200);
     assert(surf.x == 100);

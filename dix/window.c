@@ -114,6 +114,7 @@ Equipment Corporation.
 #include "dix/screenint_priv.h"
 #include "dix/screensaver_priv.h"
 #include "xstans/cap.h"
+#include "xstans/scene.h"
 #include "xstans/server.h"
 #include "dix/selection_priv.h"
 #include "dix/screenint_priv.h"
@@ -932,6 +933,21 @@ dixCreateWindow(Window wid, WindowPtr pParent, int x, int y, unsigned w,
         event.u.u.type = CreateNotify;
         DeliverEvents(pParent, &event, 1, NullWindow);
     }
+
+    if (wid != None) {
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        if (scene) {
+            xstans_scene_node_t *parent_node =
+                pParent ? xstans_scene_find_by_window(scene, (uint32_t) pParent->drawable.id) : NULL;
+            xstans_scene_node_t *node =
+                xstans_scene_add_node(scene, parent_node, XSTANS_SCENE_NODE_SURFACE, (uint32_t) wid);
+            if (node) {
+                xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
+                                               pWin->drawable.width, pWin->drawable.height);
+                xstans_scene_node_set_visible(node, false);
+            }
+        }
+    }
     return pWin;
 }
 
@@ -1062,6 +1078,12 @@ DeleteWindow(void *value, XID wid)
     xstans_cap_broker_t *cap_broker = xstans_server_cap_broker(xstans_server_default());
     if (cap_broker && pWin->drawable.id != None)
         xstans_cap_revoke_object(cap_broker, (uint64_t) pWin->drawable.id);
+
+    if (pWin->drawable.id != None) {
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        if (scene)
+            xstans_scene_remove_by_window(scene, (uint32_t) pWin->drawable.id);
+    }
 
     FreeWindowResources(pWin);
     if (pParent) {
@@ -2670,6 +2692,17 @@ MapWindow(WindowPtr pWin, ClientPtr client)
         RegionUninit(&temp);
     }
 
+    if (pWin->drawable.id != None) {
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        xstans_scene_node_t *node =
+            scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
+        if (node) {
+            xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
+                                           pWin->drawable.width, pWin->drawable.height);
+            xstans_scene_node_set_visible(node, pWin->viewable != FALSE);
+        }
+    }
+
     return Success;
 }
 
@@ -2812,6 +2845,13 @@ UnmapWindow(WindowPtr pWin, Bool fromConfigure)
     if (wasRealized && !fromConfigure) {
         WindowsRestructured();
         WindowGone(pWin);
+    }
+    if (pWin->drawable.id != None) {
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        xstans_scene_node_t *node =
+            scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
+        if (node)
+            xstans_scene_node_set_visible(node, false);
     }
     return Success;
 }

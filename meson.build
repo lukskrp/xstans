@@ -666,6 +666,7 @@ subdir('tools')
 
 # Install public pure-C17 headers, example policy, and pkg-config metadata
 install_headers(
+    'include/xstans/buffer.h',
     'include/xstans/cap.h',
     'include/xstans/cap_client.h',
     'include/xstans/cap_proto.h',
@@ -677,6 +678,7 @@ install_headers(
     'include/xstans/output.h',
     'include/xstans/pageflip.h',
     'include/xstans/proto.h',
+    'include/xstans/scene.h',
     'include/xstans/server.h',
     'include/xstans/surface.h',
     subdir: 'xstans',

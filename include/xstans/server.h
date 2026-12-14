@@ -12,6 +12,7 @@ typedef struct xstans_server     xstans_server_t;
 typedef struct xstans_gpu        xstans_gpu_t;
 typedef struct xstans_output     xstans_output_t;
 typedef struct xstans_surface    xstans_surface_t;
+typedef struct xstans_scene      xstans_scene_t;
 typedef struct xstans_client     xstans_client_t;
 typedef struct xstans_cap_broker xstans_cap_broker_t;
 
@@ -86,3 +87,7 @@ void                 xstans_server_recompute_clones(xstans_server_t *srv);
 
 /* Server-owned XSTANS-DISPLAY listener list slot (replaces file-static global). */
 void               **xstans_server_display_listeners_slot(xstans_server_t *srv);
+
+/* Server-owned authoritative scene graph (ADR-005 / ADR-006, Wave 6C). */
+xstans_scene_t      *xstans_server_scene(xstans_server_t *srv);
+void                 xstans_server_reset_scene(xstans_server_t *srv);

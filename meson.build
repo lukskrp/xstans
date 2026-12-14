@@ -543,6 +543,7 @@ subdir('doc')
 if build_xserver
     subdir('xstans/core')
     subdir('xstans/cap')
+    subdir('xstans/render')
     subdir('config')
     subdir('dix')
     subdir('fb')
@@ -623,8 +624,9 @@ if build_xserver
         dependencies: xstans_compat_x11_deps,
     )
 
-    # Subsystem 3: xstans-render (glamor GPU acceleration + mi/fb/damage/sync/shadow)
+    # Subsystem 3: xstans-render (glamor GPU acceleration + color math + mi/fb/damage/sync/shadow)
     xstans_render_parts = [
+        xstans_render_color,
         libxserver_mi,
         libxserver_fb,
         libxserver_miext_damage,

@@ -242,6 +242,15 @@ if build_xorg
 
     test('kms-state-unit', kms_state_unit)
 
+    color_unit = executable('color-unit',
+         'color-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: xstans_render_color,
+         dependencies: [m_dep],
+    )
+
+    test('color-unit', color_unit)
+
     python3_prog = find_program('python3')
     test('subsystem-boundaries',
          python3_prog,

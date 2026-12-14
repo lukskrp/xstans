@@ -128,6 +128,7 @@ def check_public_header_isolation(src_dir: str) -> None:
     targets.append(os.path.join(src_dir, "xstans/cap/cap_stub.c"))
     targets.append(os.path.join(src_dir, "xstans/kms/xstans_edid.c"))
     targets.append(os.path.join(src_dir, "xstans/kms/xstans_pageflip.c"))
+    targets.append(os.path.join(src_dir, "xstans/render/xstans_color.c"))
 
     hits = []
     for p in targets:

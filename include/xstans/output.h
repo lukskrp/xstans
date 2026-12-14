@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef struct xstans_color_state xstans_color_state_t;
+#include "xstans/color.h"
 
 typedef struct xstans_output {
     uint32_t              id;

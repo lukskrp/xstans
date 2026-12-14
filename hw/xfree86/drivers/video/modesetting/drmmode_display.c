@@ -60,6 +60,12 @@
 #include <X11/extensions/dpmsconst.h>
 
 #include "driver.h"
+#include "xstans/color.h"
+#include "xstans/drm_topology.h"
+#include "xstans/output.h"
+#include "xstans/server.h"
+
+static void drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode);
 
 static Bool drmmode_xf86crtc_resize(ScrnInfoPtr scrn, int width, int height);
 static PixmapPtr drmmode_create_pixmap_header(ScreenPtr pScreen, int width, int height,
@@ -4413,6 +4419,9 @@ drmmode_set_desired_modes(ScrnInfoPtr pScrn, drmmode_ptr drmmode, Bool set_hw,
     /* Validate leases on VT re-entry */
     drmmode_validate_leases(pScrn);
 
+    /* Keep xstans_server_t physical GPU/CRTC/plane/output topology in sync */
+    drmmode_sync_xstans_topology(pScrn, drmmode);
+
     return success;
 }
 
@@ -4673,6 +4682,8 @@ out_free_res:
 
     /* Check to see if a lessee has disappeared */
     drmmode_validate_leases(scrn);
+
+    drmmode_sync_xstans_topology(scrn, drmmode);
 
     drmModeFreeResources(mode_res);
 out:
@@ -5214,6 +5225,245 @@ drmmode_crtc_set_vrr(xf86CrtcPtr crtc, Bool enabled)
 
     if (ret == 0)
         drmmode_crtc->vrr_enabled = enabled;
+}
+
+static bool
+drmmode_lookup_prop_enum(int fd, uint32_t prop_id, const char *name, uint64_t *out_val)
+{
+    if (prop_id == 0 || !name || !out_val)
+        return false;
+    drmModePropertyPtr prop = drmModeGetProperty(fd, prop_id);
+    if (!prop)
+        return false;
+    bool found = false;
+    for (int i = 0; i < prop->count_enums; i++) {
+        if (strcmp(prop->enums[i].name, name) == 0) {
+            *out_val = prop->enums[i].value;
+            found = true;
+            break;
+        }
+    }
+    drmModeFreeProperty(prop);
+    return found;
+}
+
+static bool
+drmmode_xstans_commit_color(xstans_output_t *xout,
+                            const xstans_color_state_t *color,
+                            void *driver_priv)
+{
+    xf86OutputPtr output = driver_priv;
+    if (!xout || !color || !output || !output->driver_private)
+        return false;
+
+    drmmode_output_private_ptr drmmode_output = output->driver_private;
+    drmmode_ptr drmmode = drmmode_output->drmmode;
+    if (!drmmode)
+        return false;
+
+    if (color->hdr_enabled) {
+        xstans_cta_hdr_infoframe_t frame;
+        xstans_color_build_hdr_infoframe(color, &frame);
+        (void) drmmode_output_set_hdr_metadata(output, &frame, sizeof(frame));
+
+        uint32_t cs_prop = drmmode_output->props_connector[DRMMODE_CONNECTOR_COLORSPACE].prop_id;
+        uint64_t cs_val = 0;
+        if (drmmode_lookup_prop_enum(drmmode->fd, cs_prop, "BT2020_RGB", &cs_val))
+            (void) drmmode_output_set_colorspace(output, cs_val);
+        (void) drmmode_output_set_max_bpc(output, 10u);
+    } else {
+        (void) drmmode_output_set_hdr_metadata(output, NULL, 0);
+
+        uint32_t cs_prop = drmmode_output->props_connector[DRMMODE_CONNECTOR_COLORSPACE].prop_id;
+        uint64_t cs_val = 0;
+        if (drmmode_lookup_prop_enum(drmmode->fd, cs_prop, "Default", &cs_val))
+            (void) drmmode_output_set_colorspace(output, cs_val);
+        (void) drmmode_output_set_max_bpc(output, 8u);
+    }
+    return true;
+}
+
+static bool
+drmmode_xstans_commit_vrr(xstans_output_t *xout, bool enabled, void *driver_priv)
+{
+    xf86OutputPtr output = driver_priv;
+    (void) xout;
+    if (!output || !output->crtc)
+        return false;
+    drmmode_crtc_set_vrr(output->crtc, enabled ? TRUE : FALSE);
+    return true;
+}
+
+static void
+drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
+{
+    if (!pScrn || !drmmode)
+        return;
+
+    xf86CrtcConfigPtr config = XF86_CRTC_CONFIG_PTR(pScrn);
+    if (!config)
+        return;
+
+    modesettingPtr ms = modesettingPTR(pScrn);
+    xstans_server_t *srv = xstans_server_default();
+    uint32_t gpu_id = (uint32_t) pScrn->scrnIndex;
+
+    char gpu_name[64];
+    snprintf(gpu_name, sizeof(gpu_name), "drm-gpu-%u", gpu_id);
+    xstans_gpu_t *gpu = xstans_server_register_gpu(srv, gpu_id, gpu_name, drmmode->fd);
+    if (gpu) {
+        uint64_t mod_cap = 0;
+        gpu->atomic_capable = ms ? (ms->atomic_modeset != FALSE) : false;
+        gpu->async_flip_capable = (drmmode->can_async_flip != FALSE);
+        gpu->addfb2_modifiers =
+            (drmGetCap(drmmode->fd, DRM_CAP_ADDFB2_MODIFIERS, &mod_cap) == 0 && mod_cap != 0);
+        gpu->num_crtcs = 0;
+        gpu->num_connectors = 0;
+        gpu->num_planes = 0;
+
+        for (int c = 0; c < config->num_crtc; c++) {
+            xf86CrtcPtr crtc = config->crtc[c];
+            drmmode_crtc_private_ptr dc = crtc ? crtc->driver_private : NULL;
+            if (!dc || !dc->mode_crtc)
+                continue;
+            xstans_crtc_t *xc = xstans_gpu_add_crtc(gpu, dc->mode_crtc->crtc_id,
+                                                    (uint32_t) c);
+            if (!xc)
+                continue;
+            xc->active = (crtc->enabled != FALSE);
+            xc->x = crtc->x;
+            xc->y = crtc->y;
+            xc->mode_width = (uint32_t) (crtc->mode.HDisplay > 0 ? crtc->mode.HDisplay : 0);
+            xc->mode_height = (uint32_t) (crtc->mode.VDisplay > 0 ? crtc->mode.VDisplay : 0);
+            xc->refresh_mhz = (uint32_t) (xf86ModeVRefresh(&crtc->mode) * 1000.0);
+            xc->vrr_capable = (drmmode_crtc_has_vrr_output(crtc) != FALSE);
+            xc->vrr_enabled = (dc->vrr_enabled != FALSE);
+            xc->has_gamma_lut = (dc->use_gamma_lut != FALSE);
+            xc->has_ctm = (dc->props[DRMMODE_CRTC_CTM].prop_id != 0);
+        }
+
+        drmModePlaneResPtr pres = drmModeGetPlaneResources(drmmode->fd);
+        if (pres) {
+            for (uint32_t p = 0; p < pres->count_planes && gpu->num_planes < XSTANS_MAX_PLANES; p++) {
+                drmModePlanePtr kplane = drmModeGetPlane(drmmode->fd, pres->planes[p]);
+                if (!kplane)
+                    continue;
+                xstans_plane_type_t ptype = XSTANS_PLANE_OVERLAY;
+                drmModeObjectPropertiesPtr props =
+                    drmModeObjectGetProperties(drmmode->fd, kplane->plane_id, DRM_MODE_OBJECT_PLANE);
+                if (props) {
+                    for (uint32_t k = 0; k < props->count_props; k++) {
+                        drmModePropertyPtr prop = drmModeGetProperty(drmmode->fd, props->props[k]);
+                        if (prop) {
+                            if (strcmp(prop->name, "type") == 0) {
+                                uint64_t tv = props->prop_values[k];
+                                if (tv == DRM_PLANE_TYPE_PRIMARY)
+                                    ptype = XSTANS_PLANE_PRIMARY;
+                                else if (tv == DRM_PLANE_TYPE_CURSOR)
+                                    ptype = XSTANS_PLANE_CURSOR;
+                                else
+                                    ptype = XSTANS_PLANE_OVERLAY;
+                            }
+                            drmModeFreeProperty(prop);
+                        }
+                    }
+                    drmModeFreeObjectProperties(props);
+                }
+                xstans_plane_t *xp = xstans_gpu_add_plane(gpu, kplane->plane_id,
+                                                          ptype, kplane->possible_crtcs);
+                if (xp) {
+                    xp->active_crtc_id = kplane->crtc_id;
+                    for (uint32_t f = 0; f < kplane->count_formats && f < XSTANS_MAX_PLANE_FORMATS; f++)
+                        xstans_plane_add_format(xp, kplane->formats[f], DRM_FORMAT_MOD_LINEAR);
+                }
+                drmModeFreePlane(kplane);
+            }
+            drmModeFreePlaneResources(pres);
+        }
+    }
+
+    for (int o = 0; o < config->num_output; o++) {
+        xf86OutputPtr output = config->output[o];
+        drmmode_output_private_ptr dout = output ? output->driver_private : NULL;
+        if (!dout || dout->output_id <= 0)
+            continue;
+
+        uint32_t conn_id = (uint32_t) dout->output_id;
+        uint32_t crtc_id = 0;
+        int32_t ox = 0, oy = 0;
+        uint32_t pw = (uint32_t) (pScrn->virtualX > 0 ? pScrn->virtualX : 1);
+        uint32_t ph = (uint32_t) (pScrn->virtualY > 0 ? pScrn->virtualY : 1);
+        uint32_t refresh_mhz = 60000u;
+
+        if (output->crtc && output->crtc->driver_private) {
+            drmmode_crtc_private_ptr dc = output->crtc->driver_private;
+            if (dc->mode_crtc)
+                crtc_id = dc->mode_crtc->crtc_id;
+            ox = output->crtc->x;
+            oy = output->crtc->y;
+            if (output->crtc->mode.HDisplay > 0 && output->crtc->mode.VDisplay > 0) {
+                pw = (uint32_t) output->crtc->mode.HDisplay;
+                ph = (uint32_t) output->crtc->mode.VDisplay;
+                refresh_mhz = (uint32_t) (xf86ModeVRefresh(&output->crtc->mode) * 1000.0);
+            }
+        }
+
+        bool connected = (output->status == XF86OutputStatusConnected);
+        bool vrr_cap = (drmmode_output_is_vrr_capable(output) != FALSE);
+        bool hdr_cap = (dout->props_connector[DRMMODE_CONNECTOR_HDR_OUTPUT_METADATA].prop_id != 0) &&
+                       (!dout->has_display_info || dout->display_info.hdr.supported);
+
+        if (gpu) {
+            xstans_connector_t *xconn = xstans_gpu_add_connector(gpu, conn_id, output->name);
+            if (xconn) {
+                xconn->connected = connected;
+                xconn->bound_crtc_id = crtc_id;
+                xconn->possible_crtcs = (uint32_t) output->possible_crtcs;
+                xconn->physical_mm_width = (uint32_t) (output->mm_width > 0 ? output->mm_width : 0);
+                xconn->physical_mm_height = (uint32_t) (output->mm_height > 0 ? output->mm_height : 0);
+                xconn->hdr_capable = hdr_cap;
+                xconn->vrr_capable = vrr_cap;
+                xconn->has_edid = dout->has_display_info;
+                if (dout->has_display_info)
+                    xconn->edid = dout->display_info;
+                xconn->hdr_metadata_prop_id =
+                    dout->props_connector[DRMMODE_CONNECTOR_HDR_OUTPUT_METADATA].prop_id;
+                xconn->colorspace_prop_id =
+                    dout->props_connector[DRMMODE_CONNECTOR_COLORSPACE].prop_id;
+                xconn->max_bpc_prop_id =
+                    dout->props_connector[DRMMODE_CONNECTOR_MAX_BPC].prop_id;
+            }
+        }
+
+        xstans_output_t *xout = xstans_server_upsert_output(srv, gpu_id, conn_id, output->name);
+        if (xout) {
+            uint32_t lw = xstans_scale_physical_to_logical(pw, xout->scale_120);
+            uint32_t lh = xstans_scale_physical_to_logical(ph, xout->scale_120);
+            xstans_output_set_geometry(xout, ox, oy, lw, lh, pw, ph);
+            xout->physical_mm_width = (uint32_t) (output->mm_width > 0 ? output->mm_width : 0);
+            xout->physical_mm_height = (uint32_t) (output->mm_height > 0 ? output->mm_height : 0);
+            xout->refresh_mhz = refresh_mhz;
+            xout->connected = connected;
+            xout->hdr_capable = hdr_cap;
+            xout->vrr_capable = vrr_cap;
+            if (hdr_cap)
+                xout->flags |= XSTANS_OUTPUT_FLAG_HDR_CAPABLE;
+            else
+                xout->flags &= ~XSTANS_OUTPUT_FLAG_HDR_CAPABLE;
+            if (vrr_cap)
+                xout->flags |= XSTANS_OUTPUT_FLAG_VRR_CAPABLE;
+            else
+                xout->flags &= ~XSTANS_OUTPUT_FLAG_VRR_CAPABLE;
+            uint32_t rr_id = (output->randr_output) ? (uint32_t) output->randr_output->id : 0u;
+            xstans_output_bind_hardware(xout, gpu_id, conn_id, crtc_id, rr_id);
+            xstans_output_set_driver_callbacks(xout,
+                                               drmmode_xstans_commit_color,
+                                               drmmode_xstans_commit_vrr,
+                                               output);
+        }
+    }
+
+    xstans_server_recompute_clones(srv);
 }
 
 /*

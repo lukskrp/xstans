@@ -5,9 +5,12 @@
  */
 #include <dix-config.h>
 
+#include <stdio.h>
 #include <string.h>
 
 #include "include/scrnintstr.h"
+#include "xstans/drm_topology.h"
+#include "xstans/output.h"
 #include "xstans/server.h"
 
 struct xstans_server {
@@ -16,6 +19,14 @@ struct xstans_server {
     const char          *cap_policy_path;
     const char          *cap_delegate_path;
     int                  cap_mode_override; /* -1 = unset, else xstans_cap_mode_t */
+
+    /* Physical GPU & logical display output topology (ADR-006, Wave 6B). */
+    xstans_gpu_t         gpus[XSTANS_MAX_GPUS];
+    size_t               num_gpus;
+    xstans_output_t      outputs[XSTANS_MAX_OUTPUTS];
+    bool                 output_used[XSTANS_MAX_OUTPUTS];
+    uint32_t             next_output_id;
+    void                *display_listeners;
 };
 
 static struct xstans_server g_default_server = {
@@ -223,4 +234,211 @@ xstans_server_set_cap_mode_override(xstans_server_t *srv, int mode_override)
     if (!srv)
         return;
     srv->cap_mode_override = mode_override;
+}
+
+xstans_gpu_t *
+xstans_server_find_gpu(xstans_server_t *srv, uint32_t gpu_id)
+{
+    if (!srv)
+        return NULL;
+    for (size_t i = 0; i < srv->num_gpus; i++) {
+        if (srv->gpus[i].gpu_id == gpu_id)
+            return &srv->gpus[i];
+    }
+    return NULL;
+}
+
+xstans_gpu_t *
+xstans_server_register_gpu(xstans_server_t *srv,
+                           uint32_t gpu_id,
+                           const char *name,
+                           int drm_fd)
+{
+    if (!srv)
+        return NULL;
+
+    xstans_gpu_t *existing = xstans_server_find_gpu(srv, gpu_id);
+    if (existing) {
+        existing->drm_fd = drm_fd;
+        if (name && name[0] != '\0')
+            snprintf(existing->name, sizeof(existing->name), "%s", name);
+        return existing;
+    }
+
+    if (srv->num_gpus >= XSTANS_MAX_GPUS)
+        return NULL;
+
+    xstans_gpu_t *gpu = &srv->gpus[srv->num_gpus++];
+    xstans_gpu_init(gpu, gpu_id, name, drm_fd);
+    return gpu;
+}
+
+xstans_gpu_t *
+xstans_server_gpu_at(xstans_server_t *srv, size_t idx)
+{
+    if (!srv || idx >= srv->num_gpus)
+        return NULL;
+    return &srv->gpus[idx];
+}
+
+size_t
+xstans_server_gpu_count(const xstans_server_t *srv)
+{
+    return srv ? srv->num_gpus : 0;
+}
+
+void
+xstans_server_clear_gpus(xstans_server_t *srv)
+{
+    if (!srv)
+        return;
+    memset(srv->gpus, 0, sizeof(srv->gpus));
+    srv->num_gpus = 0;
+}
+
+xstans_output_t *
+xstans_server_upsert_output(xstans_server_t *srv,
+                            uint32_t gpu_id,
+                            uint32_t connector_id,
+                            const char *name)
+{
+    if (!srv)
+        return NULL;
+
+    /* Match existing output by (gpu_id, connector_id) when connector_id != 0,
+     * or by connector name otherwise so user scale/color state persists across
+     * hotplug/modeset refreshes. */
+    for (size_t i = 0; i < XSTANS_MAX_OUTPUTS; i++) {
+        if (!srv->output_used[i])
+            continue;
+        xstans_output_t *out = &srv->outputs[i];
+        bool match = false;
+        if (connector_id != 0 && out->gpu_id == gpu_id &&
+            out->connector_id == connector_id)
+            match = true;
+        else if (connector_id == 0 && name && strcmp(out->name, name) == 0)
+            match = true;
+
+        if (match) {
+            if (name && name[0] != '\0')
+                snprintf(out->name, sizeof(out->name), "%s", name);
+            out->color_state = &out->color;
+            return out;
+        }
+    }
+
+    /* Allocate first free slot with a stable monotonic output_id (0, 1, ...) */
+    for (size_t i = 0; i < XSTANS_MAX_OUTPUTS; i++) {
+        if (!srv->output_used[i]) {
+            uint32_t id = srv->next_output_id++;
+            xstans_output_init(&srv->outputs[i], id, name ? name : "VIRTUAL-0");
+            srv->outputs[i].gpu_id = gpu_id;
+            srv->outputs[i].connector_id = connector_id;
+            srv->output_used[i] = true;
+            return &srv->outputs[i];
+        }
+    }
+    return NULL;
+}
+
+bool
+xstans_server_remove_output(xstans_server_t *srv, uint32_t output_id)
+{
+    if (!srv)
+        return false;
+    for (size_t i = 0; i < XSTANS_MAX_OUTPUTS; i++) {
+        if (srv->output_used[i] && srv->outputs[i].id == output_id) {
+            memset(&srv->outputs[i], 0, sizeof(srv->outputs[i]));
+            srv->output_used[i] = false;
+            return true;
+        }
+    }
+    return false;
+}
+
+void
+xstans_server_clear_outputs(xstans_server_t *srv)
+{
+    if (!srv)
+        return;
+    memset(srv->outputs, 0, sizeof(srv->outputs));
+    memset(srv->output_used, 0, sizeof(srv->output_used));
+    srv->next_output_id = 0;
+}
+
+size_t
+xstans_server_output_count(const xstans_server_t *srv)
+{
+    if (!srv)
+        return 0;
+    size_t count = 0;
+    for (size_t i = 0; i < XSTANS_MAX_OUTPUTS; i++) {
+        if (srv->output_used[i])
+            count++;
+    }
+    return count;
+}
+
+xstans_output_t *
+xstans_server_output_at(xstans_server_t *srv, size_t idx)
+{
+    if (!srv)
+        return NULL;
+    size_t seen = 0;
+    for (size_t i = 0; i < XSTANS_MAX_OUTPUTS; i++) {
+        if (srv->output_used[i]) {
+            if (seen == idx) {
+                srv->outputs[i].color_state = &srv->outputs[i].color;
+                return &srv->outputs[i];
+            }
+            seen++;
+        }
+    }
+    return NULL;
+}
+
+xstans_output_t *
+xstans_server_output_by_id(xstans_server_t *srv, uint32_t output_id)
+{
+    if (!srv)
+        return NULL;
+    for (size_t i = 0; i < XSTANS_MAX_OUTPUTS; i++) {
+        if (srv->output_used[i] && srv->outputs[i].id == output_id) {
+            srv->outputs[i].color_state = &srv->outputs[i].color;
+            return &srv->outputs[i];
+        }
+    }
+    return NULL;
+}
+
+void
+xstans_server_recompute_clones(xstans_server_t *srv)
+{
+    if (!srv)
+        return;
+
+    for (size_t i = 0; i < XSTANS_MAX_OUTPUTS; i++) {
+        if (!srv->output_used[i])
+            continue;
+        xstans_output_t *a = &srv->outputs[i];
+        a->cloned_group_id = 0;
+        if (!a->connected || a->crtc_id == 0)
+            continue;
+
+        for (size_t j = 0; j < XSTANS_MAX_OUTPUTS; j++) {
+            if (i == j || !srv->output_used[j])
+                continue;
+            const xstans_output_t *b = &srv->outputs[j];
+            if (b->connected && b->gpu_id == a->gpu_id && b->crtc_id == a->crtc_id) {
+                a->cloned_group_id = a->crtc_id;
+                break;
+            }
+        }
+    }
+}
+
+void **
+xstans_server_display_listeners_slot(xstans_server_t *srv)
+{
+    return srv ? &srv->display_listeners : NULL;
 }

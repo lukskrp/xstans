@@ -672,6 +672,7 @@ install_headers(
     'include/xstans/client.h',
     'include/xstans/color.h',
     'include/xstans/display_client.h',
+    'include/xstans/drm_topology.h',
     'include/xstans/edid.h',
     'include/xstans/output.h',
     'include/xstans/pageflip.h',
@@ -694,7 +695,7 @@ pkg.generate(
     description: 'xstans modular Linux display server public C17 protocol & capability headers',
     variables: [
         'bindir=${prefix}/' + get_option('bindir'),
-        'cap_abi_version=2',
+        'cap_abi_version=3',
         'display_protocol=1.0',
         'cap_protocol=1.0',
     ],

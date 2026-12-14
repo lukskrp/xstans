@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 typedef struct xstans_server     xstans_server_t;
+typedef struct xstans_gpu        xstans_gpu_t;
 typedef struct xstans_output     xstans_output_t;
 typedef struct xstans_surface    xstans_surface_t;
 typedef struct xstans_client     xstans_client_t;
@@ -58,3 +59,30 @@ void                 xstans_server_set_cap_delegate_path(xstans_server_t *srv,
 int                  xstans_server_cap_mode_override(const xstans_server_t *srv);
 void                 xstans_server_set_cap_mode_override(xstans_server_t *srv,
                                                          int mode_override);
+
+/* Physical GPU topology registry (ADR-006, Wave 6B). */
+xstans_gpu_t        *xstans_server_register_gpu(xstans_server_t *srv,
+                                                uint32_t gpu_id,
+                                                const char *name,
+                                                int drm_fd);
+xstans_gpu_t        *xstans_server_find_gpu(xstans_server_t *srv, uint32_t gpu_id);
+xstans_gpu_t        *xstans_server_gpu_at(xstans_server_t *srv, size_t idx);
+size_t               xstans_server_gpu_count(const xstans_server_t *srv);
+void                 xstans_server_clear_gpus(xstans_server_t *srv);
+
+/* Physical / logical display output registry (distinct from legacy ScreenRec). */
+xstans_output_t     *xstans_server_upsert_output(xstans_server_t *srv,
+                                                 uint32_t gpu_id,
+                                                 uint32_t connector_id,
+                                                 const char *name);
+bool                 xstans_server_remove_output(xstans_server_t *srv,
+                                                 uint32_t output_id);
+void                 xstans_server_clear_outputs(xstans_server_t *srv);
+size_t               xstans_server_output_count(const xstans_server_t *srv);
+xstans_output_t     *xstans_server_output_at(xstans_server_t *srv, size_t idx);
+xstans_output_t     *xstans_server_output_by_id(xstans_server_t *srv,
+                                                uint32_t output_id);
+void                 xstans_server_recompute_clones(xstans_server_t *srv);
+
+/* Server-owned XSTANS-DISPLAY listener list slot (replaces file-static global). */
+void               **xstans_server_display_listeners_slot(xstans_server_t *srv);

@@ -123,7 +123,7 @@ def check_public_header_isolation(src_dir: str) -> None:
     for fn in sorted(os.listdir(inc_dir)):
         if fn.endswith(".h"):
             targets.append(os.path.join(inc_dir, fn))
-    for fn in ("xstans_client.c", "xstans_output.c", "xstans_surface.c"):
+    for fn in ("xstans_client.c", "xstans_drm_topology.c", "xstans_output.c", "xstans_surface.c"):
         targets.append(os.path.join(src_dir, "xstans/core", fn))
     targets.append(os.path.join(src_dir, "xstans/cap/cap_stub.c"))
     targets.append(os.path.join(src_dir, "xstans/kms/xstans_edid.c"))

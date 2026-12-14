@@ -78,6 +78,10 @@ from The Open Group.
 #include "glx_extinit.h"
 #include "randrstr.h"
 
+#include "xstans/drm_topology.h"
+#include "xstans/output.h"
+#include "xstans/server.h"
+
 #ifdef GLAMOR
 #include "glamor.h"
 #include "glamor_egl.h"
@@ -895,6 +899,12 @@ vfbCloseScreen(ScreenPtr pScreen)
     }
 #endif
 
+    if (pScreen->myNum == 0) {
+        xstans_server_t *srv = xstans_server_default();
+        xstans_server_clear_outputs(srv);
+        xstans_server_clear_gpus(srv);
+    }
+
     return pScreen->CloseScreen(pScreen);
 }
 
@@ -1049,6 +1059,10 @@ vfbRandRInit(ScreenPtr pScreen)
 
     RRScreenSetSizeRange(pScreen, 1, 1, pScreen->width, pScreen->height);
 
+    xstans_server_t *xsrv = xstans_server_default();
+    xstans_gpu_t *vgpu = xstans_server_register_gpu(xsrv, (uint32_t) pScreen->myNum,
+                                                    "virtual-headless", -1);
+
     for (i = 0; i < pvfb->numCrtcs; i++) {
         vfbCrtcInfoPtr pvci = &pvfb->crtcs[i];
 
@@ -1093,7 +1107,55 @@ vfbRandRInit(ScreenPtr pScreen)
                               1, &output))
                 return FALSE;
         }
+
+        /* Register real virtual output & CRTC topology in xstans_server_t */
+        {
+            char vname[32];
+            uint32_t conn_id = (uint32_t) (1000u + (unsigned) pScreen->myNum * 64u + (unsigned) i);
+            uint32_t crtc_id = (uint32_t) (100u + (unsigned) pScreen->myNum * 64u + (unsigned) i);
+            if (pScreen->myNum == 0)
+                snprintf(vname, sizeof(vname), "VIRTUAL-%d", i);
+            else
+                snprintf(vname, sizeof(vname), "VIRTUAL-%d-%d", pScreen->myNum, i);
+
+            if (vgpu) {
+                xstans_crtc_t *xcrtc = xstans_gpu_add_crtc(vgpu, crtc_id, (uint32_t) i);
+                if (xcrtc) {
+                    xcrtc->active = true;
+                    xcrtc->x = pvci->x;
+                    xcrtc->y = pvci->y;
+                    xcrtc->mode_width = (uint32_t) pvci->width;
+                    xcrtc->mode_height = (uint32_t) pvci->height;
+                    xcrtc->refresh_mhz = 60000u;
+                }
+                xstans_connector_t *xconn = xstans_gpu_add_connector(vgpu, conn_id, vname);
+                if (xconn) {
+                    xconn->connected = true;
+                    xconn->bound_crtc_id = crtc_id;
+                    xconn->possible_crtcs = 1u << (unsigned) i;
+                    xconn->physical_mm_width = (uint32_t) mmWidth;
+                    xconn->physical_mm_height = (uint32_t) mmHeight;
+                }
+            }
+
+            xstans_output_t *xout = xstans_server_upsert_output(
+                xsrv, (uint32_t) pScreen->myNum, conn_id, vname);
+            if (xout) {
+                uint32_t pw = (uint32_t) (pvci->width > 0 ? pvci->width : 1);
+                uint32_t ph = (uint32_t) (pvci->height > 0 ? pvci->height : 1);
+                uint32_t lw = xstans_scale_physical_to_logical(pw, xout->scale_120);
+                uint32_t lh = xstans_scale_physical_to_logical(ph, xout->scale_120);
+                xstans_output_set_geometry(xout, pvci->x, pvci->y, lw, lh, pw, ph);
+                xout->physical_mm_width = (uint32_t) mmWidth;
+                xout->physical_mm_height = (uint32_t) mmHeight;
+                xout->refresh_mhz = 60000u;
+                xout->connected = true;
+                xstans_output_bind_hardware(xout, (uint32_t) pScreen->myNum,
+                                            conn_id, crtc_id, (uint32_t) output->id);
+            }
+        }
     }
+    xstans_server_recompute_clones(xsrv);
     return TRUE;
 }
 

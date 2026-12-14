@@ -3,6 +3,10 @@
  * XSTANS-DISPLAY v1.0 server extension: native per-output fractional scaling
  * (1/120 fixed-point units), per-output & per-surface HDR/color state, and
  * hotplug/change notifications.
+ *
+ * Wave 6B (ADR-006): all output slots and event listeners live inside
+ * xstans_server_t (zero file-static globals); outputs represent real physical
+ * DRM/RandR monitors (or virtual headless outputs) rather than ScreenRecs.
  */
 #include <dix-config.h>
 
@@ -27,21 +31,12 @@
 #include "windowstr.h"
 
 #include "xstans/color.h"
+#include "xstans/drm_topology.h"
 #include "xstans/output.h"
 #include "xstans/proto.h"
 #include "xstans/server.h"
 #include "xstans/surface.h"
 #include "Xext/xstans_cap/xstans_cap_priv.h"
-
-#define XSTANS_MAX_TRACKED_OUTPUTS 32u
-
-typedef struct {
-    bool                 initialized;
-    uint32_t             scale_120;
-    uint32_t             flags;
-    xstans_output_t      output;
-    xstans_color_state_t color;
-} xstans_display_output_slot_t;
 
 typedef struct {
     bool                 configured;
@@ -61,9 +56,6 @@ static RESTYPE RT_XSTANS_DISPLAY_LISTENER = 0;
 static DevPrivateKeyRec xstansSurfaceWinKeyRec;
 #define xstansSurfaceWinKey (&xstansSurfaceWinKeyRec)
 
-static xstans_display_output_slot_t g_outputs[XSTANS_MAX_TRACKED_OUTPUTS];
-static xstans_display_listener_t   *g_listeners = NULL;
-
 static bool
 valid_color_enums(uint8_t primaries, uint8_t transfer, uint8_t tonemap)
 {
@@ -72,67 +64,70 @@ valid_color_enums(uint8_t primaries, uint8_t transfer, uint8_t tonemap)
            tonemap <= XSTANS_TONEMAP_BT2390;
 }
 
-static size_t
-sync_outputs_from_server(void)
+static xstans_display_listener_t **
+listeners_head(void)
 {
-    const xstans_server_t *srv = xstans_server_default();
-    size_t count = xstans_server_num_outputs(srv);
-    if (count > XSTANS_MAX_TRACKED_OUTPUTS)
-        count = XSTANS_MAX_TRACKED_OUTPUTS;
+    void **slot = xstans_server_display_listeners_slot(xstans_server_default());
+    return (xstans_display_listener_t **) slot;
+}
 
-    for (size_t i = 0; i < count; i++) {
+/* Fallback population only when a minimal DDX did not register physical or
+ * virtual outputs via xstans_server_upsert_output(). */
+static size_t
+ensure_outputs_populated(xstans_server_t *srv)
+{
+    size_t count = xstans_server_output_count(srv);
+    if (count > 0)
+        return count;
+
+    size_t nscreens = xstans_server_num_outputs(srv);
+    if (nscreens > XSTANS_MAX_OUTPUTS)
+        nscreens = XSTANS_MAX_OUTPUTS;
+
+    for (size_t i = 0; i < nscreens; i++) {
         ScreenPtr scr = xstans_server_get_screen(srv, i);
-        xstans_display_output_slot_t *slot = &g_outputs[i];
-
-        if (!slot->initialized) {
-            char cname[20];
-            snprintf(cname, sizeof(cname), "OUTPUT-%zu", i);
-            xstans_output_init(&slot->output, (uint32_t) i, cname);
-            slot->color = xstans_color_state_srgb();
-            slot->output.color_state = &slot->color;
-            slot->scale_120 = XSTANS_SCALE_DENOM;
-            slot->flags = 0;
-            slot->initialized = true;
-        }
-
-        if (scr) {
-            uint32_t phys_w = (uint32_t) (scr->width > 0 ? scr->width : 1);
-            uint32_t phys_h = (uint32_t) (scr->height > 0 ? scr->height : 1);
-            uint32_t log_w = xstans_scale_physical_to_logical(phys_w, slot->scale_120);
-            uint32_t log_h = xstans_scale_physical_to_logical(phys_h, slot->scale_120);
-            xstans_output_set_geometry(&slot->output, scr->x, scr->y,
-                                       log_w, log_h, phys_w, phys_h);
-            xstans_output_set_scale(&slot->output,
-                                    (double) slot->scale_120 / (double) XSTANS_SCALE_DENOM);
-            slot->output.connected = true;
-        }
+        if (!scr)
+            continue;
+        char cname[24];
+        snprintf(cname, sizeof(cname), "VIRTUAL-%zu", i);
+        xstans_output_t *out = xstans_server_upsert_output(srv, 0, (uint32_t) (i + 1u), cname);
+        if (!out)
+            break;
+        uint32_t phys_w = (uint32_t) (scr->width > 0 ? scr->width : 1);
+        uint32_t phys_h = (uint32_t) (scr->height > 0 ? scr->height : 1);
+        uint32_t log_w = xstans_scale_physical_to_logical(phys_w, out->scale_120);
+        uint32_t log_h = xstans_scale_physical_to_logical(phys_h, out->scale_120);
+        xstans_output_set_geometry(out, scr->x, scr->y, log_w, log_h, phys_w, phys_h);
+        out->connected = true;
     }
-    return count;
+
+    return xstans_server_output_count(srv);
 }
 
 static void
-broadcast_output_changed(const xstans_display_output_slot_t *slot)
+broadcast_output_changed(const xstans_output_t *out)
 {
-    if (!slot || !g_listeners)
+    xstans_display_listener_t **head = listeners_head();
+    if (!out || !head || !*head)
         return;
 
     xXstansDisplayOutputChangedEvent ev = {
         .type = (uint8_t) (xstansDisplayEventBase + XstansDisplayOutputChanged),
         .detail = 0,
         .sequenceNumber = 0,
-        .output_id = slot->output.id,
-        .scale_120 = slot->scale_120,
-        .logical_width = slot->output.logical_width,
-        .logical_height = slot->output.logical_height,
-        .flags = slot->flags,
-        .primaries = (uint8_t) slot->color.primaries,
-        .transfer = (uint8_t) slot->color.transfer,
-        .tonemap = (uint8_t) slot->color.tonemap,
+        .output_id = out->id,
+        .scale_120 = out->scale_120,
+        .logical_width = out->logical_width,
+        .logical_height = out->logical_height,
+        .flags = out->flags,
+        .primaries = (uint8_t) out->color.primaries,
+        .transfer = (uint8_t) out->color.transfer,
+        .tonemap = (uint8_t) out->color.tonemap,
         .pad0 = 0,
-        .max_luminance_nits_x100 = (uint32_t) (slot->color.max_luminance_nits * 100.0f),
+        .max_luminance_nits_x100 = (uint32_t) (out->color.max_luminance_nits * 100.0f),
     };
 
-    for (xstans_display_listener_t *l = g_listeners; l != NULL; l = l->next) {
+    for (xstans_display_listener_t *l = *head; l != NULL; l = l->next) {
         if (l->client && !l->client->clientGone) {
             ev.sequenceNumber = (uint16_t) l->client->sequence;
             WriteEventsToClient(l->client, 1, (xEvent *) &ev);
@@ -145,7 +140,11 @@ listener_free_cb(void *value, XID id)
 {
     (void) id;
     xstans_display_listener_t *target = value;
-    xstans_display_listener_t **pp = &g_listeners;
+    xstans_display_listener_t **pp = listeners_head();
+    if (!pp) {
+        free(target);
+        return Success;
+    }
     while (*pp) {
         if (*pp == target) {
             *pp = target->next;
@@ -183,7 +182,11 @@ ProcXstansDisplayListOutputs(ClientPtr client)
     REQUEST_SIZE_MATCH(xXstansDisplayListOutputsReq);
     (void) stuff;
 
-    size_t count = sync_outputs_from_server();
+    xstans_server_t *srv = xstans_server_default();
+    size_t count = ensure_outputs_populated(srv);
+    if (count > XSTANS_MAX_OUTPUTS)
+        count = XSTANS_MAX_OUTPUTS;
+
     size_t payload_bytes = count * sizeof(xXstansDisplayOutputWire);
 
     xXstansDisplayListOutputsReply rep = {
@@ -194,25 +197,27 @@ ProcXstansDisplayListOutputs(ClientPtr client)
         .num_outputs = (uint32_t) count,
     };
 
-    xXstansDisplayOutputWire wire[XSTANS_MAX_TRACKED_OUTPUTS];
+    xXstansDisplayOutputWire wire[XSTANS_MAX_OUTPUTS];
     for (size_t i = 0; i < count; i++) {
-        const xstans_display_output_slot_t *slot = &g_outputs[i];
+        const xstans_output_t *out = xstans_server_output_at(srv, i);
         memset(&wire[i], 0, sizeof(wire[i]));
-        wire[i].output_id = slot->output.id;
-        wire[i].logical_x = slot->output.logical_x;
-        wire[i].logical_y = slot->output.logical_y;
-        wire[i].logical_width = slot->output.logical_width;
-        wire[i].logical_height = slot->output.logical_height;
-        wire[i].physical_width = slot->output.physical_width;
-        wire[i].physical_height = slot->output.physical_height;
-        wire[i].scale_120 = slot->scale_120;
-        wire[i].flags = slot->flags;
-        wire[i].primaries = (uint8_t) slot->color.primaries;
-        wire[i].transfer = (uint8_t) slot->color.transfer;
-        wire[i].tonemap = (uint8_t) slot->color.tonemap;
-        wire[i].max_luminance_nits_x100 = (uint32_t) (slot->color.max_luminance_nits * 100.0f);
+        if (!out)
+            continue;
+        wire[i].output_id = out->id;
+        wire[i].logical_x = out->logical_x;
+        wire[i].logical_y = out->logical_y;
+        wire[i].logical_width = out->logical_width;
+        wire[i].logical_height = out->logical_height;
+        wire[i].physical_width = out->physical_width;
+        wire[i].physical_height = out->physical_height;
+        wire[i].scale_120 = out->scale_120;
+        wire[i].flags = out->flags;
+        wire[i].primaries = (uint8_t) out->color.primaries;
+        wire[i].transfer = (uint8_t) out->color.transfer;
+        wire[i].tonemap = (uint8_t) out->color.tonemap;
+        wire[i].max_luminance_nits_x100 = (uint32_t) (out->color.max_luminance_nits * 100.0f);
         snprintf(wire[i].connector_name, sizeof(wire[i].connector_name),
-                 "%s", slot->output.name);
+                 "%.19s", out->name);
     }
 
     dixWriteToClient(client, sizeof(rep), &rep);
@@ -236,16 +241,16 @@ ProcXstansDisplaySetOutputScale(ClientPtr client)
         return BadValue;
     }
 
-    size_t count = sync_outputs_from_server();
-    if (stuff->output_id >= count) {
+    xstans_server_t *srv = xstans_server_default();
+    ensure_outputs_populated(srv);
+    xstans_output_t *out = xstans_server_output_by_id(srv, stuff->output_id);
+    if (!out) {
         client->errorValue = stuff->output_id;
         return BadValue;
     }
 
-    xstans_display_output_slot_t *slot = &g_outputs[stuff->output_id];
-    slot->scale_120 = stuff->scale_120;
-    sync_outputs_from_server();
-    broadcast_output_changed(slot);
+    xstans_output_set_scale_120(out, stuff->scale_120);
+    broadcast_output_changed(out);
     return Success;
 }
 
@@ -264,29 +269,29 @@ ProcXstansDisplaySetOutputColorMode(ClientPtr client)
         return BadValue;
     }
 
-    size_t count = sync_outputs_from_server();
-    if (stuff->output_id >= count) {
+    xstans_server_t *srv = xstans_server_default();
+    ensure_outputs_populated(srv);
+    xstans_output_t *out = xstans_server_output_by_id(srv, stuff->output_id);
+    if (!out) {
         client->errorValue = stuff->output_id;
         return BadValue;
     }
 
-    xstans_display_output_slot_t *slot = &g_outputs[stuff->output_id];
-    slot->color.primaries = (xstans_primaries_t) stuff->primaries;
-    slot->color.transfer = (xstans_transfer_t) stuff->transfer;
-    slot->color.tonemap = (xstans_tonemap_t) stuff->tonemap;
-    slot->color.hdr_enabled = stuff->hdr_enabled != 0;
+    xstans_color_state_t next_color = out->color;
+    next_color.primaries = (xstans_primaries_t) stuff->primaries;
+    next_color.transfer = (xstans_transfer_t) stuff->transfer;
+    next_color.tonemap = (xstans_tonemap_t) stuff->tonemap;
+    next_color.hdr_enabled = stuff->hdr_enabled != 0;
     if (stuff->max_luminance_nits_x100 > 0)
-        slot->color.max_luminance_nits = (float) stuff->max_luminance_nits_x100 / 100.0f;
+        next_color.max_luminance_nits = (float) stuff->max_luminance_nits_x100 / 100.0f;
     if (stuff->min_luminance_nits_x10000 > 0)
-        slot->color.min_luminance_nits = (float) stuff->min_luminance_nits_x10000 / 10000.0f;
-    slot->color.reference_white_nits = slot->color.hdr_enabled ? 203.0f : 80.0f;
+        next_color.min_luminance_nits = (float) stuff->min_luminance_nits_x10000 / 10000.0f;
+    next_color.reference_white_nits = next_color.hdr_enabled ? 203.0f : 80.0f;
 
-    if (slot->color.hdr_enabled)
-        slot->flags |= XSTANS_OUTPUT_FLAG_HDR_ENABLED;
-    else
-        slot->flags &= ~XSTANS_OUTPUT_FLAG_HDR_ENABLED;
-
-    broadcast_output_changed(slot);
+    /* Commit to DRM/KMS connector if backed by a hardware driver; state is
+     * always recorded on the output so headless/virtual outputs also reflect it. */
+    (void) xstans_output_commit_color(out, &next_color);
+    broadcast_output_changed(out);
     return Success;
 }
 
@@ -370,8 +375,12 @@ ProcXstansDisplaySelectInput(ClientPtr client)
     REQUEST(xXstansDisplaySelectInputReq);
     REQUEST_SIZE_MATCH(xXstansDisplaySelectInputReq);
 
+    xstans_display_listener_t **head = listeners_head();
+    if (!head)
+        return BadAlloc;
+
     xstans_display_listener_t *existing = NULL;
-    for (xstans_display_listener_t *l = g_listeners; l != NULL; l = l->next) {
+    for (xstans_display_listener_t *l = *head; l != NULL; l = l->next) {
         if (l->client == client) {
             existing = l;
             break;
@@ -389,8 +398,8 @@ ProcXstansDisplaySelectInput(ClientPtr client)
                 free(l);
                 return BadAlloc;
             }
-            l->next = g_listeners;
-            g_listeners = l;
+            l->next = *head;
+            *head = l;
         }
     } else if (existing) {
         FreeResource(existing->res_id, RT_NONE);
@@ -427,8 +436,9 @@ static void
 XstansDisplayResetProc(ExtensionEntry *extEntry)
 {
     (void) extEntry;
-    memset(g_outputs, 0, sizeof(g_outputs));
-    g_listeners = NULL;
+    xstans_display_listener_t **head = listeners_head();
+    if (head)
+        *head = NULL;
     if (xstansDisplayEventBase) {
         EventSwapVector[xstansDisplayEventBase + XstansDisplayOutputChanged] = NotImplemented;
         xstansDisplayEventBase = 0;
@@ -459,6 +469,5 @@ XstansDisplayExtensionInit(void)
 
     xstansDisplayEventBase = ext->eventBase;
     EventSwapVector[xstansDisplayEventBase + XstansDisplayOutputChanged] = EventNoSwap;
-    memset(g_outputs, 0, sizeof(g_outputs));
-    sync_outputs_from_server();
+    ensure_outputs_populated(xstans_server_default());
 }

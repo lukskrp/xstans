@@ -24,7 +24,9 @@ test_output_handle(void)
     assert(out.id == 7);
     assert(strcmp(out.name, "DP-1") == 0);
     assert(xstans_output_scale(&out) == 1.0);
-    assert(out.color_state == NULL);
+    assert(out.scale_120 == XSTANS_SCALE_DENOM);
+    assert(out.color_state == &out.color);
+    assert(out.color.primaries == XSTANS_PRIMARIES_SRGB);
 
     xstans_output_set_geometry(&out, 1920, 0, 2560, 1440, 3840, 2160);
     assert(out.logical_x == 1920);

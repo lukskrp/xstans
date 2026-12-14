@@ -296,6 +296,25 @@ if build_xorg
              simple_xinit,
              args: [xstans_ctl, 'cap-status', '--', xvfb_server],
         )
+
+        output_topology_unit = executable('output-topology-unit',
+             'output-topology-unit.c',
+             include_directories: xstans_public_inc,
+             link_with: xstans_core_ctx,
+        )
+
+        test('output-topology-unit',
+             simple_xinit,
+             args: [
+                 output_topology_unit,
+                 '--',
+                 xvfb_server,
+                 '-screen', '0', '3840x2160x24',
+                 '-crtcs', '2@1920x1080',
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'output-topology-policy.conf'),
+             ],
+        )
     endif
 
     python3_prog = find_program('python3')

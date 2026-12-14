@@ -96,6 +96,7 @@ SOFTWARE.
 #include "os/audit_priv.h"
 #include "os/auth.h"
 #include "os/client_priv.h"
+#include "xstans/client.h"
 #include "os/io_priv.h"
 #include "os/log_priv.h"
 #include "os/osdep.h"
@@ -587,6 +588,7 @@ AllocNewConnection(XtransConnInfo trans_conn, int fd, CARD32 conn_time)
         return NULL;
     }
     client->local = ComputeLocalClient(client);
+    xstans_client_populate_peercred(client->xstans_client, fd);
     ospoll_add(server_poll, fd,
                ospoll_trigger_edge,
                ClientReady,

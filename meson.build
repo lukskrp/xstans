@@ -481,6 +481,7 @@ if get_option('libunwind')
 endif
 
 top_dir_inc = include_directories('.')
+xstans_public_inc = include_directories('include')
 
 serverconfigdir = get_option('serverconfigdir')
 if serverconfigdir == ''
@@ -537,8 +538,9 @@ subdir('include')
 
 subdir('doc')
 
-# X server core
+# X server core and architectural subsystem libraries
 if build_xserver
+    subdir('xstans/core')
     subdir('config')
     subdir('dix')
     subdir('fb')
@@ -551,28 +553,44 @@ if build_xserver
     if build_glamor
         subdir('glamor')
     endif
+    if build_namespace
+        subdir('Xext/namespace')
+    endif
 
-    # Common static libraries of all X servers
-    libxserver = [
-        libxserver_mi,
-        libxserver_dix,
+    # Subsystem 1: xstans-core (C17 context handles, DIX, OS event loop & sockets)
+    libxstans_core = static_library(
+        'xstans_core',
+        link_whole: [
+            xstans_core_ctx,
+            xstans_core_server,
+            libxserver_dix,
+            libxserver_os,
+        ],
+        dependencies: [
+            common_dep,
+            m_dep,
+            dl_dep,
+            sha1_dep,
+            dependency('xau'),
+        ],
+    )
+
+    # Subsystem 2: xstans-compat-x11 (X11 protocol extensions & GLX/GLVND)
+    xstans_compat_x11_parts = [
         libxserver_composite,
         libxserver_damageext,
         libxserver_dbe,
         libxserver_randr,
-        libxserver_miext_damage,
         libxserver_render,
         libxserver_present,
         libxserver_xres,
         libxserver_xext,
         libxserver_xcmisc,
         libxserver_sync,
-        libxserver_miext_sync,
         libxserver_xfixes,
         libxserver_xi,
         libxserver_xkeyboard,
         libxserver_record,
-        libxserver_os,
         libxserver_dri3,
         libxserver_shm,
         libxserver_dpms,
@@ -580,13 +598,55 @@ if build_xserver
         libxserver_shape,
         libxserver_saver,
         libxserver_bigreq,
-        libxserver_geext
+        libxserver_geext,
     ]
-
     if build_namespace
-        subdir('Xext/namespace')
-        libxserver += libxserver_namespace
+        xstans_compat_x11_parts += libxserver_namespace
     endif
+    if build_glx
+        xstans_compat_x11_parts += [libxserver_glx, libglxvnd]
+    endif
+    xstans_compat_x11_deps = [
+        common_dep,
+        xshmfence_dep,
+        dl_dep,
+    ]
+    if build_glx
+        xstans_compat_x11_deps += dependency('gl', version: '>= 1.2')
+    endif
+    libxstans_compat_x11 = static_library(
+        'xstans_compat_x11',
+        link_whole: xstans_compat_x11_parts,
+        dependencies: xstans_compat_x11_deps,
+    )
+
+    # Subsystem 3: xstans-render (glamor GPU acceleration + mi/fb/damage/sync/shadow)
+    xstans_render_parts = [
+        libxserver_mi,
+        libxserver_fb,
+        libxserver_miext_damage,
+        libxserver_miext_sync,
+        libxserver_miext_shadow,
+    ]
+    if build_glamor
+        xstans_render_parts += [glamor, glamor_ddxcomp_internal]
+    endif
+    xstans_render_deps = [common_dep, m_dep]
+    if build_glamor
+        xstans_render_deps += [epoxy_dep, libdrm_dep, gbm_dep]
+    endif
+    libxstans_render = static_library(
+        'xstans_render',
+        link_whole: xstans_render_parts,
+        dependencies: xstans_render_deps,
+    )
+
+    # Common subsystem group shared by xstans and Xvfb
+    libxserver = [
+        libxstans_core,
+        libxstans_compat_x11,
+        libxstans_render,
+    ]
 endif
 
 if build_xorg

@@ -205,12 +205,6 @@ extern CARD32
 xorgGetVersion(void);
 extern CARD32
 xf86GetModuleVersion(void *module);
-extern void *
-xf86LoadDrvSubModule(DriverPtr drv, const char *name);
-extern void *
-xf86LoadSubModule(ScrnInfoPtr pScrn, const char *name);
-extern void *
-xf86LoadOneModule(const char *name, void *optlist);
 extern void
 xf86UnloadSubModule(void *mod);
 extern Bool

@@ -122,6 +122,8 @@ Equipment Corporation.
 #include "dix/server_priv.h"
 #include "dix/settings_priv.h"
 #include "dix/window_priv.h"
+#include "xstans/client.h"
+#include "xstans/server.h"
 #include "include/resource.h"
 #include "miext/extinit_priv.h"
 #include "os/auth.h"
@@ -3586,6 +3588,8 @@ CloseDownClient(ClientPtr client)
         /* Disable client ID tracking. This must be done after
          * ClientStateCallback. */
         ReleaseClientIds(client);
+        xstans_client_free(client->xstans_client);
+        client->xstans_client = NULL;
 #ifdef XSERVER_DTRACE
         XSERVER_CLIENT_DISCONNECT(client->index);
 #endif
@@ -3629,6 +3633,7 @@ InitClient(ClientPtr client, int i, void *ospriv)
     client->smart_start_tick = SmartScheduleTime;
     client->smart_stop_tick = SmartScheduleTime;
     client->clientIds = NULL;
+    client->xstans_client = xstans_client_new((uint32_t) i);
 }
 
 /************************
@@ -3962,7 +3967,8 @@ int AddScreen(ScreenInitProcPtr pfnInit, int argc, char **argv, void *closure)
     ScreenPtr pScreen;
     bool ret;
 
-    i = screenInfo.numScreens;
+    xstans_server_t *srv = xstans_server_default();
+    i = (int)xstans_server_num_outputs(srv);
     if (i == MAXSCREENS)
         return -1;
 
@@ -3983,13 +3989,14 @@ int AddScreen(ScreenInitProcPtr pfnInit, int argc, char **argv, void *closure)
        any of the strings pointed to by argv.  They may be passed to
        multiple screens.
      */
-    screenInfo.screens[i] = pScreen;
-    screenInfo.numScreens++;
+    xstans_server_set_screen(srv, (size_t)i, pScreen);
+    xstans_server_set_num_outputs(srv, (size_t)(i + 1));
     if (!(*pfnInit) (pScreen, argc, argv, closure)) {
         dixFreeScreenSpecificPrivates(pScreen);
         dixFreePrivates(pScreen->devPrivates, PRIVATE_SCREEN);
         free(pScreen);
-        screenInfo.numScreens--;
+        xstans_server_set_screen(srv, (size_t)i, NULL);
+        xstans_server_set_num_outputs(srv, (size_t)i);
         return -1;
     }
 
@@ -4004,7 +4011,8 @@ int AddGPUScreen(ScreenInitProcPtr pfnInit, int argc, char **argv, void *closure
     ScreenPtr pScreen;
     bool ret;
 
-    i = screenInfo.numGPUScreens;
+    xstans_server_t *srv = xstans_server_default();
+    i = (int)xstans_server_num_gpu_outputs(srv);
     if (i == MAXGPUSCREENS)
         return -1;
 
@@ -4026,12 +4034,13 @@ int AddGPUScreen(ScreenInitProcPtr pfnInit, int argc, char **argv, void *closure
        any of the strings pointed to by argv.  They may be passed to
        multiple screens.
      */
-    screenInfo.gpuscreens[i] = pScreen;
-    screenInfo.numGPUScreens++;
+    xstans_server_set_gpu_screen(srv, (size_t)i, pScreen);
+    xstans_server_set_num_gpu_outputs(srv, (size_t)(i + 1));
     if (!(*pfnInit) (pScreen, argc, argv, closure)) {
         dixFreePrivates(pScreen->devPrivates, PRIVATE_SCREEN);
         free(pScreen);
-        screenInfo.numGPUScreens--;
+        xstans_server_set_gpu_screen(srv, (size_t)i, NULL);
+        xstans_server_set_num_gpu_outputs(srv, (size_t)i);
         return -1;
     }
 
@@ -4047,12 +4056,15 @@ RemoveGPUScreen(ScreenPtr pScreen)
     if (!pScreen->isGPU)
         return;
 
+    xstans_server_t *srv = xstans_server_default();
+    int n_gpu = (int)xstans_server_num_gpu_outputs(srv);
     idx = pScreen->myNum - GPU_SCREEN_OFFSET;
-    for (int j = idx; j < screenInfo.numGPUScreens - 1; j++) {
-        screenInfo.gpuscreens[j] = screenInfo.gpuscreens[j + 1];
-        screenInfo.gpuscreens[j]->myNum = j + GPU_SCREEN_OFFSET;
+    for (int j = idx; j < n_gpu - 1; j++) {
+        ScreenPtr next = xstans_server_get_gpu_screen(srv, (size_t)(j + 1));
+        xstans_server_set_gpu_screen(srv, (size_t)j, next);
+        next->myNum = j + GPU_SCREEN_OFFSET;
     }
-    screenInfo.numGPUScreens--;
+    xstans_server_set_num_gpu_outputs(srv, (size_t)(n_gpu - 1));
 
     /* this gets freed later in the resource list, but without
      * the screen existing it causes crashes - so remove it here */

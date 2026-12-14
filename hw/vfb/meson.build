@@ -1,30 +1,33 @@
-srcs = [
-    'InitInput.c',
-    'InitOutput.c',
+# Subsystem 6: xstans-headless (Xvfb headless backend for CI/testing)
+libxstans_headless = static_library(
+    'xstans_headless',
+    [
+        'InitInput.c',
+        'InitOutput.c',
+        '../stubs/ddxBeforeReset.c',
+    ],
+    include_directories: inc,
+    dependencies: common_dep,
+    link_whole: [
+        libxserver_xkeyboard_stubs,
+        libxserver_xi_stubs,
+    ],
+)
+
+srcs_xvfb = [
     '../../mi/miinitext.c',
     '../../mi/miinitext.h',
-    '../stubs/ddxBeforeReset.c',
 ]
-
-vfb_glamor = []
-if build_glamor
-    vfb_glamor += [ glamor, glamor_ddxcomp_internal ]
-endif
 
 xvfb_server = executable(
     'Xvfb',
-    srcs,
+    srcs_xvfb,
     include_directories: inc,
     dependencies: common_dep,
     link_with: [
-        vfb_glamor,
+        libxstans_headless,
         libxserver_main,
-        libxserver_fb,
         libxserver,
-        libxserver_xkeyboard_stubs,
-        libxserver_xi_stubs,
-        libxserver_glx,
-        libglxvnd,
     ],
     install: true,
 )

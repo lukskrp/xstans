@@ -60,6 +60,7 @@ typedef enum { ClientStateInitial,
 } ClientState;
 
 typedef int (*xstans_request_proc_t)(ClientPtr /* pClient */);
+struct xstans_client;
 
 struct _Client {
     void *requestBuffer;
@@ -101,6 +102,7 @@ struct _Client {
 
     /* driver should never ever touch anything beyond here */
     struct xorg_list saveSets;
+    struct xstans_client *xstans_client;
 };
 
 extern TimeStamp currentTime;

@@ -152,3 +152,23 @@ xstans_cap_verdict_t xstans_cap_check(xstans_cap_broker_t *broker,
 `xstans` has **zero hard dependency on TulsiOS**, but aligns natively with two TulsiOS components:
 - **`OTK` / `OSK` (ADR 0009):** `OTK` already tracks monitor connector names and scale factors and carries GTK 4's scene-kit renderer (`libosk-3`). `xstans`'s native per-output fractional scaling and HDR protocols fill the exact gap documented in TulsiOS `ADR 0009`.
 - **`Starah` (Optional Policy Delegate):** When `xstans_cap_check()` returns `XSTANS_CAP_ASK` on TulsiOS, an optional D-Bus policy bridge can delegate agent/app display capability prompts directly to `starahd`, giving AI agents and desktop apps one unified human-approval surface. On other Linux distros, `xstans` uses its own standalone local policy file / prompt hook.
+
+---
+
+## 5. Phase 2 Monolith Decomposition Status (Wave 2D)
+
+The 6 architectural subsystems are enforced as explicit Meson static library targets and checked in CI via `test/check-subsystem-boundaries.py` (`xstans:subsystem-boundaries`):
+
+| Subsystem Archive | Responsibility |
+|---|---|
+| `libxstans_core.a` | C17 context handles (`include/xstans/{server,client,output,surface}.h`, `xstans/core/`), DIX, OS event loop & `SO_PEERCRED` + `cgroup v2` socket identity |
+| `libxstans_compat_x11.a` | X11 protocol extensions (`Xext/*`), GLX, GLVND, Xnamespace |
+| `libxstans_render.a` | `glamor` GPU acceleration, `mi`, `fb`, `miext/{damage,sync,shadow}` |
+| `libxstans_kms.a` | Linux DRM/KMS `modesetting`, `glamor_egl`, CRTC/RandR modes, EDID, udev/logind |
+| `libxstans_input.a` | Built-in native Linux `libinput` backend (`xstans/input/`) + `inputtest`/`null` |
+| `libxstans_headless.a` | `Xvfb` headless CI/testing backend |
+
+### Monolith Coupling Progress (`02176e3c` → Wave 2D)
+- **Dynamically exported internal symbols (`nm -D xstans`):** `1,418` (`_X_EXPORT`) → **`0`**.
+- **Mutable global dispatch tables (`ProcVector` / `SwappedProcVector`):** `77` → **`0`** (`CoreProcVector[128]` and `InitialVector[3]` live in `.data.rel.ro`; extension procs are file-local in `dix/extension.c`).
+- **Global `screenInfo` references (C/H):** `312` (fork baseline) → `166` (post-Wave 2C) → **`99`** across `28` files (`−68.3%`), with all `dix/screenint_priv.h`, `dix/main.c`, `dix/getevents.c`, `dix/inpututils.c`, `dix/dispatch.c` screen-lifecycle, and `hw/xfree86/common/xf86Helper.c` accesses routed through `xstans_server_t`. Remaining 99 sites: `test/` (`25`), `dix/` wire pixmap-format fields & backing storage (`23`), `Xext/` (`17`), `mi/` (`15`), `hw/vfb/InitOutput.c` (`8`), `hw/xfree86/common/` wire pixmap-format init (`8`), `include/` (`3`).

@@ -10,7 +10,8 @@
 
 #include "include/callback.h"
 #include "include/screenint.h"
-#include "include/scrnintstr.h" /* for screenInfo */
+#include "include/scrnintstr.h"
+#include "xstans/server.h"
 
 
 typedef bool (*ScreenInitProcPtr)(ScreenPtr pScreen, int argc, char **argv, void *closure);
@@ -29,20 +30,18 @@ void DetachOffloadGPU(ScreenPtr slave);
 void InitOutput(int argc, char **argv);
 
 static inline ScreenPtr dixGetMasterScreen(void) {
-    return screenInfo.screens[0];
+    return xstans_server_master_screen(xstans_server_default());
 }
 
 /*
- * retrieve pointer to screen by it's index. If index is above the total
+ * retrieve pointer to screen by its index. If index is above the total
  * number of screens, returns NULL
  *
  * @param idx screen index
  * @return pointer to idx'th screen or NULL
  */
 static inline ScreenPtr dixGetScreenPtr(unsigned int idx) {
-    if (idx < (unsigned int)screenInfo.numScreens)
-        return screenInfo.screens[idx];
-    return NULL;
+    return xstans_server_get_screen(xstans_server_default(), idx);
 }
 
 /*
@@ -52,59 +51,49 @@ static inline ScreenPtr dixGetScreenPtr(unsigned int idx) {
  * @return TRUE if the screen at this index exists
  */
 static inline bool dixScreenExists(unsigned int idx) {
-    return ((idx < (unsigned int)screenInfo.numScreens) &&
-            (screenInfo.screens[idx] != NULL));
+    return xstans_server_screen_exists(xstans_server_default(), idx);
 }
 
 /*
- * macro for looping over all screens (up to `screenInfo.numScreens`).
- * Makes a new scopes and declares `walkScreenIdx` as the current screen's
- * index number as well as `walkScreen` as poiner to current ScreenRec
- *
- * @param __LAMBDA__ the code to be executed in each iteration step.
+ * macro for looping over all outputs/screens registered on xstans_server_t.
  */
 #define DIX_FOR_EACH_SCREEN(__LAMBDA__) \
     do { \
-        for (int walkScreenIdx = 0; walkScreenIdx < screenInfo.numScreens; walkScreenIdx++) { \
-            ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx]; \
+        const xstans_server_t *__xstans_srv = xstans_server_default(); \
+        int __xstans_n = (int)xstans_server_num_outputs(__xstans_srv); \
+        for (int walkScreenIdx = 0; walkScreenIdx < __xstans_n; walkScreenIdx++) { \
+            ScreenPtr walkScreen = xstans_server_get_screen(__xstans_srv, (size_t)walkScreenIdx); \
             (void)walkScreen; \
             __LAMBDA__; \
         } \
     } while (0);
 
 /*
- * macro for looping over a range of screens (up to `start + num`,
- * limited by `screenInfo.numScreens`).
- * Makes a new scope and declares `walkScreenIdx` as the current screen's
- * index number as well as `walkScreen` as pointer to current ScreenRec
- *
- * @param start starting screen index
- * @param num number of screens to walk (limited by screenInfo.numScreens)
- * @param __LAMBDA__ the code to be executed in each iteration step.
+ * macro for looping over a bounded range of outputs/screens on xstans_server_t.
  */
 #define DIX_FOR_N_SCREENS(start, num, __LAMBDA__) \
     do { \
-        unsigned walkStop = (unsigned)(start + num); \
-        if (walkStop > screenInfo.numScreens) \
-            walkStop = screenInfo.numScreens; \
-        for (unsigned walkScreenIdx = start; walkScreenIdx < walkStop; walkScreenIdx++) { \
-            ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx]; \
+        const xstans_server_t *__xstans_srv = xstans_server_default(); \
+        unsigned __xstans_n = (unsigned)xstans_server_num_outputs(__xstans_srv); \
+        unsigned walkStop = (unsigned)((start) + (num)); \
+        if (walkStop > __xstans_n) \
+            walkStop = __xstans_n; \
+        for (unsigned walkScreenIdx = (start); walkScreenIdx < walkStop; walkScreenIdx++) { \
+            ScreenPtr walkScreen = xstans_server_get_screen(__xstans_srv, (size_t)walkScreenIdx); \
             (void)walkScreen; \
             __LAMBDA__; \
         } \
     } while (0);
 
 /*
- * macro for looping over all GPU screens (up to `screenInfo.numScreens`).
- * Makes a new scopes and declares `walkScreenIdx` as the current screen's
- * index number as well as `walkScreen` as poiner to current ScreenRec
- *
- * @param __LAMBDA__ the code to be executed in each iteration step.
+ * macro for looping over all GPU screens registered on xstans_server_t.
  */
 #define DIX_FOR_EACH_GPU_SCREEN(__LAMBDA__) \
     do { \
-        for (int walkScreenIdx = 0; walkScreenIdx < screenInfo.numGPUScreens; walkScreenIdx++) { \
-            ScreenPtr walkScreen = screenInfo.gpuscreens[walkScreenIdx]; \
+        const xstans_server_t *__xstans_srv = xstans_server_default(); \
+        int __xstans_n = (int)xstans_server_num_gpu_outputs(__xstans_srv); \
+        for (int walkScreenIdx = 0; walkScreenIdx < __xstans_n; walkScreenIdx++) { \
+            ScreenPtr walkScreen = xstans_server_get_gpu_screen(__xstans_srv, (size_t)walkScreenIdx); \
             (void)walkScreen; \
             __LAMBDA__; \
         } \

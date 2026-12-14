@@ -60,8 +60,9 @@ void dixInitConnectionBlock(void)
     x_rpcbuf_t rpcbuf = { 0 };
 
     {
-        screenInfo.numRoots = screenInfo.numScreens;
-        rpcbuf = dixBuildConnectionBlock(screenInfo.numScreens);
+        int n_outputs = (int)xstans_server_num_outputs(xstans_server_default());
+        screenInfo.numRoots = n_outputs;
+        rpcbuf = dixBuildConnectionBlock(n_outputs);
     }
 
     if (rpcbuf.error)
@@ -134,7 +135,7 @@ x_rpcbuf_t dixBuildConnectionBlock(int maxscreens)
     const char VendorString[] = "XLibre";
 
     if (!maxscreens) {
-        maxscreens = screenInfo.numScreens;
+        maxscreens = (int)xstans_server_num_outputs(xstans_server_default());
     }
 
     x_rpcbuf_t rpcbuf = { 0 };
@@ -205,7 +206,7 @@ char *dixNewConnectionInfoBlock(ClientPtr pClient, size_t *sz, size_t *scrOffset
     xWindowRoot *root = (xWindowRoot *) (newone + dixConnBlockScreenStart(newone));
     int numScreens = ((xConnSetup *) newone)->numRoots;
     for (unsigned int walkScreenIdx = 0; walkScreenIdx < numScreens; walkScreenIdx++) {
-        ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx];
+        ScreenPtr walkScreen = xstans_server_get_screen(xstans_server_default(), (size_t)walkScreenIdx);
         WindowPtr pRoot = walkScreen->root;
 
         root->currentInputMask = pRoot->eventMask | wOtherEventMasks(pRoot);

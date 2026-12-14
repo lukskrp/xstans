@@ -334,15 +334,15 @@ updateSlaveDeviceCoords(DeviceIntPtr master, DeviceIntPtr pDev)
         pDev->last.valuators[0] = rescaleValuatorAxis(pDev->last.valuators[0],
                                                       NULL,
                                                       pDev->valuator->axes + 0,
-                                                      screenInfo.x,
-                                                      screenInfo.width);
+                                                      xstans_server_desktop_x(xstans_server_default()),
+                                                      (int)xstans_server_desktop_width(xstans_server_default()));
     }
     if (pDev->valuator->numAxes > 1) {
         pDev->last.valuators[1] = rescaleValuatorAxis(pDev->last.valuators[1],
                                                       NULL,
                                                       pDev->valuator->axes + 1,
-                                                      screenInfo.y,
-                                                      screenInfo.height);
+                                                      xstans_server_desktop_y(xstans_server_default()),
+                                                      (int)xstans_server_desktop_height(xstans_server_default()));
     }
 
     /* other axes are left as-is */
@@ -746,7 +746,7 @@ scale_for_device_resolution(DeviceIntPtr dev, ValuatorMask *mask)
     int xrange = v->axes[0].max_value - v->axes[0].min_value + 1;
     int yrange = v->axes[1].max_value - v->axes[1].min_value + 1;
 
-    double screen_ratio = 1.0 * screenInfo.width/screenInfo.height;
+    double screen_ratio = 1.0 * (int)xstans_server_desktop_width(xstans_server_default())/(int)xstans_server_desktop_height(xstans_server_default());
     double device_ratio = 1.0 * xrange/yrange;
     double resolution_ratio = 1.0;
     double ratio;
@@ -837,7 +837,7 @@ scale_from_screen(DeviceIntPtr dev, ValuatorMask *mask, int flags)
             scaled += scr->x;
         scaled = rescaleValuatorAxis(scaled,
                                      NULL, dev->valuator->axes + 0,
-                                     screenInfo.x, screenInfo.width);
+                                     xstans_server_desktop_x(xstans_server_default()), (int)xstans_server_desktop_width(xstans_server_default()));
         valuator_mask_set_double(mask, 0, scaled);
     }
     if (valuator_mask_isset(mask, 1)) {
@@ -846,7 +846,7 @@ scale_from_screen(DeviceIntPtr dev, ValuatorMask *mask, int flags)
             scaled += scr->y;
         scaled = rescaleValuatorAxis(scaled,
                                      NULL, dev->valuator->axes + 1,
-                                     screenInfo.y, screenInfo.height);
+                                     xstans_server_desktop_y(xstans_server_default()), (int)xstans_server_desktop_height(xstans_server_default()));
         valuator_mask_set_double(mask, 1, scaled);
     }
 }
@@ -891,9 +891,9 @@ scale_to_desktop(DeviceIntPtr dev, ValuatorMask *mask,
 
     /* scale x&y to desktop coordinates */
     *screenx = rescaleValuatorAxis(x, dev->valuator->axes + 0, NULL,
-                                   screenInfo.x, screenInfo.width);
+                                   xstans_server_desktop_x(xstans_server_default()), (int)xstans_server_desktop_width(xstans_server_default()));
     *screeny = rescaleValuatorAxis(y, dev->valuator->axes + 1, NULL,
-                                   screenInfo.y, screenInfo.height);
+                                   xstans_server_desktop_y(xstans_server_default()), (int)xstans_server_desktop_height(xstans_server_default()));
 
     *devx = x;
     *devy = y;
@@ -950,11 +950,11 @@ positionSprite(DeviceIntPtr dev, int mode, ValuatorMask *mask,
      */
     if (tmpx != *screenx)
         *devx = rescaleValuatorAxis(*screenx, NULL, dev->valuator->axes + 0,
-                                    screenInfo.x, screenInfo.width);
+                                    xstans_server_desktop_x(xstans_server_default()), (int)xstans_server_desktop_width(xstans_server_default()));
 
     if (tmpy != *screeny)
         *devy = rescaleValuatorAxis(*screeny, NULL, dev->valuator->axes + 1,
-                                    screenInfo.y, screenInfo.height);
+                                    xstans_server_desktop_y(xstans_server_default()), (int)xstans_server_desktop_height(xstans_server_default()));
 
     /* Recalculate the per-screen device coordinates */
     if (valuator_mask_isset(mask, 0)) {

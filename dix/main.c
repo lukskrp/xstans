@@ -180,7 +180,8 @@ dix_main(int argc, char *argv[], char *envp[])
 
     HWEventQueueType alwaysCheckForInput[2] = { 0, 1 };
     SetInputCheck(&alwaysCheckForInput[0], &alwaysCheckForInput[1]);
-    screenInfo.numScreens = 0;
+    xstans_server_t *xstans_srv = xstans_server_default();
+    xstans_server_set_num_outputs(xstans_srv, 0);
 
     InitAtoms();
     InitEvents();
@@ -190,7 +191,7 @@ dix_main(int argc, char *argv[], char *envp[])
     InitCallbackManager();
     InitOutput(argc, argv);
 
-    if (screenInfo.numScreens < 1)
+    if (xstans_server_num_outputs(xstans_srv) < 1)
         FatalError("no screens found");
     LogMessageVerb(X_INFO, 1, "Output(s) initialized\n");
 
@@ -283,23 +284,19 @@ dix_main(int argc, char *argv[], char *envp[])
     CloseDownDevices();
     CloseDownEvents();
 
-    if (screenInfo.numGPUScreens > 0) {
-        for (int walkScreenIdx = screenInfo.numGPUScreens - 1; walkScreenIdx >= 0; walkScreenIdx--) {
-            ScreenPtr walkScreen = screenInfo.gpuscreens[walkScreenIdx];
-            dixFreeScreen(walkScreen);
-            screenInfo.numGPUScreens = walkScreenIdx;
-        }
+    for (int walkScreenIdx = (int)xstans_server_num_gpu_outputs(xstans_srv) - 1; walkScreenIdx >= 0; walkScreenIdx--) {
+        ScreenPtr walkScreen = xstans_server_get_gpu_screen(xstans_srv, (size_t)walkScreenIdx);
+        dixFreeScreen(walkScreen);
+        xstans_server_set_num_gpu_outputs(xstans_srv, (size_t)walkScreenIdx);
     }
-    memset(&screenInfo.gpuscreens, 0, sizeof(screenInfo.gpuscreens));
+    xstans_server_reset_gpu_screens(xstans_srv);
 
-    if (screenInfo.numScreens > 0) {
-        for (int walkScreenIdx = screenInfo.numScreens - 1; walkScreenIdx >= 0; walkScreenIdx--) {
-            ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx];
-            dixFreeScreen(walkScreen);
-            screenInfo.numScreens = walkScreenIdx;
-        }
+    for (int walkScreenIdx = (int)xstans_server_num_outputs(xstans_srv) - 1; walkScreenIdx >= 0; walkScreenIdx--) {
+        ScreenPtr walkScreen = xstans_server_get_screen(xstans_srv, (size_t)walkScreenIdx);
+        dixFreeScreen(walkScreen);
+        xstans_server_set_num_outputs(xstans_srv, (size_t)walkScreenIdx);
     }
-    memset(&screenInfo.screens, 0, sizeof(screenInfo.screens));
+    xstans_server_reset_screens(xstans_srv);
 
     ReleaseClientIds(serverClient);
     dixFreePrivates(serverClient->devPrivates, PRIVATE_CLIENT);

@@ -595,9 +595,10 @@ InitOutput(int argc, char **argv)
              * Hook in our ScrnInfoRec, and initialise some other pScreen
              * fields.
              */
-            dixSetPrivate(&screenInfo.screens[scr_index]->devPrivates,
+            ScreenPtr addedScreen = xstans_server_get_screen(xstans_server_default(), (size_t)scr_index);
+            dixSetPrivate(&addedScreen->devPrivates,
                           xf86ScreenKey, xf86Screens[i]);
-            xf86Screens[i]->pScreen = screenInfo.screens[scr_index];
+            xf86Screens[i]->pScreen = addedScreen;
             /* The driver should set this, but make sure it is set anyway */
             xf86Screens[i]->vtSema = TRUE;
         }
@@ -638,9 +639,10 @@ InitOutput(int argc, char **argv)
         scr_index = AddGPUScreen(xf86ScreenInit, argc, argv, pScrn);
         xf86VGAarbiterUnlock(pScrn);
         if (scr_index >= 0) {
-            dixSetPrivate(&screenInfo.gpuscreens[scr_index]->devPrivates,
+            ScreenPtr addedGpuScreen = xstans_server_get_gpu_screen(xstans_server_default(), (size_t)scr_index);
+            dixSetPrivate(&addedGpuScreen->devPrivates,
                           xf86ScreenKey, xf86GPUScreens[i]);
-            pScrn->pScreen = screenInfo.gpuscreens[scr_index];
+            pScrn->pScreen = addedGpuScreen;
             /* The driver should set this, but make sure it is set anyway */
             pScrn->vtSema = TRUE;
         } else {

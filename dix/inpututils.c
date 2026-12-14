@@ -850,10 +850,10 @@ update_desktop_dimensions(void)
         y2 = MAX(y2, walkScreen->y + walkScreen->height);
     });
 
-    screenInfo.x = x1;
-    screenInfo.y = y1;
-    screenInfo.width = x2 - x1;
-    screenInfo.height = y2 - y1;
+    xstans_server_set_desktop_geometry(xstans_server_default(),
+                                       x1, y1,
+                                       (uint32_t)(x2 - x1),
+                                       (uint32_t)(y2 - y1));
 }
 
 /*

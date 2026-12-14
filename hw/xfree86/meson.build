@@ -36,13 +36,51 @@ subdir('parser')
 subdir('ramdac')
 subdir('xkb')
 
-xstans_glamor_libs = []
+xstans_glamor_egl_libs = []
 if build_glamor and build_gbm
     subdir('glamor_egl')
-    xstans_glamor_libs += [xstans_glamor_egl, glamor, glamor_ddxcomp_internal]
+    xstans_glamor_egl_libs += [xstans_glamor_egl]
 endif
 
 subdir('drivers')
+
+# Subsystem 4: xstans-kms (DRM/KMS modesetting, GBM/EGL bridge, EDID, udev/logind)
+libxstans_kms = static_library(
+    'xstans_kms',
+    link_whole: [
+        xorg_common,
+        xorg_ddc,
+        xorg_xkb,
+        xorg_modes,
+        xorg_os_support,
+        xorg_parser,
+        xorg_ramdac,
+        libxserver_config,
+    ] + xstans_glamor_egl_libs + xstans_builtin_video_libs,
+    dependencies: [
+        common_dep,
+        libxcvt_dep,
+        libdrm_dep,
+        gbm_dep,
+        epoxy_dep,
+        pciaccess_dep,
+        config_dep,
+    ],
+)
+
+# Subsystem 5: xstans-input (built-in native libinput + inputtest/null drivers)
+libxstans_input = static_library(
+    'xstans_input',
+    link_whole: [
+        xstans_libinput,
+    ] + xstans_builtin_input_libs,
+    dependencies: [
+        common_dep,
+        libinput_dep,
+        udev_dep,
+        m_dep,
+    ],
+)
 
 srcs_xorg = [
     '../../mi/miinitext.c',
@@ -50,27 +88,13 @@ srcs_xorg = [
 ]
 
 xorg_link = [
-    libxserver,
-    libglxvnd,
-    xorg_common,
-    xorg_ddc,
-    xorg_xkb,
-    xorg_modes,
-    xorg_os_support,
-    xorg_parser,
-    xorg_ramdac,
-    libxserver_fb,
-    libxserver_miext_shadow,
+    libxstans_core,
+    libxstans_compat_x11,
+    libxstans_render,
+    libxstans_kms,
+    libxstans_input,
     libxserver_main,
-    libxserver_config,
-    xstans_libinput,
 ]
-if build_glx
-    xorg_link += libxserver_glx
-endif
-xorg_link += xstans_glamor_libs
-xorg_link += xstans_builtin_video_libs
-xorg_link += xstans_builtin_input_libs
 
 xorg_deps = [
     pixman_dep,

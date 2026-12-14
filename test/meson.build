@@ -207,4 +207,31 @@ if build_xorg
     )
 
     test('input-unit', input_unit)
+
+    context_unit = executable('context-unit',
+         'context-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: xstans_core_ctx,
+    )
+
+    test('context-unit', context_unit)
+
+    python3_prog = find_program('python3')
+    test('subsystem-boundaries',
+         python3_prog,
+         args: [
+             files('check-subsystem-boundaries.py'),
+             meson.project_source_root(),
+             meson.project_build_root(),
+             xserver_exec.full_path(),
+         ],
+         depends: [
+             xserver_exec,
+             libxstans_core,
+             libxstans_compat_x11,
+             libxstans_render,
+             libxstans_kms,
+             libxstans_input,
+         ] + (get_option('xvfb') ? [libxstans_headless] : []),
+    )
 endif

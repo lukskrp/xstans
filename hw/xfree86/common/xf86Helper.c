@@ -1392,30 +1392,6 @@ xf86GetModuleVersion(void *module)
     return 0;
 }
 
-void *
-xf86LoadDrvSubModule(DriverPtr drv, const char *name)
-{
-    (void)drv;
-    (void)name;
-    return NULL;
-}
-
-void *
-xf86LoadSubModule(ScrnInfoPtr pScrn, const char *name)
-{
-    (void)pScrn;
-    (void)name;
-    return NULL;
-}
-
-void *
-xf86LoadOneModule(const char *name, void *opt)
-{
-    (void)name;
-    (void)opt;
-    return NULL;
-}
-
 void
 xf86UnloadSubModule(void *mod)
 {
@@ -1596,12 +1572,15 @@ xf86ScreenToScrn(ScreenPtr pScreen)
 ScreenPtr
 xf86ScrnToScreen(ScrnInfoPtr pScrn)
 {
+    const xstans_server_t *srv = xstans_server_default();
     if (pScrn->is_gpu) {
-        assert(pScrn->scrnIndex - GPU_SCREEN_OFFSET < screenInfo.numGPUScreens);
-        return screenInfo.gpuscreens[pScrn->scrnIndex - GPU_SCREEN_OFFSET];
+        size_t idx = (size_t)(pScrn->scrnIndex - GPU_SCREEN_OFFSET);
+        assert(idx < xstans_server_num_gpu_outputs(srv));
+        return xstans_server_get_gpu_screen(srv, idx);
     } else {
-        assert(pScrn->scrnIndex < screenInfo.numScreens);
-        return screenInfo.screens[pScrn->scrnIndex];
+        size_t idx = (size_t)pScrn->scrnIndex;
+        assert(idx < xstans_server_num_outputs(srv));
+        return xstans_server_get_screen(srv, idx);
     }
 }
 

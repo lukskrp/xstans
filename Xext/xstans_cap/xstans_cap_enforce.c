@@ -698,6 +698,10 @@ XstansCapExtensionInit(void)
 {
     g_cap_hooks_registered = false;
 
+    /* Always register the XSTANS-CAP wire extension so clients can query
+     * version, enforcement mode, and own identity regardless of mode. */
+    xstans_cap_ext_init();
+
     xstans_cap_broker_t *broker = active_broker();
     if (!broker)
         return;

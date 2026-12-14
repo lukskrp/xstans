@@ -1,0 +1,32 @@
+# Example xstans-cap policy file (/etc/xstans/cap-policy.conf)
+# Evaluated top-down; first matching [[rule]] wins; fallback is default-deny.
+
+[defaults]
+mode = enforce
+focused_selection = true
+ask_timeout_ms = 5000
+allow_share_object = true
+
+# Trusted window manager / compositor
+[[rule]]
+exe_basename = ocimum-wm
+capability = window.manage
+verdict = allow
+
+# On-screen keyboard (TulsiOS OSK)
+[[rule]]
+exe_basename = osk
+capability = input.inject
+verdict = allow
+
+# TulsiOS Starah sandboxed AI agents: always ask via starahd delegate, never share objects
+[[rule]]
+cgroup_prefix = /system.slice/starah-
+capability = *
+verdict = ask
+allow_share_object = false
+
+# Interactive desktop prompt for screen capture tools
+[[rule]]
+capability = display.capture
+verdict = ask

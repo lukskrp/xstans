@@ -1,5 +1,7 @@
 srcs_xstans_cap_ext = [
     'xstans_cap_enforce.c',
+    'xstans_cap_ext.c',
+    'xstans_cap_delegate.c',
 ]
 
 libxserver_xstans_cap = static_library(

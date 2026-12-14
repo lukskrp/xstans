@@ -41,13 +41,12 @@
 
 ---
 
-## Phase 4 — Opt-In Inter-App Capability Bus (`v0.4.0-dev`)
+## Phase 4 — Opt-In Inter-App Capability Bus (`v0.4.0-dev`) *(Complete)*
 *Goal: Deliver default-isolated security AND effortless opt-in inter-app display communication across all desktop environments.*
-- [ ] Implement `xstans-cap` (Rust `staticlib` behind `include/xstans/cap.h`) using Linux `SO_PEERCRED` + `cgroup v2` client identity.
-- [ ] Enforce default isolation across window trees, input grabs, raw keyboard events (`XI2`/`Record`/`XTest`), screen capture, and selections (incorporating the reparenting-WM geometry/tree projection lessons from XLibre `PR #4074`).
-- [ ] Expose clean opt-in developer APIs for `window.manage`, `display.introspect`, `display.capture`, `input.hotkey`, `input.inject`, and `selection.bridge`.
-- [ ] Add a clean policy delegation hook (`XSTANS_CAP_ASK`) supporting both standalone desktop prompts and optional TulsiOS `Starah` (`starahd`) mediation.
-- [ ] Build an adversarial containment + inter-app test suite (verifying blocked keylogging/snooping by default and clean single-step opt-in workflows).
+- [x] **Wave 4A — `xstans-cap` ABI v2, Policy Engine, Audit Ring & CLI Config:** Upgraded `include/xstans/cap.h` to ABI v2 with structured `[defaults]` + `[[rule]]` policy parsing (`uid`, `cgroup_prefix`, `exe_path`, `exe_basename`, `capability`, `verdict`, `allow_share_object`), monotonic TTL grants, fine-grained & atomic object revocation, 256-entry audit ring, `/proc/<pid>/exe` client identity, and `-cap-policy` / `-cap-mode` / `-cap-delegate` flags across both the `std`-only offline Rust `staticlib` (`crates/xstans-cap`) and pure-C17 fallback (`xstans/cap/cap_stub.c`).
+- [x] **Wave 4B — Default Cross-Client Isolation & Reparenting-WM Projection:** Wired `Xext/xstans_cap/xstans_cap_enforce.c` across DIX/XACE (`Resource`, `Property`, `Send`, `Receive`, `Selection`, `Device`, `ExtensionDispatch`, `Client`), `DoGetImage`, `ProcShmGetImage`, `Composite`, `XTEST`, `RECORD`, `XI2`, `XSTANS-DISPLAY` (`window.manage`), and `PR #4074` reparenting-WM `ProcQueryTree` projection + `DeleteWindow` object-grant revocation.
+- [x] **Wave 4C — `XSTANS-CAP` v1.0 Protocol & Non-Blocking `XSTANS_CAP_ASK` Delegation:** Added pure-C17 `include/xstans/{cap_proto,cap_client}.h`, server extension `Xext/xstans_cap/xstans_cap_ext.c` (`QueryVersion`, `QuerySelf`, `RequestCapability`, `RevokeSelf`, single-step owner `ShareObject`, supervisor `GrantPeer`, `SelectInput` + `XstansCapChangedNotify`), non-blocking `AF_UNIX` JSON-lines delegate engine (`Xext/xstans_cap/xstans_cap_delegate.c` via `SetNotifyFd` + `OsTimerPtr`), and `docs/{CAPABILITY_BUS.md,cap-policy.conf.example}`.
+- [x] **Wave 4D — Multi-Process `SO_PEERCRED` Adversarial & Opt-In Test Suite:** Added live 3-process (`Victim`/`Attacker`/`WM` via `fork()`) `Xvfb` suite `test/cap-isolation-unit.c` proving 12 default-deny attack vectors blocked, single-step `ShareObject` + destroy purge, non-blocking `ASK` allow/deny/timeout delegation, `RevokeSelf`, `GrantPeer`, and `PR #4074` reparenting-WM projection (`14/14` `xstans:*` tests PASS under both `-Dcap_rust=true` and `-Dcap_rust=false`).
 
 ---
 

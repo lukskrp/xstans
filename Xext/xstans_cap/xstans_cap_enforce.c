@@ -272,6 +272,13 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
         case X_ChangeWindowAttributes:
             param->status = xstans_cap_enforce_client(client, "window.manage", 0);
             return;
+        case X_GrabKey:
+        case X_GrabKeyboard:
+        case X_GrabPointer:
+            if (xstans_cap_client_has_cap(client, "window.manage", 0))
+                return;
+            param->status = xstans_cap_enforce_client(client, "input.hotkey", 0);
+            return;
         case EXTENSION_MAJOR_SHM:
             if (client->minorOp == X_ShmGetImage) {
                 param->status = xstans_cap_enforce_client(client, "display.capture", 0);
@@ -319,6 +326,10 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
                                DixReadAccess | DixGetAttrAccess | DixUseAccess))
             return;
     }
+
+    /* Cross-client SendEvent is authorized cleanly in XACE_SEND_ACCESS (input.inject) */
+    if (client->majorOp == X_SendEvent && param->access_mode == DixSendAccess)
+        return;
 
     /* Pixel capture on foreign windows/pixmaps */
     if (client->majorOp == X_GetImage ||

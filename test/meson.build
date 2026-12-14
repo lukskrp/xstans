@@ -272,6 +272,25 @@ if build_xorg
              simple_xinit,
              args: [display_proto_unit, '--expect-output-denied', '--', xvfb_server],
         )
+
+        cap_isolation_unit = executable('cap-isolation-unit',
+             'cap-isolation-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('cap-isolation-unit',
+             simple_xinit,
+             args: [
+                 cap_isolation_unit,
+                 '/tmp/xstans-cap-test-delegate.sock',
+                 '--',
+                 xvfb_server,
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'cap-isolation-policy.conf'),
+                 '-cap-delegate',
+                 '/tmp/xstans-cap-test-delegate.sock',
+             ],
+        )
     endif
 
     python3_prog = find_program('python3')

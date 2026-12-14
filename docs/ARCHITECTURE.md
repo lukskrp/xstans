@@ -172,3 +172,16 @@ The 6 architectural subsystems are enforced as explicit Meson static library tar
 - **Dynamically exported internal symbols (`nm -D xstans`):** `1,418` (`_X_EXPORT`) → **`0`**.
 - **Mutable global dispatch tables (`ProcVector` / `SwappedProcVector`):** `77` → **`0`** (`CoreProcVector[128]` and `InitialVector[3]` live in `.data.rel.ro`; extension procs are file-local in `dix/extension.c`).
 - **Global `screenInfo` references (C/H):** `312` (fork baseline) → `166` (post-Wave 2C) → **`99`** across `28` files (`−68.3%`), with all `dix/screenint_priv.h`, `dix/main.c`, `dix/getevents.c`, `dix/inpututils.c`, `dix/dispatch.c` screen-lifecycle, and `hw/xfree86/common/xf86Helper.c` accesses routed through `xstans_server_t`. Remaining 99 sites: `test/` (`25`), `dix/` wire pixmap-format fields & backing storage (`23`), `Xext/` (`17`), `mi/` (`15`), `hw/vfb/InitOutput.c` (`8`), `hw/xfree86/common/` wire pixmap-format init (`8`), `include/` (`3`).
+
+---
+
+## 6. Phase 3 & Phase 4 Subsystem Milestones (`v0.3.0-dev` → `v0.4.0-dev`)
+
+- **Modern Linux Display Pipeline (`v0.3.0-dev`):**
+  - `libdisplay-info` EDID 1.4 / DisplayID / CTA-861 HDR & VRR parser (`include/xstans/edid.h`, `xstans/kms/xstans_edid.c`) replacing legacy `hw/xfree86/ddc/print_edid.c`.
+  - Default Atomic DRM/KMS & VRR `auto`, atomic HDR/Colorspace/max-bpc properties, deterministic pageflip/explicit-sync state machine (`include/xstans/pageflip.h`), and GL/EGL context-loss recovery (`glGetGraphicsResetStatus()`).
+  - Pure-C17 HDR/color management engine (`include/xstans/color.h`, `xstans/render/xstans_color.c`, `glamor/glamor_color.{h,c}`) and native per-output fractional scaling protocol **`XSTANS-DISPLAY` v1.0** (`include/xstans/{proto,display_client}.h`, `Xext/xstans_display/`).
+- **Opt-In Capability Bus & Default Isolation (`v0.4.0-dev`):**
+  - `xstans-cap` C-ABI v2 (`include/xstans/cap.h`) implemented in both the `std`-only offline Rust `staticlib` (`crates/xstans-cap/`) and pure-C17 fallback (`xstans/cap/cap_stub.c`) with structured policy evaluation, monotonic TTL grants, atomic object revocation, and a 256-entry audit ring.
+  - Default cross-client isolation enforced across DIX/XACE, `MIT-SHM`, `Composite`, `XTEST`, `RECORD`, `XI2`, `Selection`, and `XSTANS-DISPLAY` (`Xext/xstans_cap/xstans_cap_enforce.c`), including `PR #4074` reparenting-WM `ProcQueryTree` projection.
+  - Opt-in **`XSTANS-CAP` v1.0** wire extension (`include/xstans/{cap_proto,cap_client}.h`, `Xext/xstans_cap/xstans_cap_ext.c`) with single-step owner `ShareObject` and non-blocking `AF_UNIX` JSON-lines `XSTANS_CAP_ASK` delegation (`Xext/xstans_cap/xstans_cap_delegate.c` via `SetNotifyFd` + `OsTimerPtr`). See `docs/CAPABILITY_BUS.md`.

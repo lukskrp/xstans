@@ -3261,7 +3261,19 @@ drmmode_output_get_modes(xf86OutputPtr output)
     drmmode_output->edid_blob =
         koutput_get_prop_blob(drmmode->fd, koutput, "EDID");
 
+    drmmode_output->has_display_info = false;
     if (drmmode_output->edid_blob) {
+        if (xstans_edid_parse(drmmode_output->edid_blob->data,
+                              drmmode_output->edid_blob->length,
+                              &drmmode_output->display_info)) {
+            char summary[256];
+            drmmode_output->has_display_info = true;
+            if (xstans_edid_format_summary(&drmmode_output->display_info,
+                                           summary, sizeof(summary)) > 0) {
+                xf86DrvMsg(output->scrn->scrnIndex, X_INFO,
+                           "EDID (%s): %s\n", output->name, summary);
+            }
+        }
         mon = xf86ParseEDID(output->scrn, drmmode_output->edid_blob->data,
                             drmmode_output->edid_blob->length);
         if (mon) {

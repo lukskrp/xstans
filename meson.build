@@ -4,7 +4,7 @@ project('xstans', 'c',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '0.2.0-dev',
+        version: '0.3.0-dev',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-13'
@@ -211,6 +211,7 @@ endif
 if build_xorg
     libxcvt_dep = dependency('libxcvt', fallback: ['libxcvt', 'libxcvt_dep'], required: build_xorg)
     libinput_dep = dependency('libinput', version: '>= 1.19', required: build_xorg)
+    libdisplay_info_dep = dependency('libdisplay-info', version: '>= 0.2.0', required: true)
 endif
 
 build_xvfb = get_option('xvfb')
@@ -652,6 +653,7 @@ if build_xserver
 endif
 
 if build_xorg
+    subdir('xstans/kms')
     subdir('xstans/input')
 endif
 subdir('hw')

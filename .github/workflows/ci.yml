@@ -18,7 +18,7 @@ jobs:
             meson ninja-build pkg-config gcc rustc cargo \
             x11proto-dev libx11-dev libxau-dev libxdmcp-dev libxext-dev \
             libxfixes-dev libxfont-dev libxkbfile-dev libxshmfence-dev \
-            libpixman-1-dev libdrm-dev libgbm-dev libepoxy-dev libgl-dev \
+            libpixman-1-dev libdisplay-info-dev libdrm-dev libgbm-dev libepoxy-dev libgl-dev \
             libpciaccess-dev libxcvt-dev libudev-dev libdbus-1-dev libinput-dev \
             libsystemd-dev libssl-dev libbsd-dev xkb-data x11-xkb-utils \
             xfonts-utils libxcb1-dev libxcb-image0-dev libxcb-util-dev \

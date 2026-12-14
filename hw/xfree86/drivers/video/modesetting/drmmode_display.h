@@ -32,6 +32,7 @@
 #include <X11/Xdefs.h>
 
 #include "xf86drmMode.h"
+#include "xstans/edid.h"
 #ifdef CONFIG_UDEV_KMS
 #include "libudev.h"
 #endif
@@ -297,6 +298,8 @@ typedef struct {
     xf86CrtcPtr current_crtc;
     Atom ctm_atom;
     struct drm_color_ctm ctm;
+    xstans_display_info_t display_info;
+    bool has_display_info;
 } drmmode_output_private_rec, *drmmode_output_private_ptr;
 
 typedef struct {

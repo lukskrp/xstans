@@ -29,6 +29,7 @@
             dbus
             font-util
             libbsd
+            libdisplay-info
             libdrm
             libepoxy
             libgbm

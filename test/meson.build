@@ -190,7 +190,7 @@ if build_xorg
     unit = executable('tests',
          unit_sources,
          c_args: unit_c_args,
-         dependencies: [x11_dep, pixman_dep, randrproto_dep, inputproto_dep, libxcvt_dep, libinput_dep, libdrm_dep, gbm_dep, epoxy_dep, xstans_cap_dep],
+         dependencies: [x11_dep, pixman_dep, randrproto_dep, inputproto_dep, libxcvt_dep, libinput_dep, libdrm_dep, libdisplay_info_dep, gbm_dep, epoxy_dep, xstans_cap_dep],
          include_directories: unit_includes,
          link_args: ldwraps,
          link_with: xorg_link,
@@ -201,7 +201,7 @@ if build_xorg
     input_unit = executable('input-unit',
          ['input-unit.c', '../mi/miinitext.c', '../mi/micmap.c'],
          c_args: unit_c_args,
-         dependencies: [x11_dep, pixman_dep, randrproto_dep, inputproto_dep, libxcvt_dep, libinput_dep, libdrm_dep, gbm_dep, epoxy_dep, xstans_cap_dep],
+         dependencies: [x11_dep, pixman_dep, randrproto_dep, inputproto_dep, libxcvt_dep, libinput_dep, libdrm_dep, libdisplay_info_dep, gbm_dep, epoxy_dep, xstans_cap_dep],
          include_directories: unit_includes,
          link_with: xorg_link,
     )
@@ -224,6 +224,15 @@ if build_xorg
     )
 
     test('cap-abi', cap_abi)
+
+    edid_unit = executable('edid-unit',
+         'edid-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: xstans_kms_edid,
+         dependencies: [libdisplay_info_dep, m_dep],
+    )
+
+    test('edid-unit', edid_unit)
 
     python3_prog = find_program('python3')
     test('subsystem-boundaries',

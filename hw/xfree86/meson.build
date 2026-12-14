@@ -56,11 +56,13 @@ libxstans_kms = static_library(
         xorg_parser,
         xorg_ramdac,
         libxserver_config,
+        xstans_kms_edid,
     ] + xstans_glamor_egl_libs + xstans_builtin_video_libs,
     dependencies: [
         common_dep,
         libxcvt_dep,
         libdrm_dep,
+        libdisplay_info_dep,
         gbm_dep,
         epoxy_dep,
         pciaccess_dep,
@@ -110,6 +112,7 @@ xorg_deps = [
     gbm_dep,
     epoxy_dep,
     libinput_dep,
+    libdisplay_info_dep,
     xstans_cap_dep,
 ]
 

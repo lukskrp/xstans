@@ -36,6 +36,7 @@
 #include "xf86.h"
 #include "xf86_OSproc.h"
 #include "xf86DDC_priv.h"
+#include "xstans/edid.h"
 
 #define EXT_TAG   0x00
 #define EXT_REV   0x01
@@ -918,4 +919,23 @@ bool xf86DoInterpretHDRMetadata(xf86MonPtr monPtr)
     cea_for_each_db(monPtr, find_hdr_colorimetry_blocks, monPtr);
 
     return monPtr->hdr.colorimetry_valid && monPtr->hdr.hdr_valid;
+}
+
+xf86MonPtr
+xf86PrintEDID(xf86MonPtr m)
+{
+    if (!m)
+        return NULL;
+
+    if (m->rawData && (m->flags & EDID_COMPLETE_RAWDATA)) {
+        size_t len = (size_t) (1 + m->no_sections) * 128u;
+        xstans_display_info_t info;
+        if (xstans_edid_parse(m->rawData, len, &info)) {
+            char summary[256];
+            if (xstans_edid_format_summary(&info, summary, sizeof(summary)) > 0) {
+                xf86DrvMsg(m->scrnIndex, X_INFO, "Display info: %s\n", summary);
+            }
+        }
+    }
+    return m;
 }

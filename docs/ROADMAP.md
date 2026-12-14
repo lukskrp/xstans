@@ -34,7 +34,7 @@
 
 ## Phase 3 — Modern Linux Display Pipeline (`v0.3.0-dev`)
 *Goal: Close every modern graphics gap relative to Wayland without sacrificing shared-server compositing.*
-- [ ] **EDID / DisplayID Modernization:** Replace `hw/xfree86/ddc` (2,488 LoC) with `libdisplay-info` for full EDID 1.4, DisplayID 2.0, and CTA-861 HDR metadata parsing.
+- [x] **Wave 3A — EDID / DisplayID Modernization (`v0.3.0-dev`):** Added pure-C17 `include/xstans/edid.h` + `xstans/kms/xstans_edid.c` backed by `libdisplay-info` (`>= 0.2.0`, `0.4.0` in `tulsipkgs`) extracting EDID 1.4, DisplayID, CTA-861 HDR Static Metadata (`PQ`/`HLG`/luminance), BT.2020/DCI-P3 colorimetry, and VRR range limits; wired into `modesetting` (`drmmode_output_get_modes()`); deleted legacy `hw/xfree86/ddc/print_edid.c` (`−591` LoC); added `test/edid-unit.c` (`9/9` `xstans:*` tests PASS).
 - [ ] **Atomic DRM/KMS + VRR + Explicit Sync:** Make atomic modesetting the primary `xstans-kms` path; harden DRI3 1.4 explicit sync (`syncobj` timelines), VRR, multi-GPU PRIME DMA-BUF, and graceful GPU reset recovery.
 - [ ] **HDR & Color Management:** Implement clean per-surface color spaces, transfer functions, and output tone-mapping inside `xstans-render` (drawing clean lessons from XLibre's `Xext/iris/` draft without DRI2/MinGW32 coupling).
 - [ ] **Native Per-Output Fractional Scaling (`xstans-proto`):** Add first-class logical/physical scale negotiation and surface viewport scaling, plus a reference client implementation in TulsiOS `OTK` / `OSK`.

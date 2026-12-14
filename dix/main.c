@@ -184,9 +184,15 @@ dix_main(int argc, char *argv[], char *envp[])
     xstans_server_t *xstans_srv = xstans_server_default();
     xstans_server_set_num_outputs(xstans_srv, 0);
 
-    xstans_cap_broker_t *xstans_cap = xstans_cap_broker_new(NULL);
+    const char *cap_policy = xstans_server_cap_policy_path(xstans_srv);
+    if (!cap_policy)
+        cap_policy = "/etc/xstans/cap-policy.conf";
+    xstans_cap_broker_t *xstans_cap = xstans_cap_broker_new(cap_policy);
     if (!xstans_cap)
         FatalError("failed to initialize xstans-cap capability broker");
+    int cap_mode_ovr = xstans_server_cap_mode_override(xstans_srv);
+    if (cap_mode_ovr >= 0)
+        xstans_cap_broker_set_mode(xstans_cap, (xstans_cap_mode_t) cap_mode_ovr);
     xstans_server_set_cap_broker(xstans_srv, xstans_cap);
 
     InitAtoms();

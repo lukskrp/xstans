@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: MIT
  *
- * xstans Linux client identity implementation (SO_PEERCRED + /proc/<pid>/cgroup).
+ * xstans Linux client identity implementation (SO_PEERCRED + cgroup v2 + /proc/<pid>/exe).
  * Compiled strictly against public-internal headers (include/xstans/).
  */
 #define _GNU_SOURCE
 
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +28,7 @@ xstans_client_new(uint32_t client_id)
     client->pid = -1;
     client->has_peercred = false;
     client->cgroup_path = NULL;
+    client->exe_path = NULL;
     return client;
 }
 
@@ -36,6 +38,7 @@ xstans_client_free(xstans_client_t *client)
     if (!client)
         return;
     free(client->cgroup_path);
+    free(client->exe_path);
     free(client);
 }
 
@@ -98,6 +101,32 @@ xstans_read_cgroup_v2_path(pid_t pid)
     return xstans_parse_cgroup_v2(buf);
 }
 
+char *
+xstans_read_exe_path(pid_t pid)
+{
+    if (pid <= 0)
+        return NULL;
+
+    char proc_path[64];
+    int n = snprintf(proc_path, sizeof(proc_path), "/proc/%ld/exe", (long) pid);
+    if (n <= 0 || (size_t) n >= sizeof(proc_path))
+        return NULL;
+
+    char buf[PATH_MAX];
+    ssize_t got = readlink(proc_path, buf, sizeof(buf) - 1);
+    if (got <= 0)
+        return NULL;
+
+    buf[got] = '\0';
+    /* Strip Linux " (deleted)" suffix if binary was replaced on disk */
+    const char *deleted_suffix = " (deleted)";
+    size_t slen = strlen(deleted_suffix);
+    if ((size_t) got > slen && strcmp(buf + got - slen, deleted_suffix) == 0) {
+        buf[got - slen] = '\0';
+    }
+    return strdup(buf);
+}
+
 bool
 xstans_client_populate_peercred(xstans_client_t *client, int sock_fd)
 {
@@ -119,6 +148,9 @@ xstans_client_populate_peercred(xstans_client_t *client, int sock_fd)
 
     free(client->cgroup_path);
     client->cgroup_path = xstans_read_cgroup_v2_path(cred.pid);
+
+    free(client->exe_path);
+    client->exe_path = xstans_read_exe_path(cred.pid);
     return true;
 }
 
@@ -156,4 +188,10 @@ const char *
 xstans_client_cgroup_path(const xstans_client_t *client)
 {
     return client ? client->cgroup_path : NULL;
+}
+
+const char *
+xstans_client_exe_path(const xstans_client_t *client)
+{
+    return client ? client->exe_path : NULL;
 }

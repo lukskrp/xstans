@@ -45,7 +45,16 @@ void                 xstans_server_set_desktop_geometry(xstans_server_t *srv,
                                                         int32_t x, int32_t y,
                                                         uint32_t width, uint32_t height);
 
-/* Capability broker seam (wired in Wave 2E). */
+/* Capability broker seam (wired in Wave 2E, configured in Phase 4). */
 xstans_cap_broker_t *xstans_server_cap_broker(xstans_server_t *srv);
 void                 xstans_server_set_cap_broker(xstans_server_t *srv,
                                                   xstans_cap_broker_t *broker);
+const char          *xstans_server_cap_policy_path(const xstans_server_t *srv);
+void                 xstans_server_set_cap_policy_path(xstans_server_t *srv,
+                                                       const char *path);
+const char          *xstans_server_cap_delegate_path(const xstans_server_t *srv);
+void                 xstans_server_set_cap_delegate_path(xstans_server_t *srv,
+                                                         const char *path);
+int                  xstans_server_cap_mode_override(const xstans_server_t *srv);
+void                 xstans_server_set_cap_mode_override(xstans_server_t *srv,
+                                                         int mode_override);

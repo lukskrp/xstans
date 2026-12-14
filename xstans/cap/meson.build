@@ -11,6 +11,8 @@ if use_cap_rust
         input: [
             '../../crates/xstans-cap/Cargo.toml',
             '../../crates/xstans-cap/src/lib.rs',
+            '../../crates/xstans-cap/src/policy.rs',
+            '../../crates/xstans-cap/src/audit.rs',
         ],
         output: [
             'libxstans_cap.a',

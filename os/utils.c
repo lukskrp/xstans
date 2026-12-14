@@ -82,6 +82,8 @@ __stdcall unsigned long GetTickCount(void);
 #include "dixfont.h"
 #include <X11/fonts/libxfont2.h>
 #include "osdep.h"
+#include "xstans/cap.h"
+#include "xstans/server.h"
 
 #ifdef XDMCP
 #include "xdmcp.h"
@@ -290,6 +292,9 @@ UseMsg(void)
     ErrorF("-help                  prints message with these options\n");
     ErrorF("+iglx                  Allow creating indirect GLX contexts\n");
     ErrorF("-iglx                  Prohibit creating indirect GLX contexts (default)\n");
+    ErrorF("-cap-policy <file>     Load xstans-cap policy file (default /etc/xstans/cap-policy.conf)\n");
+    ErrorF("-cap-mode <mode>       Override xstans-cap mode: enforce | permissive | disabled\n");
+    ErrorF("-cap-delegate <sock>   Unix socket path for async XSTANS_CAP_ASK delegation\n");
     ErrorF("-I                     ignore all remaining arguments\n");
 #ifdef CONFIG_NAMESPACE
     ErrorF("-namespace <conf>      Enable NAMESPACE extension with given config file\n");
@@ -711,6 +716,37 @@ ProcessCommandLine(int argc, char *argv[])
                 UseMsg();
         }
 #endif
+        else if (strcmp(argv[i], "-cap-policy") == 0) {
+            if (++i < argc) {
+                xstans_server_set_cap_policy_path(xstans_server_default(), argv[i]);
+            }
+            else
+                UseMsg();
+        }
+        else if (strcmp(argv[i], "-cap-mode") == 0) {
+            if (++i < argc) {
+                if (strcmp(argv[i], "enforce") == 0)
+                    xstans_server_set_cap_mode_override(xstans_server_default(),
+                                                        (int) XSTANS_CAP_MODE_ENFORCE);
+                else if (strcmp(argv[i], "permissive") == 0)
+                    xstans_server_set_cap_mode_override(xstans_server_default(),
+                                                        (int) XSTANS_CAP_MODE_PERMISSIVE);
+                else if (strcmp(argv[i], "disabled") == 0)
+                    xstans_server_set_cap_mode_override(xstans_server_default(),
+                                                        (int) XSTANS_CAP_MODE_DISABLED);
+                else
+                    UseMsg();
+            }
+            else
+                UseMsg();
+        }
+        else if (strcmp(argv[i], "-cap-delegate") == 0) {
+            if (++i < argc) {
+                xstans_server_set_cap_delegate_path(xstans_server_default(), argv[i]);
+            }
+            else
+                UseMsg();
+        }
         else if (strcmp(argv[i], "-I") == 0) {
             /* ignore all remaining arguments */
             break;

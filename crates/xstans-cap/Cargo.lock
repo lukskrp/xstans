@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "xstans-cap"
-version = "0.2.0-dev"
+version = "0.4.0-dev"

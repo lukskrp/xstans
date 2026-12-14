@@ -13,11 +13,17 @@
 struct xstans_server {
     ScreenInfo          *legacy_screens;
     xstans_cap_broker_t *cap_broker;
+    const char          *cap_policy_path;
+    const char          *cap_delegate_path;
+    int                  cap_mode_override; /* -1 = unset, else xstans_cap_mode_t */
 };
 
 static struct xstans_server g_default_server = {
     .legacy_screens = &screenInfo,
     .cap_broker = NULL,
+    .cap_policy_path = NULL,
+    .cap_delegate_path = NULL,
+    .cap_mode_override = -1,
 };
 
 xstans_server_t *
@@ -175,4 +181,46 @@ xstans_server_set_cap_broker(xstans_server_t *srv, xstans_cap_broker_t *broker)
     if (!srv)
         return;
     srv->cap_broker = broker;
+}
+
+const char *
+xstans_server_cap_policy_path(const xstans_server_t *srv)
+{
+    return srv ? srv->cap_policy_path : NULL;
+}
+
+void
+xstans_server_set_cap_policy_path(xstans_server_t *srv, const char *path)
+{
+    if (!srv)
+        return;
+    srv->cap_policy_path = path;
+}
+
+const char *
+xstans_server_cap_delegate_path(const xstans_server_t *srv)
+{
+    return srv ? srv->cap_delegate_path : NULL;
+}
+
+void
+xstans_server_set_cap_delegate_path(xstans_server_t *srv, const char *path)
+{
+    if (!srv)
+        return;
+    srv->cap_delegate_path = path;
+}
+
+int
+xstans_server_cap_mode_override(const xstans_server_t *srv)
+{
+    return srv ? srv->cap_mode_override : -1;
+}
+
+void
+xstans_server_set_cap_mode_override(xstans_server_t *srv, int mode_override)
+{
+    if (!srv)
+        return;
+    srv->cap_mode_override = mode_override;
 }

@@ -121,6 +121,8 @@ test_client_peercred(void)
     assert(xstans_client_pid(client) == getpid());
     assert(xstans_client_uid(client) == getuid());
     assert(xstans_client_gid(client) == getgid());
+    assert(xstans_client_exe_path(client) != NULL);
+    assert(xstans_client_exe_path(client)[0] == '/');
 
     /* Invalid fd fails gracefully without clobbering existing credentials */
     assert(xstans_client_populate_peercred(client, -1) == false);

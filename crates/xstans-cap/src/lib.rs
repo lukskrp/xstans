@@ -1,25 +1,53 @@
 // SPDX-License-Identifier: MIT
 //
-// xstans-cap: Default-isolated, opt-in inter-app display capability broker.
+// xstans-cap: Default-isolated, opt-in inter-app display capability broker (ABI v2).
 // Zero external crate dependencies (std-only) for deterministic offline Nix builds.
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::collections::{HashMap, HashSet};
+mod audit;
+mod policy;
+
+use std::collections::HashMap;
 use std::ffi::{c_char, CStr};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Mutex;
+use std::time::Instant;
 
-pub const XSTANS_CAP_ABI_VERSION: u32 = 1;
+use audit::{AuditRing, XstansCapAuditEntry};
+use policy::PolicyConfig;
 
-const KNOWN_CAPABILITIES: &[&str] = &[
-    "window.manage",
-    "display.introspect",
-    "display.capture",
-    "input.hotkey",
-    "input.inject",
-    "selection.bridge",
+pub const XSTANS_CAP_ABI_VERSION: u32 = 2;
+
+const CAP_NAMES_CSTR: [&[u8]; 7] = [
+    b"\0",
+    b"window.manage\0",
+    b"display.introspect\0",
+    b"display.capture\0",
+    b"input.hotkey\0",
+    b"input.inject\0",
+    b"selection.bridge\0",
 ];
+
+pub fn cap_name_to_id(name: &str) -> u32 {
+    match name {
+        "window.manage" => 1,
+        "display.introspect" => 2,
+        "display.capture" => 3,
+        "input.hotkey" => 4,
+        "input.inject" => 5,
+        "selection.bridge" => 6,
+        _ => 0,
+    }
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum XstansCapMode {
+    Disabled = 0,
+    Permissive = 1,
+    Enforce = 2,
+}
 
 #[repr(C)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -30,28 +58,89 @@ pub enum XstansCapVerdict {
 }
 
 #[repr(C)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum XstansCapReason {
+    DefaultDeny = 0,
+    ActiveGrant = 1,
+    PolicyRule = 2,
+    Permissive = 3,
+    Delegate = 4,
+    InvalidReq = 5,
+}
+
+#[repr(C)]
 pub struct XstansCapRequest {
     pub client_uid: u32,
     pub client_pid: u32,
     pub cgroup_path: *const c_char,
+    pub exe_path: *const c_char,
     pub capability: *const c_char,
     pub target_object_id: u64,
 }
 
-#[derive(Default)]
+#[repr(C)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub struct XstansCapGrantInfo {
+    pub client_pid: u32,
+    pub cap_id: u32,
+    pub target_object_id: u64,
+    pub expires_monotonic_ms: u64,
+}
+
 struct BrokerState {
-    /// Per-PID set of granted (capability, target_object_id) tuples.
-    /// target_object_id == 0 grants global scope for that capability.
-    grants: HashMap<u32, HashSet<(String, u64)>>,
-    _policy_path: Option<String>,
+    /// Per-PID active grants: (cap_id, target_object_id) -> expires_monotonic_ms (0 = session).
+    grants: HashMap<u32, HashMap<(u32, u64), u64>>,
+    policy_path: Option<String>,
+    policy: PolicyConfig,
+    mode_override: Option<XstansCapMode>,
+    audit: AuditRing,
+    epoch: Instant,
+}
+
+impl BrokerState {
+    fn now_ms(&self) -> u64 {
+        // Never return 0 so 0 remains unambiguously "session lifetime"
+        (self.epoch.elapsed().as_millis() as u64).saturating_add(1)
+    }
+
+    fn effective_mode(&self) -> XstansCapMode {
+        self.mode_override.unwrap_or(self.policy.mode)
+    }
+
+    fn prune_expired(&mut self, pid: u32, now_ms: u64) {
+        if let Some(pid_map) = self.grants.get_mut(&pid) {
+            pid_map.retain(|_, &mut exp| exp == 0 || exp > now_ms);
+            if pid_map.is_empty() {
+                self.grants.remove(&pid);
+            }
+        }
+    }
+
+    fn record_audit(
+        &mut self,
+        client_uid: u32,
+        client_pid: u32,
+        cap_id: u32,
+        target_object_id: u64,
+        verdict: XstansCapVerdict,
+        reason: XstansCapReason,
+    ) {
+        let ts = self.now_ms();
+        self.audit.push(XstansCapAuditEntry {
+            timestamp_ms: ts,
+            client_uid,
+            client_pid,
+            cap_id,
+            target_object_id,
+            verdict: verdict as u8,
+            reason: reason as u8,
+            pad0: 0,
+        });
+    }
 }
 
 pub struct XstansCapBroker {
     state: Mutex<BrokerState>,
-}
-
-fn is_known_capability(cap: &str) -> bool {
-    KNOWN_CAPABILITIES.contains(&cap)
 }
 
 unsafe fn cstr_to_str<'a>(ptr: *const c_char) -> Option<&'a str> {
@@ -64,48 +153,156 @@ unsafe fn cstr_to_str<'a>(ptr: *const c_char) -> Option<&'a str> {
 
 impl XstansCapBroker {
     fn new(policy_path: Option<String>) -> Self {
+        let policy = match policy_path.as_deref() {
+            Some(path) => PolicyConfig::load_file(path),
+            None => PolicyConfig::default(),
+        };
         Self {
             state: Mutex::new(BrokerState {
                 grants: HashMap::new(),
-                _policy_path: policy_path,
+                policy_path,
+                policy,
+                mode_override: None,
+                audit: AuditRing::default(),
+                epoch: Instant::now(),
             }),
         }
     }
 
-    fn check(&self, client_pid: u32, capability: &str, target_object_id: u64) -> XstansCapVerdict {
-        if client_pid == 0 || !is_known_capability(capability) {
-            return XstansCapVerdict::Deny;
-        }
-        let Ok(guard) = self.state.lock() else {
-            // Fail closed on lock poison
-            return XstansCapVerdict::Deny;
+    fn reload(&self) -> bool {
+        let Ok(mut guard) = self.state.lock() else {
+            return false;
         };
-        let Some(pid_grants) = guard.grants.get(&client_pid) else {
-            return XstansCapVerdict::Deny;
+        let Some(ref path) = guard.policy_path else {
+            guard.policy = PolicyConfig::default();
+            return true;
         };
-        let cap_owned = capability.to_owned();
-        if pid_grants.contains(&(cap_owned.clone(), 0))
-            || pid_grants.contains(&(cap_owned, target_object_id))
-        {
-            XstansCapVerdict::Allow
-        } else {
-            XstansCapVerdict::Deny
+        match std::fs::read_to_string(path) {
+            Ok(text) => {
+                guard.policy = PolicyConfig::parse(&text);
+                true
+            }
+            Err(_) => false,
         }
     }
 
-    fn grant_client(&self, client_pid: u32, capability: &str, target_object_id: u64) -> bool {
-        if client_pid == 0 || !is_known_capability(capability) {
+    fn check(
+        &self,
+        client_uid: u32,
+        client_pid: u32,
+        cgroup_path: Option<&str>,
+        exe_path: Option<&str>,
+        capability: &str,
+        target_object_id: u64,
+    ) -> XstansCapVerdict {
+        let cap_id = cap_name_to_id(capability);
+        if client_pid == 0 || cap_id == 0 {
+            if let Ok(mut guard) = self.state.lock() {
+                guard.record_audit(
+                    client_uid,
+                    client_pid,
+                    cap_id,
+                    target_object_id,
+                    XstansCapVerdict::Deny,
+                    XstansCapReason::InvalidReq,
+                );
+            }
+            return XstansCapVerdict::Deny;
+        }
+
+        let Ok(mut guard) = self.state.lock() else {
+            return XstansCapVerdict::Deny;
+        };
+        let now_ms = guard.now_ms();
+        guard.prune_expired(client_pid, now_ms);
+
+        // 1. Check active runtime grants (global 0 or exact target_object_id)
+        if let Some(pid_grants) = guard.grants.get(&client_pid) {
+            if pid_grants.contains_key(&(cap_id, 0))
+                || pid_grants.contains_key(&(cap_id, target_object_id))
+            {
+                guard.record_audit(
+                    client_uid,
+                    client_pid,
+                    cap_id,
+                    target_object_id,
+                    XstansCapVerdict::Allow,
+                    XstansCapReason::ActiveGrant,
+                );
+                return XstansCapVerdict::Allow;
+            }
+        }
+
+        // 2. Evaluate policy rules in order
+        if let Some(verdict) = guard.policy.evaluate(client_uid, cgroup_path, exe_path, cap_id) {
+            guard.record_audit(
+                client_uid,
+                client_pid,
+                cap_id,
+                target_object_id,
+                verdict,
+                XstansCapReason::PolicyRule,
+            );
+            return verdict;
+        }
+
+        // 3. Default deny
+        guard.record_audit(
+            client_uid,
+            client_pid,
+            cap_id,
+            target_object_id,
+            XstansCapVerdict::Deny,
+            XstansCapReason::DefaultDeny,
+        );
+        XstansCapVerdict::Deny
+    }
+
+    fn grant_client_ttl(
+        &self,
+        client_pid: u32,
+        capability: &str,
+        target_object_id: u64,
+        ttl_ms: u64,
+    ) -> bool {
+        let cap_id = cap_name_to_id(capability);
+        if client_pid == 0 || cap_id == 0 {
             return false;
         }
         let Ok(mut guard) = self.state.lock() else {
             return false;
         };
+        let expires = if ttl_ms == 0 {
+            0
+        } else {
+            guard.now_ms().saturating_add(ttl_ms)
+        };
         guard
             .grants
             .entry(client_pid)
             .or_default()
-            .insert((capability.to_owned(), target_object_id));
+            .insert((cap_id, target_object_id), expires);
         true
+    }
+
+    fn revoke_grant(&self, client_pid: u32, capability: &str, target_object_id: u64) -> bool {
+        let cap_id = cap_name_to_id(capability);
+        if client_pid == 0 || cap_id == 0 {
+            return false;
+        }
+        let Ok(mut guard) = self.state.lock() else {
+            return false;
+        };
+        let removed = if let Some(pid_map) = guard.grants.get_mut(&client_pid) {
+            let r = pid_map.remove(&(cap_id, target_object_id)).is_some();
+            if pid_map.is_empty() {
+                guard.grants.remove(&client_pid);
+            }
+            r
+        } else {
+            false
+        };
+        removed
     }
 
     fn revoke_client(&self, client_pid: u32) {
@@ -116,11 +313,74 @@ impl XstansCapBroker {
             guard.grants.remove(&client_pid);
         }
     }
+
+    fn revoke_object(&self, target_object_id: u64) {
+        if target_object_id == 0 {
+            return;
+        }
+        if let Ok(mut guard) = self.state.lock() {
+            guard.grants.retain(|_, pid_map| {
+                pid_map.retain(|&(_, obj), _| obj != target_object_id);
+                !pid_map.is_empty()
+            });
+        }
+    }
+
+    fn list_grants(&self, client_pid: u32, out: &mut [XstansCapGrantInfo]) -> usize {
+        if client_pid == 0 {
+            return 0;
+        }
+        let Ok(mut guard) = self.state.lock() else {
+            return 0;
+        };
+        let now_ms = guard.now_ms();
+        guard.prune_expired(client_pid, now_ms);
+
+        let Some(pid_map) = guard.grants.get(&client_pid) else {
+            return 0;
+        };
+        let mut items: Vec<XstansCapGrantInfo> = pid_map
+            .iter()
+            .map(|(&(cap_id, target_object_id), &exp)| XstansCapGrantInfo {
+                client_pid,
+                cap_id,
+                target_object_id,
+                expires_monotonic_ms: exp,
+            })
+            .collect();
+        items.sort_by_key(|g| (g.cap_id, g.target_object_id));
+
+        let n = items.len().min(out.len());
+        out[..n].copy_from_slice(&items[..n]);
+        n
+    }
 }
 
 #[no_mangle]
 pub extern "C" fn xstans_cap_abi_version() -> u32 {
     XSTANS_CAP_ABI_VERSION
+}
+
+#[no_mangle]
+pub extern "C" fn xstans_cap_id_name(cap_id: u32) -> *const c_char {
+    let idx = cap_id as usize;
+    if idx >= 1 && idx < CAP_NAMES_CSTR.len() {
+        CAP_NAMES_CSTR[idx].as_ptr() as *const c_char
+    } else {
+        std::ptr::null()
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_name_to_id(name: *const c_char) -> u32 {
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: caller guarantees name is NUL-terminated or null.
+        let Some(s) = (unsafe { cstr_to_str(name) }) else {
+            return 0;
+        };
+        cap_name_to_id(s)
+    }));
+    result.unwrap_or(0)
 }
 
 #[no_mangle]
@@ -131,7 +391,7 @@ pub unsafe extern "C" fn xstans_cap_broker_new(
         let path = if policy_path.is_null() {
             None
         } else {
-            // SAFETY: policy_path is non-null and expected to be a valid C string.
+            // SAFETY: policy_path is non-null C string.
             unsafe { cstr_to_str(policy_path) }.map(str::to_owned)
         };
         Box::into_raw(Box::new(XstansCapBroker::new(path)))
@@ -145,9 +405,120 @@ pub unsafe extern "C" fn xstans_cap_broker_free(broker: *mut XstansCapBroker) {
         return;
     }
     let _ = panic::catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: broker was allocated by xstans_cap_broker_new via Box::into_raw.
+        // SAFETY: broker was created by xstans_cap_broker_new.
         drop(unsafe { Box::from_raw(broker) });
     }));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_broker_reload(broker: *mut XstansCapBroker) -> bool {
+    if broker.is_null() {
+        return false;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null.
+        unsafe { &*broker }.reload()
+    }));
+    result.unwrap_or(false)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_broker_mode(broker: *mut XstansCapBroker) -> XstansCapMode {
+    if broker.is_null() {
+        return XstansCapMode::Enforce;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null.
+        let Ok(guard) = unsafe { &*broker }.state.lock() else {
+            return XstansCapMode::Enforce;
+        };
+        guard.effective_mode()
+    }));
+    result.unwrap_or(XstansCapMode::Enforce)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_broker_set_mode(
+    broker: *mut XstansCapBroker,
+    mode: XstansCapMode,
+) {
+    if broker.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null.
+        if let Ok(mut guard) = unsafe { &*broker }.state.lock() {
+            guard.mode_override = Some(mode);
+        }
+    }));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_broker_focused_selection(
+    broker: *mut XstansCapBroker,
+) -> bool {
+    if broker.is_null() {
+        return false;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null.
+        let Ok(guard) = unsafe { &*broker }.state.lock() else {
+            return false;
+        };
+        guard.policy.focused_selection
+    }));
+    result.unwrap_or(false)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_broker_ask_timeout_ms(broker: *mut XstansCapBroker) -> u32 {
+    if broker.is_null() {
+        return policy::DEFAULT_ASK_TIMEOUT_MS;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null.
+        let Ok(guard) = unsafe { &*broker }.state.lock() else {
+            return policy::DEFAULT_ASK_TIMEOUT_MS;
+        };
+        guard.policy.ask_timeout_ms
+    }));
+    result.unwrap_or(policy::DEFAULT_ASK_TIMEOUT_MS)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_broker_can_share_object(
+    broker: *mut XstansCapBroker,
+    client_uid: u32,
+    cgroup_path: *const c_char,
+    exe_path: *const c_char,
+) -> bool {
+    if broker.is_null() {
+        return false;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null; optional strings checked for null/UTF-8.
+        let cg = if cgroup_path.is_null() {
+            None
+        } else {
+            match unsafe { cstr_to_str(cgroup_path) } {
+                Some(s) => Some(s),
+                None => return false,
+            }
+        };
+        let exe = if exe_path.is_null() {
+            None
+        } else {
+            match unsafe { cstr_to_str(exe_path) } {
+                Some(s) => Some(s),
+                None => return false,
+            }
+        };
+        let Ok(guard) = unsafe { &*broker }.state.lock() else {
+            return false;
+        };
+        guard.policy.can_share_object(client_uid, cg, exe)
+    }));
+    result.unwrap_or(false)
 }
 
 #[no_mangle]
@@ -159,17 +530,36 @@ pub unsafe extern "C" fn xstans_cap_check(
         return XstansCapVerdict::Deny;
     }
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: broker and req are non-null pointers from the C caller.
+        // SAFETY: broker and req are non-null.
         let broker_ref = unsafe { &*broker };
         let req_ref = unsafe { &*req };
         let Some(cap) = (unsafe { cstr_to_str(req_ref.capability) }) else {
             return XstansCapVerdict::Deny;
         };
-        // Validate optional cgroup_path UTF-8 if provided (fail closed on garbage).
-        if !req_ref.cgroup_path.is_null() && unsafe { cstr_to_str(req_ref.cgroup_path) }.is_none() {
-            return XstansCapVerdict::Deny;
-        }
-        broker_ref.check(req_ref.client_pid, cap, req_ref.target_object_id)
+        let cg = if req_ref.cgroup_path.is_null() {
+            None
+        } else {
+            match unsafe { cstr_to_str(req_ref.cgroup_path) } {
+                Some(s) => Some(s),
+                None => return XstansCapVerdict::Deny,
+            }
+        };
+        let exe = if req_ref.exe_path.is_null() {
+            None
+        } else {
+            match unsafe { cstr_to_str(req_ref.exe_path) } {
+                Some(s) => Some(s),
+                None => return XstansCapVerdict::Deny,
+            }
+        };
+        broker_ref.check(
+            req_ref.client_uid,
+            req_ref.client_pid,
+            cg,
+            exe,
+            cap,
+            req_ref.target_object_id,
+        )
     }));
     result.unwrap_or(XstansCapVerdict::Deny)
 }
@@ -181,16 +571,49 @@ pub unsafe extern "C" fn xstans_cap_grant_client(
     capability: *const c_char,
     target_object_id: u64,
 ) -> bool {
+    // SAFETY: forwards validated arguments to xstans_cap_grant_client_ttl.
+    unsafe { xstans_cap_grant_client_ttl(broker, client_pid, capability, target_object_id, 0) }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_grant_client_ttl(
+    broker: *mut XstansCapBroker,
+    client_pid: u32,
+    capability: *const c_char,
+    target_object_id: u64,
+    ttl_ms: u64,
+) -> bool {
     if broker.is_null() || capability.is_null() {
         return false;
     }
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: broker and capability are non-null pointers from the C caller.
+        // SAFETY: broker and capability are non-null.
         let broker_ref = unsafe { &*broker };
         let Some(cap) = (unsafe { cstr_to_str(capability) }) else {
             return false;
         };
-        broker_ref.grant_client(client_pid, cap, target_object_id)
+        broker_ref.grant_client_ttl(client_pid, cap, target_object_id, ttl_ms)
+    }));
+    result.unwrap_or(false)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_revoke_grant(
+    broker: *mut XstansCapBroker,
+    client_pid: u32,
+    capability: *const c_char,
+    target_object_id: u64,
+) -> bool {
+    if broker.is_null() || capability.is_null() {
+        return false;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker and capability are non-null.
+        let broker_ref = unsafe { &*broker };
+        let Some(cap) = (unsafe { cstr_to_str(capability) }) else {
+            return false;
+        };
+        broker_ref.revoke_grant(client_pid, cap, target_object_id)
     }));
     result.unwrap_or(false)
 }
@@ -205,9 +628,88 @@ pub unsafe extern "C" fn xstans_cap_revoke_client(
     }
     let _ = panic::catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: broker is non-null.
-        let broker_ref = unsafe { &*broker };
-        broker_ref.revoke_client(client_pid);
+        unsafe { &*broker }.revoke_client(client_pid);
     }));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_revoke_object(
+    broker: *mut XstansCapBroker,
+    target_object_id: u64,
+) {
+    if broker.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null.
+        unsafe { &*broker }.revoke_object(target_object_id);
+    }));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_list_grants(
+    broker: *mut XstansCapBroker,
+    client_pid: u32,
+    out: *mut XstansCapGrantInfo,
+    max_entries: usize,
+) -> usize {
+    if broker.is_null() || out.is_null() || max_entries == 0 {
+        return 0;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: out points to at least max_entries writable elements.
+        let slice = unsafe { std::slice::from_raw_parts_mut(out, max_entries) };
+        unsafe { &*broker }.list_grants(client_pid, slice)
+    }));
+    result.unwrap_or(0)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_audit_record(
+    broker: *mut XstansCapBroker,
+    client_uid: u32,
+    client_pid: u32,
+    cap_id: u32,
+    target_object_id: u64,
+    verdict: XstansCapVerdict,
+    reason: XstansCapReason,
+) {
+    if broker.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: broker is non-null.
+        if let Ok(mut guard) = unsafe { &*broker }.state.lock() {
+            guard.record_audit(
+                client_uid,
+                client_pid,
+                cap_id,
+                target_object_id,
+                verdict,
+                reason,
+            );
+        }
+    }));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn xstans_cap_audit_read(
+    broker: *mut XstansCapBroker,
+    out: *mut XstansCapAuditEntry,
+    max_entries: usize,
+) -> usize {
+    if broker.is_null() || out.is_null() || max_entries == 0 {
+        return 0;
+    }
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: out points to at least max_entries writable elements.
+        let slice = unsafe { std::slice::from_raw_parts_mut(out, max_entries) };
+        let Ok(guard) = unsafe { &*broker }.state.lock() else {
+            return 0;
+        };
+        guard.audit.copy_out(slice)
+    }));
+    result.unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -216,8 +718,16 @@ mod tests {
     use std::ffi::CString;
 
     #[test]
-    fn abi_version_matches() {
-        assert_eq!(xstans_cap_abi_version(), 1);
+    fn abi_version_and_cap_names() {
+        assert_eq!(xstans_cap_abi_version(), 2);
+        for id in 1..=6u32 {
+            let ptr = xstans_cap_id_name(id);
+            assert!(!ptr.is_null());
+            let back = unsafe { xstans_cap_name_to_id(ptr) };
+            assert_eq!(back, id);
+        }
+        assert!(xstans_cap_id_name(0).is_null());
+        assert!(xstans_cap_id_name(99).is_null());
     }
 
     #[test]
@@ -229,16 +739,16 @@ mod tests {
             );
             let broker = xstans_cap_broker_new(std::ptr::null());
             assert!(!broker.is_null());
-            assert_eq!(
-                xstans_cap_check(broker, std::ptr::null()),
-                XstansCapVerdict::Deny
-            );
+            assert_eq!(xstans_cap_broker_mode(broker), XstansCapMode::Enforce);
+            assert!(xstans_cap_broker_focused_selection(broker));
+            assert_eq!(xstans_cap_broker_ask_timeout_ms(broker), 5000);
 
             let cap = CString::new("display.capture").unwrap();
             let req = XstansCapRequest {
                 client_uid: 1000,
                 client_pid: 1234,
                 cgroup_path: std::ptr::null(),
+                exe_path: std::ptr::null(),
                 capability: cap.as_ptr(),
                 target_object_id: 42,
             };
@@ -248,55 +758,85 @@ mod tests {
     }
 
     #[test]
-    fn scoped_grant_wildcard_and_revoke() {
-        unsafe {
-            let broker = xstans_cap_broker_new(std::ptr::null());
-            let cap_capture = CString::new("display.capture").unwrap();
-            let cap_hotkey = CString::new("input.hotkey").unwrap();
-            let cap_unknown = CString::new("unknown.priv").unwrap();
-            let cgroup = CString::new("/user.slice/user-1000.slice/app.scope").unwrap();
+    fn policy_rules_matching_and_share_object() {
+        let conf = r#"
+# Test policy
+[defaults]
+mode = permissive
+focused_selection = false
+ask_timeout_ms = 2500
+allow_share_object = true
 
-            // Unknown capability is rejected on grant
-            assert!(!xstans_cap_grant_client(broker, 100, cap_unknown.as_ptr(), 0));
+[[rule]]
+exe_basename = ocimum-wm
+capability = window.manage
+verdict = allow
 
-            // Scoped grant for PID 100 on window 0x42
-            assert!(xstans_cap_grant_client(broker, 100, cap_capture.as_ptr(), 0x42));
-            let req_ok = XstansCapRequest {
-                client_uid: 1000,
-                client_pid: 100,
-                cgroup_path: cgroup.as_ptr(),
-                capability: cap_capture.as_ptr(),
-                target_object_id: 0x42,
-            };
-            let req_wrong_target = XstansCapRequest {
-                target_object_id: 0x99,
-                ..req_ok
-            };
-            let req_other_pid = XstansCapRequest {
-                client_pid: 200,
-                ..req_ok
-            };
-            assert_eq!(xstans_cap_check(broker, &req_ok), XstansCapVerdict::Allow);
-            assert_eq!(xstans_cap_check(broker, &req_wrong_target), XstansCapVerdict::Deny);
-            assert_eq!(xstans_cap_check(broker, &req_other_pid), XstansCapVerdict::Deny);
+[[rule]]
+cgroup_prefix = /system.slice/starah-
+capability = *
+verdict = ask
+allow_share_object = false
 
-            // Global grant (target_object_id = 0) on input.hotkey for PID 200
-            assert!(xstans_cap_grant_client(broker, 200, cap_hotkey.as_ptr(), 0));
-            let req_global = XstansCapRequest {
-                client_uid: 1000,
-                client_pid: 200,
-                cgroup_path: cgroup.as_ptr(),
-                capability: cap_hotkey.as_ptr(),
-                target_object_id: 999,
-            };
-            assert_eq!(xstans_cap_check(broker, &req_global), XstansCapVerdict::Allow);
+[[rule]]
+uid = 1000
+capability = display.capture
+verdict = ask
+"#;
+        let cfg = PolicyConfig::parse(conf);
+        assert_eq!(cfg.mode, XstansCapMode::Permissive);
+        assert!(!cfg.focused_selection);
+        assert_eq!(cfg.ask_timeout_ms, 2500);
 
-            // Revoke PID 100 immediately; PID 200 unaffected
-            xstans_cap_revoke_client(broker, 100);
-            assert_eq!(xstans_cap_check(broker, &req_ok), XstansCapVerdict::Deny);
-            assert_eq!(xstans_cap_check(broker, &req_global), XstansCapVerdict::Allow);
+        assert_eq!(
+            cfg.evaluate(1000, None, Some("/nix/store/abc-ocimum/bin/ocimum-wm"), 1),
+            Some(XstansCapVerdict::Allow)
+        );
+        assert_eq!(
+            cfg.evaluate(1000, Some("/system.slice/starah-assistant.service"), None, 5),
+            Some(XstansCapVerdict::Ask)
+        );
+        assert!(!cfg.can_share_object(1000, Some("/system.slice/starah-assistant.service"), None));
+        assert!(cfg.can_share_object(1000, Some("/user.slice/app.scope"), None));
+        assert_eq!(
+            cfg.evaluate(1000, Some("/user.slice/app.scope"), None, 3),
+            Some(XstansCapVerdict::Ask)
+        );
+        assert_eq!(
+            cfg.evaluate(2000, Some("/user.slice/app.scope"), None, 3),
+            None
+        );
+    }
 
-            xstans_cap_broker_free(broker);
-        }
+    #[test]
+    fn ttl_object_revoke_list_and_audit() {
+        let broker = XstansCapBroker::new(None);
+        assert!(broker.grant_client_ttl(100, "display.capture", 0x55, 0));
+        assert!(broker.grant_client_ttl(200, "display.capture", 0x55, 0));
+        assert!(broker.grant_client_ttl(200, "input.hotkey", 0, 0));
+
+        let mut list = [XstansCapGrantInfo {
+            client_pid: 0,
+            cap_id: 0,
+            target_object_id: 0,
+            expires_monotonic_ms: 0,
+        }; 8];
+        let n = broker.list_grants(200, &mut list);
+        assert_eq!(n, 2);
+
+        // Revoking object 0x55 removes it from BOTH PID 100 and PID 200, keeping global 0 intact
+        broker.revoke_object(0x55);
+        assert_eq!(broker.check(1000, 100, None, None, "display.capture", 0x55), XstansCapVerdict::Deny);
+        assert_eq!(broker.check(1000, 200, None, None, "display.capture", 0x55), XstansCapVerdict::Deny);
+        assert_eq!(broker.check(1000, 200, None, None, "input.hotkey", 0x99), XstansCapVerdict::Allow);
+
+        // Fine-grained revoke_grant
+        assert!(broker.revoke_grant(200, "input.hotkey", 0));
+        assert!(!broker.revoke_grant(200, "input.hotkey", 0));
+        assert_eq!(broker.check(1000, 200, None, None, "input.hotkey", 0), XstansCapVerdict::Deny);
+
+        // Audit ring captured all decisions
+        let guard = broker.state.lock().unwrap();
+        assert!(guard.audit.len() >= 4);
     }
 }

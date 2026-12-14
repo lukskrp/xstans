@@ -305,6 +305,8 @@ cap_id_str(uint32_t id)
     case XSTANS_CAP_ID_INPUT_HOTKEY:       return "input.hotkey";
     case XSTANS_CAP_ID_INPUT_INJECT:       return "input.inject";
     case XSTANS_CAP_ID_SELECTION_BRIDGE:   return "selection.bridge";
+    case XSTANS_CAP_ID_DISPLAY_CONFIGURE:  return "display.configure";
+    case XSTANS_CAP_ID_SESSION_LOCK:       return "session.lock";
     default:                               return "unknown";
     }
 }

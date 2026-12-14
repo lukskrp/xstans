@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// xstans-cap: Default-isolated, opt-in inter-app display capability broker (ABI v2).
+// xstans-cap: Default-isolated, opt-in inter-app display capability broker (ABI v3).
 // Zero external crate dependencies (std-only) for deterministic offline Nix builds.
 
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -17,9 +17,9 @@ use std::time::Instant;
 use audit::{AuditRing, XstansCapAuditEntry};
 use policy::PolicyConfig;
 
-pub const XSTANS_CAP_ABI_VERSION: u32 = 2;
+pub const XSTANS_CAP_ABI_VERSION: u32 = 3;
 
-const CAP_NAMES_CSTR: [&[u8]; 7] = [
+const CAP_NAMES_CSTR: [&[u8]; 9] = [
     b"\0",
     b"window.manage\0",
     b"display.introspect\0",
@@ -27,6 +27,8 @@ const CAP_NAMES_CSTR: [&[u8]; 7] = [
     b"input.hotkey\0",
     b"input.inject\0",
     b"selection.bridge\0",
+    b"display.configure\0",
+    b"session.lock\0",
 ];
 
 pub fn cap_name_to_id(name: &str) -> u32 {
@@ -37,6 +39,8 @@ pub fn cap_name_to_id(name: &str) -> u32 {
         "input.hotkey" => 4,
         "input.inject" => 5,
         "selection.bridge" => 6,
+        "display.configure" => 7,
+        "session.lock" => 8,
         _ => 0,
     }
 }
@@ -719,14 +723,15 @@ mod tests {
 
     #[test]
     fn abi_version_and_cap_names() {
-        assert_eq!(xstans_cap_abi_version(), 2);
-        for id in 1..=6u32 {
+        assert_eq!(xstans_cap_abi_version(), 3);
+        for id in 1..=8u32 {
             let ptr = xstans_cap_id_name(id);
             assert!(!ptr.is_null());
             let back = unsafe { xstans_cap_name_to_id(ptr) };
             assert_eq!(back, id);
         }
         assert!(xstans_cap_id_name(0).is_null());
+        assert!(xstans_cap_id_name(9).is_null());
         assert!(xstans_cap_id_name(99).is_null());
     }
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  *
- * Pure-C17 fallback implementation of the xstans-cap C ABI v2 (-Dcap_rust=false).
+ * Pure-C17 fallback implementation of the xstans-cap C ABI v3 (-Dcap_rust=false).
  * Compiled strictly against xstans_public_inc (include/ only) with full parity
  * against crates/xstans-cap (policy parser, TTL grants, object revocation, audit ring).
  */
@@ -71,6 +71,8 @@ static const char *const k_cap_names[XSTANS_CAP_ID_MAX + 1] = {
     "input.hotkey",
     "input.inject",
     "selection.bridge",
+    "display.configure",
+    "session.lock",
 };
 
 static uint64_t

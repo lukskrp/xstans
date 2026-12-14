@@ -12,6 +12,8 @@ This document defines the architectural charter and target modular design of **x
 | **ADR-002** | **Graphics & Driver ABI** | Break legacy Xorg DDX/SDK ABIs cleanly. Drop `legacy_nvidia_padding`, `legacy_nvidia_340x`, `sdksyms.sh`, `ProcVector` driver patching, and external Xorg video DDX loading. Standardize exclusively on **Linux DRM/KMS + GBM/EGL** (AMD `amdgpu`, Intel `xe`/`i915`, `nouveau`/NVK, VirtIO-GPU, modern NVIDIA `570+` open kernel modules). |
 | **ADR-003** | **Implementation Language** | Refactor forked core, KMS, and render layers in **modern C17** (native Meson integration), reserving a clean **Rust staticlib (`extern "C"` C ABI)** seam for new security-critical subsystems (`xstans-cap` capability broker and new wire parsers) once Phase 2 establishes opaque module boundaries. |
 | **ADR-004** | **Target OS Scope** | **Linux-only** first-class target (`DRM/KMS`, `libinput`, `xkbcommon`, `libseat`/`systemd-logind`, `dma-buf`, `syncobj`, `SCM_RIGHTS`, `SO_PEERCRED`, `pidfd`, `epoll`/`io_uring`, `cgroup v2`). All Windows, macOS, GNU/Hurd, Solaris, and BSD server trees are pruned in Phase 1. |
+| **ADR-005** | **Compositor Ownership** | `xstans` owns the authoritative visual scene, compositor, color/HDR pipeline, and global DRM plane allocator; external WMs (`dwm`, `Ocimum`/Muffin, `SonicDE`/KWin) own desktop policy. Enforces two strictly mutually exclusive modes (`native` vs. `external`)—never split-brain. See `docs/adr/005-compositor-and-presentation-ownership.md`. |
+| **ADR-006** | **Scene & Output Model** | Separates `xstans_window`, `xstans_surface`, `xstans_buffer`, `xstans_scene_node`, `xstans_output`, and `xstans_gpu`/`crtc`/`plane` inside `xstans_server_t` (no `ScreenRec`-as-monitor conflation and no file-static extension state). See `docs/adr/006-window-surface-buffer-scene-output-model.md`. |
 
 ---
 
@@ -110,15 +112,17 @@ Every connected client is stamped by the Linux kernel (`SO_PEERCRED` UID/PID + c
 
 | Capability | Scope | Typical Opted-In Consumer |
 |---|---|---|
-| `window.manage` | Global / Workspace | Pluggable window manager, compositor, desktop shell |
+| `window.manage` | Global / Workspace | Pluggable window manager, desktop shell (layout, focus, stacking, reparenting, `GrantPeer`) |
 | `display.introspect` | Global / App-filtered | Panels, docks, taskbars, window switchers, tiling helpers |
 | `display.capture` | Output or specific Window ID | Screenshot tools, screen recorders, remote desktop, video calls |
 | `input.hotkey` | Specific key chord | App launchers, push-to-talk, media controls, WM bindings |
 | `input.inject` | Target Window or Global | Accessibility tools, on-screen keyboards, test automation |
 | `selection.bridge` | Directional (`read`/`write`) | Clipboard managers, cross-sandbox drag-and-drop |
+| `display.configure` | Global / Output ID | Display settings panels, `xstans-ctl`, `xrandr` (physical scale, HDR, color/output mode changes) |
+| `session.lock` | Global | Screen lockers (`XSTANS-LOCK` server-enforced session locking) |
 
-### Planned C17 <-> Rust C-ABI Seam (Phase 2/4)
-Once Phase 2 seals internal subsystem headers, `xstans-cap` is exposed to `xstans-core` exclusively through a minimal, stable C header (`include/xstans/cap.h`) backed by a Rust `staticlib` crate compiled via Cargo/Meson (with a pure-C stub fallback option if built without Rust during early bring-up):
+### C17 <-> Rust C-ABI Seam (`xstans-cap` ABI v3, Shipped in Phases 2/4/6)
+`xstans-cap` is exposed to `xstans-core` exclusively through [`include/xstans/cap.h`](../include/xstans/cap.h) (`XSTANS_CAP_ABI_VERSION = 3`) backed by the `std`-only offline Rust `staticlib` (`crates/xstans-cap/`) with a parity pure-C17 fallback (`xstans/cap/cap_stub.c`, `-Dcap_rust=false`):
 
 ```c
 /* include/xstans/cap.h — Opaque C ABI seam for xstans-cap */
@@ -175,13 +179,17 @@ The 6 architectural subsystems are enforced as explicit Meson static library tar
 
 ---
 
-## 6. Phase 3 & Phase 4 Subsystem Milestones (`v0.3.0-dev` → `v0.4.0-dev`)
+## 6. Shipped Subsystem Milestones (`v0.3.0` → `v0.5.0`) & Phase 6 Trajectory
 
 - **Modern Linux Display Pipeline (`v0.3.0-dev`):**
   - `libdisplay-info` EDID 1.4 / DisplayID / CTA-861 HDR & VRR parser (`include/xstans/edid.h`, `xstans/kms/xstans_edid.c`) replacing legacy `hw/xfree86/ddc/print_edid.c`.
   - Default Atomic DRM/KMS & VRR `auto`, atomic HDR/Colorspace/max-bpc properties, deterministic pageflip/explicit-sync state machine (`include/xstans/pageflip.h`), and GL/EGL context-loss recovery (`glGetGraphicsResetStatus()`).
   - Pure-C17 HDR/color management engine (`include/xstans/color.h`, `xstans/render/xstans_color.c`, `glamor/glamor_color.{h,c}`) and native per-output fractional scaling protocol **`XSTANS-DISPLAY` v1.0** (`include/xstans/{proto,display_client}.h`, `Xext/xstans_display/`).
-- **Opt-In Capability Bus & Default Isolation (`v0.4.0-dev`):**
-  - `xstans-cap` C-ABI v2 (`include/xstans/cap.h`) implemented in both the `std`-only offline Rust `staticlib` (`crates/xstans-cap/`) and pure-C17 fallback (`xstans/cap/cap_stub.c`) with structured policy evaluation, monotonic TTL grants, atomic object revocation, and a 256-entry audit ring.
+- **Opt-In Capability Bus & Default Isolation (`v0.4.0-dev` → `v0.6.0-dev`):**
+  - `xstans-cap` C-ABI v3 (`include/xstans/cap.h`) implemented in both the `std`-only offline Rust `staticlib` (`crates/xstans-cap/`) and pure-C17 fallback (`xstans/cap/cap_stub.c`) with structured policy evaluation, monotonic TTL grants, atomic object revocation, 256-entry audit ring, and dedicated `display.configure` & `session.lock` capabilities.
   - Default cross-client isolation enforced across DIX/XACE, `MIT-SHM`, `Composite`, `XTEST`, `RECORD`, `XI2`, `Selection`, and `XSTANS-DISPLAY` (`Xext/xstans_cap/xstans_cap_enforce.c`), including `PR #4074` reparenting-WM `ProcQueryTree` projection.
   - Opt-in **`XSTANS-CAP` v1.0** wire extension (`include/xstans/{cap_proto,cap_client}.h`, `Xext/xstans_cap/xstans_cap_ext.c`) with single-step owner `ShareObject` and non-blocking `AF_UNIX` JSON-lines `XSTANS_CAP_ASK` delegation (`Xext/xstans_cap/xstans_cap_delegate.c` via `SetNotifyFd` + `OsTimerPtr`). See `docs/CAPABILITY_BUS.md`.
+- **TulsiOS Side-by-Side Evaluation & Benchmarks (`v0.5.0`):**
+  - Zero-collision side-by-side packaging in `tulsipkgs` (`xstans` + ABI-preserving `GTK3-O` `XSTANS-DISPLAY` scaling patch), opt-in `tulsi.display.server = "xstans"` NixOS module, verified KVM VM sessions for both `dwm` and `Ocimum Desktop` in `enforce` mode, and head-to-head benchmarks (`docs/BENCHMARKS_V05.md`: `0` exports, `0` DDX `.so` modules, `<1 µs` broker overhead, `7/7` adversarial attacks blocked).
+- **Scene Ownership, Physical Output Topology & Global Plane Allocator (`v0.6.0-dev`, Phase 6):**
+  - Introduces a clear logical **Scene Compositor** boundary inside `xstans-render` (`ADR-005`), physical GPU/connector/CRTC/plane/output topology (`ADR-006`), complete `window` → `surface` → `buffer` → `scene_node` object model, DRM-device-level global atomic plane allocator, and narrow `XSTANS-SURFACE` v2 protocol specification.

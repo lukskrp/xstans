@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  *
- * C17 <-> Rust staticlib C-ABI v2 verification test for xstans-cap (Wave 4A).
+ * C17 <-> Rust staticlib C-ABI v3 verification test for xstans-cap (Waves 4A & 6A).
  * Exercises the exact same test suite against both -Dcap_rust=true (Rust)
  * and -Dcap_rust=false (C17 stub fallback).
  */
@@ -20,7 +20,8 @@ static void
 test_abi_and_null_safety(void)
 {
     assert(xstans_cap_abi_version() == XSTANS_CAP_ABI_VERSION);
-    assert(XSTANS_CAP_ABI_VERSION == 2u);
+    assert(XSTANS_CAP_ABI_VERSION == 3u);
+    assert(XSTANS_CAP_ID_MAX == 8u);
 
     for (uint32_t id = 1u; id <= XSTANS_CAP_ID_MAX; id++) {
         const char *name = xstans_cap_id_name(id);
@@ -84,6 +85,8 @@ test_default_deny_grant_scope_ttl_and_revoke(void)
         "input.hotkey",
         "input.inject",
         "selection.bridge",
+        "display.configure",
+        "session.lock",
     };
 
     xstans_cap_broker_t *broker = xstans_cap_broker_new("/nonexistent/xstans-policy.conf");

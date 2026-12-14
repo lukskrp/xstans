@@ -7,10 +7,22 @@ focused_selection = true
 ask_timeout_ms = 5000
 allow_share_object = true
 
-# Trusted window manager / compositor
+# Trusted window manager (window policy only; physical display config is separate)
 [[rule]]
 exe_basename = ocimum-wm
 capability = window.manage
+verdict = allow
+
+# Trusted display configuration tools (scale, HDR, color modes)
+[[rule]]
+exe_basename = xstans-ctl
+capability = display.configure
+verdict = allow
+
+# Trusted screen locker (server-enforced session lock)
+[[rule]]
+exe_basename = xstans-lock
+capability = session.lock
 verdict = allow
 
 # On-screen keyboard (TulsiOS OSK)

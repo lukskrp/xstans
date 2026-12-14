@@ -2,8 +2,8 @@
 
 **xstans** *(from Latin `exstans` — "to stand out")* is a modular, Linux-first display server hard-forked from [X11Libre/xserver](https://github.com/X11Libre/xserver) (commit `02176e3c`, tagged `fork-point/xlibre-2026-12`).
 
-> **Status: Experimental (`Phase 1` complete — `v0.1.0-dev`, −33.6% C/H LoC pruned; entering `Phase 2` modular decomposition).**  
-> `xstans` is being developed as a clean-break, modular successor display server in parallel with [TulsiOS](https://github.com/lukskrp/TulsiOS), which continues shipping production `xlibre-xserver` until `xstans` reaches desktop readiness.
+> **Status: `v0.5.0` shipped & evaluated in TulsiOS KVM VMs (`dwm` + `Ocimum Desktop` + `GTK3-O`); entering `Phase 6` (`v0.6.0-dev` — server-owned scene/presentation model, real DRM/RandR output topology, and global atomic plane allocator).**  
+> `xstans` coexists side-by-side with `xlibre-xserver` (`0` file collisions) in [tulsipkgs](https://github.com/lukskrp/tulsipkgs) and [TulsiOS](https://github.com/lukskrp/TulsiOS) via `tulsi.display.server = "xstans"`.
 
 ---
 
@@ -11,43 +11,56 @@
 
 Modern Linux graphics is caught between two structural extremes:
 
-1. **The Xorg / XLibre Monolith:** A single-threaded, global-state C99 codebase carrying decades of multi-OS shims (Windows, macOS, GNU/Hurd, Solaris, BSD), legacy hardware emulators (`x86emu`, `int10`, `vgahw`, `fbdevhw`, `ramdac`, `exa`), and legacy proprietary DDX driver ABI locks. Even as XLibre delivers valuable security patches and features, its commitment to drop-in backwards compatibility and in-tree legacy drivers deepens rather than breaks the monolith.
-2. **Wayland's Compositor Fragmentation:** Wayland solves real display problems (atomic KMS, explicit sync, HDR, VRR, fractional scaling, client isolation), but forces every desktop environment to build and maintain its own compositor and pushes cross-application display workflows (window management, screen capture, global hotkeys, accessibility, automation, selection bridging) behind inconsistent per-compositor portals.
+1. **The Xorg / XLibre Monolith:** A global-state codebase carrying multi-OS shims, legacy hardware emulators (`x86emu`, `int10`, `vgahw`, `fbdevhw`, `exa`), external DDX ABI locks, split-brain external compositing, and ambient cross-client trust.
+2. **Wayland's Compositor Fragmentation:** Wayland solves real display problems (atomic KMS, explicit sync, HDR, VRR, fractional scaling, client isolation), but collapses the display server, KMS driver, input stack, compositor, window manager, and inter-app portal policy into every single desktop environment.
 
-**`xstans` takes a third path:** keep the **shared display server** model (so window managers, bars, launchers, and opted-in developer tools work uniformly across desktop environments without reinventing compositors), while breaking the server itself into **clean, strictly bounded Linux-only subsystems** and replacing ambient X11 authority with a **default-isolated, opt-in capability broker (`xstans-cap`)**.
+**`xstans` takes a third path:** **one shared, modular Linux display server** owns the visual scene, compositor, color/HDR pipeline, global DRM plane allocator, input stack, and default-deny capability broker (`xstans-cap`), while **window managers (`dwm`, `Ocimum`/Muffin, `SonicDE`/KWin) remain pluggable clients owning desktop policy**.
 
 ---
 
-## Architectural Pillars
+## Architectural Highlights (`v0.5.0` Shipped → `v0.6.0-dev`)
 
-1. **Full Git History, Clean ABI Break:** Preserves upstream XLibre/X.Org git history and MIT/X11 provenance (`fork-point/xlibre-2026-12`) for `git blame` and selective CVE cherry-picking, while explicitly breaking legacy Xorg DDX/SDK ABIs.
-2. **Linux-Only Hardware Stack:** Standardizes exclusively on **Linux DRM/KMS + GBM/EGL**, `libinput`, `xkbcommon`, `libseat` / `systemd-logind`, `dma-buf` + explicit sync (`DRI3 1.4` / syncobj), `SO_PEERCRED`, `SCM_RIGHTS`, and `cgroup v2`.
-3. **Modular Decomposition (C17 + Optional Rust C-ABI Seam):** Refactors core/KMS/render into opaque-handle C17 libraries (`xstans-core`, `xstans-kms`, `xstans-render`, `xstans-input`, `xstans-compat-x11`) with a clean `extern "C"` Rust staticlib boundary reserved for security-critical new subsystems (`xstans-cap` and new wire parsers).
-4. **Opt-In Inter-App Display Communication:** Clients are isolated by default, but applications and tools can request explicit, typed capabilities (`display.introspect`, `display.capture`, `input.hotkey`, `input.inject`, `selection.bridge`, `window.manage`) mediated once at the display server (or delegated to a host policy broker such as TulsiOS's [Starah](https://github.com/lukskrp/starah)).
+1. **Full Git History, Clean ABI Break:** Preserves upstream git history (`fork-point/xlibre-2026-12`) while eliminating `1,418 → 0` dynamically exported internal symbols, `77 → 0` mutable `ProcVector` tables, `11 → 0` loadable DDX `.so` modules, and `−36.9%` C/H lines.
+2. **Linux-Only Hardware Stack:** Built-in DRM/KMS `modesetting` + `glamor_egl`, built-in native `libinput`, `libdisplay-info` EDID/DisplayID/HDR/VRR parsing, Atomic KMS + VRR `auto`, explicit-sync pageflip state machine, RGBA16F HDR/WCG color pipeline, and `XSTANS-DISPLAY` v1.0 (`1/120` fractional scaling + HDR metadata).
+3. **Default-Isolated Opt-In Capability Bus (`xstans-cap` ABI v3):** `std`-only offline Rust `staticlib` (with pure-C17 fallback `-Dcap_rust=false`) enforcing kernel-verified `SO_PEERCRED` + `cgroup v2` + `/proc/<pid>/exe` identity across `window.manage`, `display.configure`, `display.introspect`, `display.capture`, `input.hotkey`, `input.inject`, `selection.bridge`, and `session.lock`, with single-step owner `ShareObject` and non-blocking `AF_UNIX` `XSTANS_CAP_ASK` delegation (`7/7` cross-process attacks blocked vs. `0/7` on `xlibre-xserver` at `<1 µs` p50 overhead).
+4. **Side-by-Side Coexistence & Tooling:** Zero-collision `bin/xstans`, `bin/xstans-headless`, `bin/xstans-ctl`, `bin/xstans-starah-bridge`, public C17 headers (`include/xstans/*.h`), `xstans.pc`, and reproducible benchmark harness `tools/bench-compare.py`.
 
 ---
 
 ## Documentation
 
-- [`docs/XLIBRE_ANALYSIS.md`](docs/XLIBRE_ANALYSIS.md) — Empirical audit of `X11Libre/xserver` at the fork point, recent upstream work, divergence analysis, and cherry-pick triage.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Target 6-subsystem modular architecture, global-state elimination, C17/Rust C-ABI seam, and `xstans-cap` capability model.
-- [`docs/PRUNING_AUDIT.md`](docs/PRUNING_AUDIT.md) — Measured Phase 1 removal manifest (Waves 1A–1C: ~31.2% C/H LoC, ~34.2% total repo lines) with per-wave verification gates.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Phased execution roadmap (Phase 0 through Phase 5 TulsiOS side-by-side evaluation).
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Modular subsystem architecture, C17/Rust C-ABI seam, and `xstans-cap` model.
+- [`docs/adr/005-compositor-and-presentation-ownership.md`](docs/adr/005-compositor-and-presentation-ownership.md) — ADR-005: Native vs. Legacy External compositor ownership & WM boundaries.
+- [`docs/adr/006-window-surface-buffer-scene-output-model.md`](docs/adr/006-window-surface-buffer-scene-output-model.md) — ADR-006: `window` → `surface` → `buffer` → `scene_node` → `output` → `gpu/crtc/plane` lifecycle.
+- [`docs/CAPABILITY_BUS.md`](docs/CAPABILITY_BUS.md) — `XSTANS-CAP` v1.0 wire protocol, capability taxonomy, and `XSTANS_CAP_ASK` delegation.
+- [`docs/BENCHMARKS_V05.md`](docs/BENCHMARKS_V05.md) — Measured `v0.5.0` head-to-head benchmarks against `xlibre-xserver` and TulsiOS KVM VM results.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Completed Phases 0–5 and Phase 6+ trajectory.
+- [`docs/XLIBRE_ANALYSIS.md`](docs/XLIBRE_ANALYSIS.md) & [`docs/PRUNING_AUDIT.md`](docs/PRUNING_AUDIT.md) — Fork-point audit and Phase 1 pruning manifest.
 
 ---
 
-## Building the Current Baseline (Linux / Meson)
-
-During Phase 0, the tree builds with standard Meson + Ninja on Linux:
+## Building & Testing (Linux / Meson / Nix)
 
 ```bash
-meson setup build   -Dxorg=true   -Dxvfb=true   -Dxwin=false   -Dxquartz=false   -Dxnest=false   -Dxephyr=false   -Dxfbdev=false   -Dxsixel=false   -Dglamor=true   -Dgbm=true   -Ddrm=true   -Ddri3=true   -Dnamespace=true   -Dtests=true   -Ddocs=false
+# Enter reproducible dev shell (or use host meson/ninja/rustc/cargo)
+nix develop
+
+# Configure with Rust capability broker and zero-collision coexistence layout
+meson setup build \
+  -Dcap_rust=true \
+  -Dxorg_compat_symlink=false \
+  -Dxkb_bin_dir="$XSTANS_XKB_BIN" \
+  -Dxkb_dir="$XSTANS_XKB_DIR" \
+  -Ddocs=false
 
 ninja -C build
-meson test -C build
-```
 
-> **Nix / NixOS note:** Pass `-Dxkb_bin_dir="$(dirname "$(which xkbcomp)")"` and `-Dxkb_dir="<xkeyboard-config>/share/X11/xkb"` so `xserver:unit` can compile test keymaps inside a `nix-shell`.
+# Run full xstans test suite (isolated /tmp/.X11-unix namespace)
+unshare -Urm bash -c 'mount -t tmpfs tmpfs /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix && meson test -C build --suite xstans --print-errorlogs'
+
+# Run Rust capability broker unit tests offline
+cargo test --offline --manifest-path crates/xstans-cap/Cargo.toml
+```
 
 ---
 

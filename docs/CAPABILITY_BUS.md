@@ -6,12 +6,14 @@
 
 | Name | ID | Scope | Unlocks |
 |---|---:|---|---|
-| `window.manage` | `1` | Global (`0`) or output/window ID | WM redirection (`SubstructureRedirect`, `CompositeRedirectSubwindows`), foreign window config/focus/reparenting/kill, `XSTANS-DISPLAY` `SetOutputScale` & `SetOutputColorMode`, `XSTANS-CAP` `GrantPeer` |
+| `window.manage` | `1` | Global (`0`) or window ID | WM redirection (`SubstructureRedirect`, `CompositeRedirectSubwindows`), foreign window config/focus/reparenting/kill, `XSTANS-CAP` `GrantPeer` |
 | `display.introspect` | `2` | Global (`0`) or window ID | Unfiltered `QueryTree(root)`, foreign read-only `GetProperty`/`GetWindowAttributes`/`XRes`, root `QueryPointer` |
 | `display.capture` | `3` | Global (`0`) or window ID | `GetImage`, `ShmGetImage`, `CompositeNameWindowPixmap` on root or foreign windows |
 | `input.hotkey` | `4` | Global (`0`) | `QueryKeymap`, global `GrabKey`/`GrabKeyboard`/`XIPassiveGrabDevice`/`XIGrabDevice`, root `XI_Raw*` events, `RECORD` |
 | `input.inject` | `5` | Global (`0`) or window ID | `XTestFakeInput`, `XTestGrabControl`, cross-client `SendEvent` (ICCCM/EWMH root `ClientMessage` works without this), global `WarpPointer` |
 | `selection.bridge` | `6` | Global (`0`) or owner window ID | Background clipboard / selection bridging (`CLIPBOARD`, `PRIMARY`, `XdndSelection`). Focused windows may paste interactively when `focused_selection = true`. |
+| `display.configure` | `7` | Global (`0`) or output ID | Physical display configuration: `XSTANS-DISPLAY` `SetOutputScale` & `SetOutputColorMode`, output HDR/color/VRR mode mutations |
+| `session.lock` | `8` | Global (`0`) | Server-enforced session locking (`XSTANS-LOCK`, Phase 8) |
 
 ## Runtime Flags
 
@@ -21,7 +23,7 @@
 
 ## `XSTANS-CAP` v1.0 Wire Requests (`include/xstans/cap_proto.h`, `include/xstans/cap_client.h`)
 
-0. **`QueryVersion`** — Returns protocol version (`1.0`), `xstans-cap` ABI version (`2`), and active enforcement mode.
+0. **`QueryVersion`** — Returns protocol version (`1.0`), `xstans-cap` ABI version (`3`), and active enforcement mode.
 1. **`QuerySelf`** — Returns caller's kernel-verified `uid`, `pid`, and currently active grants.
 2. **`RequestCapability(cap_id, flags, target_object_id, reason)`** — Evaluates policy: returns `GRANTED`, `DENIED`, or `PENDING` (`request_id`) when delegated asynchronously.
 3. **`RevokeSelf(cap_id, target_object_id)`** — Voluntarily drops a held capability (least privilege).

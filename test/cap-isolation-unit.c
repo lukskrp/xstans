@@ -976,6 +976,35 @@ main(int argc, char **argv)
         x11_reparent_window(wfd, win_v1, wm_frame, 4, 20);
         x11_sync(wfd);
 
+        /* Wave 6A: holding ONLY window.manage must NOT authorize display.configure */
+        {
+            uint8_t w_disp_p = 0, w_disp_op = 0, w_disp_ev = 0;
+            x11_query_extension(wfd, XSTANS_DISPLAY_NAME, &w_disp_p, &w_disp_op, &w_disp_ev);
+            assert(w_disp_p == 1);
+
+            xXstansDisplaySetOutputScaleReq ss =
+                xstans_display_req_set_output_scale(w_disp_op, 0, 180);
+            write_all(wfd, &ss, sizeof(ss));
+            uint8_t err[32];
+            read_all(wfd, err, sizeof(err));
+            assert(err[0] == 0 && err[1] == 10); /* BadAccess */
+
+            /* Explicitly acquire display.configure via ASK delegate -> SetOutputScale succeeds */
+            cap_send_request(wfd, w_cap_op, XSTANS_CAP_ID_DISPLAY_CONFIGURE,
+                             XSTANS_CAP_FLAG_SESSION, 0, "WM_DISPLAY_CFG", &rep);
+            assert(rep.status == XSTANS_CAP_STATUS_PENDING);
+            assert(wait_readable(wfd, 2000));
+            read_all(wfd, &ev, sizeof(ev));
+            assert(ev.status == XSTANS_CAP_STATUS_GRANTED);
+            assert(ev.cap_id == XSTANS_CAP_ID_DISPLAY_CONFIGURE);
+
+            write_all(wfd, &ss, sizeof(ss));
+            x11_sync(wfd);
+            ss = xstans_display_req_set_output_scale(w_disp_op, 0, 120);
+            write_all(wfd, &ss, sizeof(ss));
+            x11_sync(wfd);
+        }
+
         /* Grant display.introspect to Attacker via GrantPeer */
         xXstansCapGrantPeerReq gp = xstans_cap_req_grant_peer(
             w_cap_op, XSTANS_CAP_ID_DISPLAY_INTROSPECT, (uint32_t) attacker_pid, true, 0, 0);

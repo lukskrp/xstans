@@ -13,7 +13,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define XSTANS_CAP_ABI_VERSION 2u
+#define XSTANS_CAP_ABI_VERSION 3u
 
 typedef struct xstans_cap_broker xstans_cap_broker_t;
 
@@ -25,7 +25,9 @@ typedef enum {
     XSTANS_CAP_ID_INPUT_HOTKEY       = 4,
     XSTANS_CAP_ID_INPUT_INJECT       = 5,
     XSTANS_CAP_ID_SELECTION_BRIDGE   = 6,
-    XSTANS_CAP_ID_MAX                = 6,
+    XSTANS_CAP_ID_DISPLAY_CONFIGURE  = 7,
+    XSTANS_CAP_ID_SESSION_LOCK       = 8,
+    XSTANS_CAP_ID_MAX                = 8,
 } xstans_cap_id_t;
 
 typedef enum {

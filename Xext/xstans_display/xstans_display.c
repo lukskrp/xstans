@@ -227,7 +227,7 @@ ProcXstansDisplaySetOutputScale(ClientPtr client)
     REQUEST(xXstansDisplaySetOutputScaleReq);
     REQUEST_SIZE_MATCH(xXstansDisplaySetOutputScaleReq);
 
-    int cap_rc = xstans_cap_enforce_client(client, "window.manage", stuff->output_id);
+    int cap_rc = xstans_cap_enforce_client(client, "display.configure", stuff->output_id);
     if (cap_rc != Success)
         return cap_rc;
 
@@ -255,7 +255,7 @@ ProcXstansDisplaySetOutputColorMode(ClientPtr client)
     REQUEST(xXstansDisplaySetOutputColorModeReq);
     REQUEST_SIZE_MATCH(xXstansDisplaySetOutputColorModeReq);
 
-    int cap_rc = xstans_cap_enforce_client(client, "window.manage", stuff->output_id);
+    int cap_rc = xstans_cap_enforce_client(client, "display.configure", stuff->output_id);
     if (cap_rc != Success)
         return cap_rc;
 

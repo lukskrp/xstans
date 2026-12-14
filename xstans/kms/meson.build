@@ -5,6 +5,7 @@ xstans_kms_edid = static_library(
     [
         'xstans_edid.c',
         'xstans_pageflip.c',
+        'xstans_plane_alloc.c',
     ],
     include_directories: xstans_public_inc,
     dependencies: [

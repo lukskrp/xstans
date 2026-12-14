@@ -4,7 +4,7 @@ project('xstans', 'c',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '0.6.0-dev',
+        version: '0.6.0',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-14'
@@ -677,10 +677,12 @@ install_headers(
     'include/xstans/edid.h',
     'include/xstans/output.h',
     'include/xstans/pageflip.h',
+    'include/xstans/plane_alloc.h',
     'include/xstans/proto.h',
     'include/xstans/scene.h',
     'include/xstans/server.h',
     'include/xstans/surface.h',
+    'include/xstans/surface_proto.h',
     subdir: 'xstans',
 )
 
@@ -699,6 +701,7 @@ pkg.generate(
         'bindir=${prefix}/' + get_option('bindir'),
         'cap_abi_version=3',
         'display_protocol=1.0',
+        'surface_protocol=2.0',
         'cap_protocol=1.0',
     ],
 )

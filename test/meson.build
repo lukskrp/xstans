@@ -250,6 +250,14 @@ if build_xorg
 
     test('kms-state-unit', kms_state_unit)
 
+    plane_alloc_unit = executable('plane-alloc-unit',
+         'plane-alloc-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: [xstans_kms_edid, xstans_core_ctx],
+    )
+
+    test('plane-alloc-unit', plane_alloc_unit)
+
     color_unit = executable('color-unit',
          'color-unit.c',
          include_directories: xstans_public_inc,

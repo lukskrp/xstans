@@ -541,6 +541,7 @@ subdir('doc')
 # X server core and architectural subsystem libraries
 if build_xserver
     subdir('xstans/core')
+    subdir('xstans/cap')
     subdir('config')
     subdir('dix')
     subdir('fb')
@@ -568,6 +569,7 @@ if build_xserver
         ],
         dependencies: [
             common_dep,
+            xstans_cap_dep,
             m_dep,
             dl_dep,
             sha1_dep,

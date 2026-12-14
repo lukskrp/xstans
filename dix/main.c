@@ -96,6 +96,7 @@ Equipment Corporation.
 #include "dix/screensaver_priv.h"
 #include "dix/selection_priv.h"
 #include "dix/server_priv.h"
+#include "xstans/cap.h"
 #include "include/extinit.h"
 #include "include/misc.h"
 #include "os/audit_priv.h"
@@ -182,6 +183,11 @@ dix_main(int argc, char *argv[], char *envp[])
     SetInputCheck(&alwaysCheckForInput[0], &alwaysCheckForInput[1]);
     xstans_server_t *xstans_srv = xstans_server_default();
     xstans_server_set_num_outputs(xstans_srv, 0);
+
+    xstans_cap_broker_t *xstans_cap = xstans_cap_broker_new(NULL);
+    if (!xstans_cap)
+        FatalError("failed to initialize xstans-cap capability broker");
+    xstans_server_set_cap_broker(xstans_srv, xstans_cap);
 
     InitAtoms();
     InitEvents();
@@ -297,6 +303,8 @@ dix_main(int argc, char *argv[], char *envp[])
         xstans_server_set_num_outputs(xstans_srv, (size_t)walkScreenIdx);
     }
     xstans_server_reset_screens(xstans_srv);
+    xstans_cap_broker_free(xstans_server_cap_broker(xstans_srv));
+    xstans_server_set_cap_broker(xstans_srv, NULL);
 
     ReleaseClientIds(serverClient);
     dixFreePrivates(serverClient->devPrivates, PRIVATE_CLIENT);

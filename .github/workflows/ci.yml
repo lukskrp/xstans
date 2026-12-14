@@ -15,7 +15,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            meson ninja-build pkg-config gcc \
+            meson ninja-build pkg-config gcc rustc cargo \
             x11proto-dev libx11-dev libxau-dev libxdmcp-dev libxext-dev \
             libxfixes-dev libxfont-dev libxkbfile-dev libxshmfence-dev \
             libpixman-1-dev libdrm-dev libgbm-dev libepoxy-dev libgl-dev \
@@ -24,20 +24,21 @@ jobs:
             xfonts-utils libxcb1-dev libxcb-image0-dev libxcb-util-dev \
             libxcb-keysyms1-dev libxcb-render-util0-dev libxcb-icccm4-dev \
             libtirpc-dev python3
-      - name: Configure (Linux C17)
+      - name: Offline Rust unit tests (crates/xstans-cap)
+        run: cargo test --offline --manifest-path crates/xstans-cap/Cargo.toml
+      - name: Configure & build (Linux C17 + Rust xstans-cap)
         run: |
-          meson setup build \
-            -Dxorg=true \
-            -Dxvfb=true \
-            -Dglamor=true \
-            -Dgbm=true \
-            -Ddrm=true \
-            -Ddri3=true \
-            -Dnamespace=true \
-            -Dsystemd_logind=true \
-            -Dtests=true \
-            -Ddocs=false
-      - name: Build
-        run: ninja -C build
-      - name: Test
-        run: meson test -C build --print-errorlogs
+          meson setup build-rust \
+            -Dxorg=true -Dxvfb=true -Dglamor=true -Dgbm=true -Ddrm=true -Ddri3=true \
+            -Dnamespace=true -Dsystemd_logind=true -Dcap_rust=true \
+            -Dtests=true -Ddocs=false
+          ninja -C build-rust
+          meson test -C build-rust --num-processes 1 --print-errorlogs
+      - name: Configure & build (Linux C17 + C-stub fallback)
+        run: |
+          meson setup build-cstub \
+            -Dxorg=true -Dxvfb=true -Dglamor=true -Dgbm=true -Ddrm=true -Ddri3=true \
+            -Dnamespace=true -Dsystemd_logind=true -Dcap_rust=false \
+            -Dtests=true -Ddocs=false
+          ninja -C build-cstub
+          meson test -C build-cstub --num-processes 1 --print-errorlogs

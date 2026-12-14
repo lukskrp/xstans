@@ -122,6 +122,7 @@ Equipment Corporation.
 #include "dix/server_priv.h"
 #include "dix/settings_priv.h"
 #include "dix/window_priv.h"
+#include "xstans/cap.h"
 #include "xstans/client.h"
 #include "xstans/server.h"
 #include "include/resource.h"
@@ -3588,6 +3589,11 @@ CloseDownClient(ClientPtr client)
         /* Disable client ID tracking. This must be done after
          * ClientStateCallback. */
         ReleaseClientIds(client);
+        if (client->xstans_client && xstans_client_has_peercred(client->xstans_client)) {
+            xstans_cap_broker_t *broker = xstans_server_cap_broker(xstans_server_default());
+            if (broker)
+                xstans_cap_revoke_client(broker, (uint32_t) xstans_client_pid(client->xstans_client));
+        }
         xstans_client_free(client->xstans_client);
         client->xstans_client = NULL;
 #ifdef XSERVER_DTRACE

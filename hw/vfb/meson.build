@@ -23,7 +23,7 @@ xvfb_server = executable(
     'Xvfb',
     srcs_xvfb,
     include_directories: inc,
-    dependencies: common_dep,
+    dependencies: [common_dep, xstans_cap_dep],
     link_with: [
         libxstans_headless,
         libxserver_main,

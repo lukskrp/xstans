@@ -68,11 +68,12 @@ def check_six_subsystem_archives(build_dir: str) -> None:
         "hw/xfree86/libxstans_kms.a",
         "hw/xfree86/libxstans_input.a",
         "hw/vfb/libxstans_headless.a",
+        "xstans/cap/libxstans_cap.a",
     ]
     missing = [rel for rel in expected if not os.path.isfile(os.path.join(build_dir, rel))]
     if missing:
         fail(f"Missing architectural subsystem archives: {', '.join(missing)}")
-    print(f"[OK] All 6 architectural subsystem archives present ({len(expected)}/6)")
+    print(f"[OK] All 7 architectural subsystem archives present ({len(expected)}/7, including libxstans_cap.a)")
 
 
 def check_dispatch_rodata(xstans_bin: str) -> None:
@@ -124,6 +125,7 @@ def check_public_header_isolation(src_dir: str) -> None:
             targets.append(os.path.join(inc_dir, fn))
     for fn in ("xstans_client.c", "xstans_output.c", "xstans_surface.c"):
         targets.append(os.path.join(src_dir, "xstans/core", fn))
+    targets.append(os.path.join(src_dir, "xstans/cap/cap_stub.c"))
 
     hits = []
     for p in targets:

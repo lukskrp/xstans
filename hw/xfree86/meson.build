@@ -110,6 +110,7 @@ xorg_deps = [
     gbm_dep,
     epoxy_dep,
     libinput_dep,
+    xstans_cap_dep,
 ]
 
 xserver_exec = executable(

@@ -99,4 +99,8 @@ option('xf86-input-inputtest', type: 'boolean', value: true,
 option('xf86-input-null', type: 'boolean', value: true,
        description: 'Null input driver')
 
+# xstans capability broker (Rust staticlib with C17 fallback)
+option('cap_rust', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
+       description: 'Build xstans-cap capability broker via Rust staticlib (C17 stub fallback when false)')
+
 

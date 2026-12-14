@@ -20,6 +20,8 @@
             pkg-config
             gawk
             python3
+            rustc
+            cargo
             xkbcomp
           ];
 

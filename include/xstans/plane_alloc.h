@@ -121,3 +121,18 @@ bool xstans_plane_alloc_bind_flip(xstans_flip_slot_t *slot,
                                   uint64_t release_syncobj_point,
                                   xstans_flip_release_fn on_release,
                                   void *user_data);
+
+/* Capture xstans_buffer_ref() for every active assignment on `crtc_id` so the
+ * buffers stay alive while scanned out on screen (Phase 9 Wave 9B). */
+void xstans_plan_flip_bundle_capture_crtc(xstans_plan_flip_bundle_t *bundle,
+                                          const xstans_gpu_plan_t *plan,
+                                          uint32_t crtc_id);
+
+/* Attach dup(out_fence_fd) (when >= 0) and invoke xstans_buffer_signal_release()
+ * on every buffer in `bundle` (e.g. previous-frame scanout buffers once frame
+ * N+1's atomic commit returns OUT_FENCE_PTR). Caller retains ownership of out_fence_fd. */
+void xstans_plan_flip_bundle_signal_release(xstans_plan_flip_bundle_t *bundle,
+                                            int out_fence_fd);
+
+/* Drop all xstans_buffer_ref() references held by `bundle`. */
+void xstans_plan_flip_bundle_release_all(xstans_plan_flip_bundle_t *bundle);

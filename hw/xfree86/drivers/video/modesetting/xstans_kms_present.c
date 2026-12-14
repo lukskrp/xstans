@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: MIT
  *
- * Live modesetting Atomic KMS Native Presenter (ADR-005 / ADR-006, Wave 7C).
+ * Live modesetting Atomic KMS Native Presenter (ADR-005 / ADR-006, Wave 7C / Wave 9B).
  *
  * Wires xstans_compositor + xstans_plane_alloc_solve (with real
  * DRM_MODE_ATOMIC_TEST_ONLY validation) + glamor_xstans_scene (RGBA16F HDR/SDR
- * and 8-bit/10-bit/FP16 per-CRTC GBM scanout BOs) into modesetting's atomic
- * pageflip & DRM event loop when -compositor native is active.
+ * and 8-bit/10-bit/FP16 per-CRTC GBM scanout BOs) + true multi-plane
+ * drmModeAtomicCommit(DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT) with
+ * IN_FENCE_FD / OUT_FENCE_PTR explicit sync and dynamic hardware HDR connector
+ * properties into modesetting's DRM event loop when -compositor native is active.
  */
 #include <dix-config.h>
 
@@ -15,7 +17,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
+#include <drm_mode.h>
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 
@@ -28,6 +32,7 @@
 
 #include "Xext/composite/compositeext_priv.h"
 #include "Xext/xstans_surface/xstans_surface_priv.h"
+#include "xstans/color.h"
 #include "xstans/compositor.h"
 #include "xstans/drm_topology.h"
 #include "xstans/output.h"
@@ -57,17 +62,28 @@ typedef struct {
     uint32_t prop_crtc_y;
     uint32_t prop_crtc_w;
     uint32_t prop_crtc_h;
+    uint32_t prop_in_fence_fd;
+    uint32_t prop_alpha;
+    uint32_t prop_rotation;
     bool     valid;
 } cached_plane_props_t;
 
 typedef struct {
-    xstans_kms_present_t   *pres;
-    size_t                  crtc_idx;
-    uint32_t                crtc_bit;
-    xstans_gpu_plan_t       plan;
-    xstans_compositor_pass_t pass;
-    bool                    has_pass;
+    uint32_t crtc_id;
+    uint32_t prop_out_fence_ptr;
+    uint32_t prop_vrr_enabled;
+    bool     probed;
+} cached_crtc_props_t;
+
+typedef struct {
+    xstans_kms_present_t     *pres;
+    size_t                    crtc_idx;
+    uint32_t                  crtc_bit;
+    xstans_gpu_plan_t         plan;
+    xstans_compositor_pass_t  pass;
+    bool                      has_pass;
     xstans_plan_flip_bundle_t bundle;
+    xstans_plan_flip_bundle_t scanout_bundle;
 } kms_flip_req_t;
 
 struct xstans_kms_present {
@@ -76,14 +92,23 @@ struct xstans_kms_present {
     xstans_compositor_t       comp;
     xstans_flip_slot_t        flip_slots[XSTANS_MAX_CRTCS];
     xstans_buffer_t          *gpu_fb_bufs[XSTANS_MAX_CRTCS];
+    xstans_plan_flip_bundle_t prev_scanout_bundles[XSTANS_MAX_CRTCS];
+    uint32_t                  active_planes[XSTANS_MAX_CRTCS][XSTANS_MAX_PLANES];
+    size_t                    num_active_planes[XSTANS_MAX_CRTCS];
     bool                      vrr_applied[XSTANS_MAX_CRTCS];
     bool                      quarantined[XSTANS_MAX_CRTCS];
+    xstans_color_state_t      applied_hdr_color[XSTANS_MAX_CRTCS];
+    bool                      applied_hdr_valid[XSTANS_MAX_CRTCS];
+    bool                      auto_hdr_active[XSTANS_MAX_CRTCS];
+    uint32_t                  applied_hdr_output_id[XSTANS_MAX_CRTCS];
     uint64_t                  next_flip_seq;
     bool                      root_hooks_installed;
     bool                      manual_backing;
     DamagePtr                 root_damage;
     cached_plane_props_t      plane_props[XSTANS_MAX_PLANES];
     size_t                    num_plane_props;
+    cached_crtc_props_t       crtc_props[XSTANS_MAX_CRTCS];
+    size_t                    num_crtc_props;
 #ifdef GLAMOR
     glamor_xstans_scene_ctx_t *glamor_scene;
 #endif
@@ -96,6 +121,30 @@ monotonic_now_ns(void)
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
         return 0;
     return (uint64_t) ts.tv_sec * 1000000000ull + (uint64_t) ts.tv_nsec;
+}
+
+static uint64_t
+transform_to_drm_rotation(xstans_transform_t tf)
+{
+    switch (tf) {
+    case XSTANS_TRANSFORM_ROT_90:
+        return DRM_MODE_ROTATE_90;
+    case XSTANS_TRANSFORM_ROT_180:
+        return DRM_MODE_ROTATE_180;
+    case XSTANS_TRANSFORM_ROT_270:
+        return DRM_MODE_ROTATE_270;
+    case XSTANS_TRANSFORM_FLIPPED:
+        return DRM_MODE_ROTATE_0 | DRM_MODE_REFLECT_X;
+    case XSTANS_TRANSFORM_FLIPPED_90:
+        return DRM_MODE_ROTATE_90 | DRM_MODE_REFLECT_X;
+    case XSTANS_TRANSFORM_FLIPPED_180:
+        return DRM_MODE_ROTATE_180 | DRM_MODE_REFLECT_X;
+    case XSTANS_TRANSFORM_FLIPPED_270:
+        return DRM_MODE_ROTATE_270 | DRM_MODE_REFLECT_X;
+    case XSTANS_TRANSFORM_NORMAL:
+    default:
+        return DRM_MODE_ROTATE_0;
+    }
 }
 
 static void
@@ -210,6 +259,12 @@ lookup_plane_props(xstans_kms_present_t *pres, uint32_t plane_id)
             slot->prop_crtc_w = p->prop_id;
         else if (strcmp(p->name, "CRTC_H") == 0)
             slot->prop_crtc_h = p->prop_id;
+        else if (strcmp(p->name, "IN_FENCE_FD") == 0)
+            slot->prop_in_fence_fd = p->prop_id;
+        else if (strcmp(p->name, "alpha") == 0)
+            slot->prop_alpha = p->prop_id;
+        else if (strcmp(p->name, "rotation") == 0)
+            slot->prop_rotation = p->prop_id;
         drmModeFreeProperty(p);
     }
     drmModeFreeObjectProperties(props);
@@ -220,11 +275,50 @@ lookup_plane_props(xstans_kms_present_t *pres, uint32_t plane_id)
     return slot->valid ? slot : NULL;
 }
 
+static const cached_crtc_props_t *
+lookup_crtc_props(xstans_kms_present_t *pres, uint32_t crtc_id)
+{
+    if (!pres || !pres->ms || pres->ms->fd < 0 || crtc_id == 0)
+        return NULL;
+
+    for (size_t i = 0; i < pres->num_crtc_props; i++) {
+        if (pres->crtc_props[i].crtc_id == crtc_id)
+            return &pres->crtc_props[i];
+    }
+
+    if (pres->num_crtc_props >= XSTANS_MAX_CRTCS)
+        return NULL;
+
+    cached_crtc_props_t *slot = &pres->crtc_props[pres->num_crtc_props++];
+    memset(slot, 0, sizeof(*slot));
+    slot->crtc_id = crtc_id;
+    slot->probed = true;
+
+    drmModeObjectPropertiesPtr props =
+        drmModeObjectGetProperties(pres->ms->fd, crtc_id, DRM_MODE_OBJECT_CRTC);
+    if (!props)
+        return slot;
+
+    for (uint32_t i = 0; i < props->count_props; i++) {
+        drmModePropertyPtr p = drmModeGetProperty(pres->ms->fd, props->props[i]);
+        if (!p)
+            continue;
+        if (strcmp(p->name, "OUT_FENCE_PTR") == 0)
+            slot->prop_out_fence_ptr = p->prop_id;
+        else if (strcmp(p->name, "VRR_ENABLED") == 0)
+            slot->prop_vrr_enabled = p->prop_id;
+        drmModeFreeProperty(p);
+    }
+    drmModeFreeObjectProperties(props);
+    return slot;
+}
+
 static int
 append_assignment_atomic_props(xstans_kms_present_t *pres,
                                drmModeAtomicReq *req,
                                const xstans_plane_assignment_t *a,
-                               uint32_t fb_id)
+                               uint32_t fb_id,
+                               int in_fence_fd)
 {
     const cached_plane_props_t *pp = lookup_plane_props(pres, a->plane_id);
     if (!pp)
@@ -250,7 +344,45 @@ append_assignment_atomic_props(xstans_kms_present_t *pres,
                                      (uint64_t) a->dst_rect.width) <= 0);
     ret |= (drmModeAtomicAddProperty(req, a->plane_id, pp->prop_crtc_h,
                                      (uint64_t) a->dst_rect.height) <= 0);
+    if (pp->prop_alpha != 0) {
+        ret |= (drmModeAtomicAddProperty(req, a->plane_id, pp->prop_alpha,
+                                         (uint64_t) a->alpha_u16) <= 0);
+    }
+    if (pp->prop_rotation != 0) {
+        ret |= (drmModeAtomicAddProperty(req, a->plane_id, pp->prop_rotation,
+                                         transform_to_drm_rotation(a->transform)) <= 0);
+    }
+    if (pp->prop_in_fence_fd != 0 && in_fence_fd >= 0) {
+        ret |= (drmModeAtomicAddProperty(req, a->plane_id, pp->prop_in_fence_fd,
+                                         (uint64_t) (int64_t) in_fence_fd) <= 0);
+    }
     return ret ? -1 : 0;
+}
+
+static int
+append_plane_disable_props(xstans_kms_present_t *pres,
+                           drmModeAtomicReq *req,
+                           uint32_t plane_id)
+{
+    const cached_plane_props_t *pp = lookup_plane_props(pres, plane_id);
+    if (!pp)
+        return 0;
+
+    int ret = 0;
+    ret |= (drmModeAtomicAddProperty(req, plane_id, pp->prop_fb_id, 0) <= 0);
+    ret |= (drmModeAtomicAddProperty(req, plane_id, pp->prop_crtc_id, 0) <= 0);
+    return ret ? -1 : 0;
+}
+
+static bool
+plan_uses_plane_on_crtc(const xstans_gpu_plan_t *plan, uint32_t crtc_id, uint32_t plane_id)
+{
+    for (size_t i = 0; i < plan->num_assignments; i++) {
+        const xstans_plane_assignment_t *a = &plan->assignments[i];
+        if (a->active && a->crtc_id == crtc_id && a->plane_id == plane_id)
+            return true;
+    }
+    return false;
 }
 
 /* Real DRM_MODE_ATOMIC_TEST_ONLY callback wired into xstans_plane_alloc_solve() */
@@ -259,7 +391,6 @@ kms_atomic_test_plan(const xstans_gpu_t *gpu,
                      const xstans_gpu_plan_t *plan,
                      void *user_data)
 {
-    (void) gpu;
     xstans_kms_present_t *pres = user_data;
     if (!pres || !pres->ms || !plan)
         return false;
@@ -289,11 +420,30 @@ kms_atomic_test_plan(const xstans_gpu_t *gpu,
             : ms->drmmode.fb_id;
         if (fb_id == 0)
             continue;
-        if (append_assignment_atomic_props(pres, req, a, fb_id) != 0) {
+        if (append_assignment_atomic_props(pres, req, a, fb_id, -1) != 0) {
             ok = false;
             break;
         }
         have_props = true;
+    }
+
+    /* Include disable properties for previously active planes leaving the scene */
+    if (ok && gpu) {
+        for (size_t c = 0; c < gpu->num_crtcs && c < XSTANS_MAX_CRTCS; c++) {
+            uint32_t cid = gpu->crtcs[c].crtc_id;
+            for (size_t p = 0; p < pres->num_active_planes[c]; p++) {
+                uint32_t pid = pres->active_planes[c][p];
+                if (!plan_uses_plane_on_crtc(plan, cid, pid)) {
+                    if (append_plane_disable_props(pres, req, pid) != 0) {
+                        ok = false;
+                        break;
+                    }
+                    have_props = true;
+                }
+            }
+            if (!ok)
+                break;
+        }
     }
 
     if (ok && have_props) {
@@ -334,6 +484,12 @@ ms_xstans_flip_handler(uint64_t msc, uint64_t usec, void *data)
 
     xstans_kms_present_t *pres = req->pres;
     if (pres && req->crtc_idx < XSTANS_MAX_CRTCS) {
+        /* Previous frame is off-screen now; release its scanout refs and
+         * promote the newly latched frame's scanout bundle as active owner. */
+        xstans_plan_flip_bundle_release_all(&pres->prev_scanout_bundles[req->crtc_idx]);
+        pres->prev_scanout_bundles[req->crtc_idx] = req->scanout_bundle;
+        memset(&req->scanout_bundle, 0, sizeof(req->scanout_bundle));
+
         xstans_flip_complete_crtc(&pres->flip_slots[req->crtc_idx], req->crtc_bit);
         uint64_t presented_ns = usec ? (usec * 1000ull) : monotonic_now_ns();
         xstans_compositor_on_crtc_presented(&pres->comp,
@@ -342,6 +498,8 @@ ms_xstans_flip_handler(uint64_t msc, uint64_t usec, void *data)
                                             &req->plan,
                                             req->has_pass ? &req->pass : NULL);
         pres->quarantined[req->crtc_idx] = false;
+    } else {
+        xstans_plan_flip_bundle_release_all(&req->scanout_bundle);
     }
     free(req);
 }
@@ -353,6 +511,8 @@ ms_xstans_flip_abort(void *data)
     if (!req)
         return;
 
+    xstans_plan_flip_bundle_release_all(&req->scanout_bundle);
+
     xstans_kms_present_t *pres = req->pres;
     if (pres && req->crtc_idx < XSTANS_MAX_CRTCS) {
         xstans_flip_quarantine(&pres->flip_slots[req->crtc_idx]);
@@ -360,6 +520,185 @@ ms_xstans_flip_abort(void *data)
         pres->quarantined[req->crtc_idx] = true;
     }
     free(req);
+}
+
+static void
+sync_output_hdr_color(xstans_kms_present_t *pres,
+                      xstans_server_t *srv,
+                      size_t crtc_idx,
+                      xstans_output_t *out_copy,
+                      xstans_scene_node_t *const *vis_nodes,
+                      size_t num_vis)
+{
+    if (!pres || !srv || !out_copy || crtc_idx >= XSTANS_MAX_CRTCS)
+        return;
+
+    xstans_output_t *live_out = xstans_server_output_by_id(srv, out_copy->id);
+    if (!live_out || !live_out->hdr_capable || !live_out->commit_color_fn)
+        return;
+
+    /* Determine target output color state:
+     *   1. Explicit HDR set via XSTANS-DISPLAY (live_out->color.hdr_enabled && !auto_hdr_active)
+     *   2. Automatic HDR when any visible XSTANS-SURFACE on this CRTC has hdr_enabled
+     *   3. Automatic return to SDR when all HDR surfaces close/unmap */
+    xstans_color_state_t target = xstans_color_state_srgb();
+    bool explicit_hdr = live_out->color.hdr_enabled && !pres->auto_hdr_active[crtc_idx];
+
+    if (explicit_hdr) {
+        target = live_out->color;
+    } else {
+        bool found_hdr_surface = false;
+        for (size_t i = 0; i < num_vis; i++) {
+            const xstans_scene_node_t *n = vis_nodes[i];
+            if (n && n->surface && n->surface->committed.color.hdr_enabled) {
+                target = n->surface->committed.color;
+                found_hdr_surface = true;
+                break;
+            }
+        }
+        pres->auto_hdr_active[crtc_idx] = found_hdr_surface;
+        if (!found_hdr_surface)
+            target = xstans_color_state_srgb();
+    }
+
+    /* Update our local output snapshot so the Glamor HDR pass matches the link */
+    xstans_output_set_color(out_copy, &target);
+
+    if (!pres->applied_hdr_valid[crtc_idx] ||
+        !xstans_color_state_equal(&pres->applied_hdr_color[crtc_idx], &target)) {
+        if (live_out->commit_color_fn(live_out, &target, live_out->driver_priv)) {
+            pres->applied_hdr_color[crtc_idx] = target;
+            pres->applied_hdr_valid[crtc_idx] = true;
+            pres->applied_hdr_output_id[crtc_idx] = live_out->id;
+        }
+    }
+}
+
+/* Submit a true non-blocking multi-plane atomic KMS commit for a single CRTC,
+ * wiring IN_FENCE_FD on client planes, disabling stale overlays, setting inline
+ * VRR_ENABLED, and exporting CRTC OUT_FENCE_PTR for previous-frame release. */
+static int
+kms_atomic_commit_crtc(xstans_kms_present_t *pres,
+                       size_t crtc_idx,
+                       uint32_t crtc_id,
+                       const xstans_gpu_plan_t *plan,
+                       uint32_t gpu_scanout_fb_id,
+                       bool want_vrr,
+                       bool async_flip,
+                       uint32_t qseq)
+{
+    if (!pres || !pres->ms || !pres->ms->atomic_modeset || !plan)
+        return -ENOTSUP;
+
+    modesettingPtr ms = pres->ms;
+    drmModeAtomicReq *req = drmModeAtomicAlloc();
+    if (!req)
+        return -ENOMEM;
+
+    int in_fences[XSTANS_MAX_PLANES];
+    size_t num_in_fences = 0;
+    uint32_t new_planes[XSTANS_MAX_PLANES];
+    size_t num_new_planes = 0;
+    int64_t out_fence_fd = -1;
+    bool have_plane = false;
+    int prep_err = 0;
+
+    for (size_t i = 0; i < plan->num_assignments; i++) {
+        const xstans_plane_assignment_t *a = &plan->assignments[i];
+        if (!a->active || a->crtc_id != crtc_id)
+            continue;
+
+        uint32_t pfb = 0;
+        if (a->is_gpu_fallback && gpu_scanout_fb_id != 0)
+            pfb = gpu_scanout_fb_id;
+        else if (a->buffer && a->buffer->kms_fb_id != 0)
+            pfb = a->buffer->kms_fb_id;
+        else
+            pfb = gpu_scanout_fb_id ? gpu_scanout_fb_id : ms->drmmode.fb_id;
+
+        if (pfb == 0) {
+            prep_err = -EINVAL;
+            break;
+        }
+
+        int in_fd = -1;
+        if (!a->is_gpu_fallback && a->buffer) {
+            in_fd = xstans_buffer_take_acquire_fence(a->buffer);
+            if (in_fd >= 0 && num_in_fences < XSTANS_MAX_PLANES)
+                in_fences[num_in_fences++] = in_fd;
+        }
+
+        if (append_assignment_atomic_props(pres, req, a, pfb, in_fd) != 0) {
+            prep_err = -EINVAL;
+            break;
+        }
+        if (num_new_planes < XSTANS_MAX_PLANES)
+            new_planes[num_new_planes++] = a->plane_id;
+        have_plane = true;
+    }
+
+    /* Atomically disable any plane previously active on this CRTC now unused */
+    if (prep_err == 0 && have_plane) {
+        for (size_t p = 0; p < pres->num_active_planes[crtc_idx]; p++) {
+            uint32_t prev_pid = pres->active_planes[crtc_idx][p];
+            if (!plan_uses_plane_on_crtc(plan, crtc_id, prev_pid)) {
+                if (append_plane_disable_props(pres, req, prev_pid) != 0) {
+                    prep_err = -EINVAL;
+                    break;
+                }
+            }
+        }
+    }
+
+    const cached_crtc_props_t *cp = lookup_crtc_props(pres, crtc_id);
+    bool set_vrr_inline = false;
+    if (prep_err == 0 && have_plane && cp) {
+        if (cp->prop_vrr_enabled != 0 && want_vrr != pres->vrr_applied[crtc_idx]) {
+            if (drmModeAtomicAddProperty(req, crtc_id, cp->prop_vrr_enabled,
+                                         want_vrr ? 1u : 0u) > 0) {
+                set_vrr_inline = true;
+            }
+        }
+        if (cp->prop_out_fence_ptr != 0) {
+            (void) drmModeAtomicAddProperty(req, crtc_id, cp->prop_out_fence_ptr,
+                                            (uint64_t) (uintptr_t) &out_fence_fd);
+        }
+    }
+
+    int rc = -EINVAL;
+    if (prep_err == 0 && have_plane) {
+        uint32_t flags = DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT;
+        if (async_flip && ms->drmmode.can_async_flip)
+            flags |= DRM_MODE_PAGE_FLIP_ASYNC;
+        rc = drmModeAtomicCommit(ms->fd, req, flags, (void *) (uintptr_t) qseq);
+    }
+
+    for (size_t i = 0; i < num_in_fences; i++) {
+        if (in_fences[i] >= 0)
+            close(in_fences[i]);
+    }
+    drmModeAtomicFree(req);
+
+    if (rc == 0) {
+        if (set_vrr_inline)
+            pres->vrr_applied[crtc_idx] = want_vrr;
+
+        pres->num_active_planes[crtc_idx] = num_new_planes;
+        if (num_new_planes > 0) {
+            memcpy(pres->active_planes[crtc_idx], new_planes,
+                   num_new_planes * sizeof(uint32_t));
+        }
+
+        /* Attach kernel OUT_FENCE_PTR to every buffer scanned out in the
+         * previous frame so clients get zero-CPU-stall KMS release fences. */
+        xstans_plan_flip_bundle_signal_release(&pres->prev_scanout_bundles[crtc_idx],
+                                               (int) out_fence_fd);
+    }
+
+    if (out_fence_fd >= 0)
+        close((int) out_fence_fd);
+
+    return rc;
 }
 
 static void
@@ -475,7 +814,18 @@ xstans_kms_present_fini(modesettingPtr ms)
         DamageDestroy(dmg);
     }
 
+    xstans_server_t *srv = xstans_server_default();
+    xstans_color_state_t sdr = xstans_color_state_srgb();
+
     for (size_t c = 0; c < XSTANS_MAX_CRTCS; c++) {
+        if (pres->applied_hdr_valid[c] && pres->applied_hdr_color[c].hdr_enabled && srv) {
+            xstans_output_t *out = xstans_server_output_by_id(srv, pres->applied_hdr_output_id[c]);
+            if (out && out->commit_color_fn)
+                (void) out->commit_color_fn(out, &sdr, out->driver_priv);
+        }
+        xstans_plan_flip_bundle_signal_release(&pres->prev_scanout_bundles[c], -1);
+        xstans_plan_flip_bundle_release_all(&pres->prev_scanout_bundles[c]);
+
         if (pres->flip_slots[c].phase == XSTANS_FLIP_PENDING_KMS ||
             pres->flip_slots[c].phase == XSTANS_FLIP_QUEUED) {
             xstans_flip_quarantine(&pres->flip_slots[c]);
@@ -578,7 +928,7 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
     xstans_output_t outs[XSTANS_MAX_OUTPUTS];
     size_t filled_outs = 0;
     for (size_t i = 0; i < nout; i++) {
-        xstans_output_t *o = xstans_server_output_at(srv, i);
+        const xstans_output_t *o = xstans_server_output_at(srv, i);
         if (o)
             outs[filled_outs++] = *o;
     }
@@ -649,6 +999,10 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
         size_t nvis = xstans_scene_collect_visible_for_output(
             scene, oi, vis_storage[num_inputs], XSTANS_COMPOSITOR_MAX_QUADS);
 
+        /* Synchronize hardware HDR_OUTPUT_METADATA / Colorspace / max bpc
+         * before selecting 8-bit/10-bit/FP16 scanout format & solving planes. */
+        sync_output_hdr_color(pres, srv, c, &outs[oi], vis_storage[num_inputs], nvis);
+
         memset(&inputs[num_inputs], 0, sizeof(inputs[num_inputs]));
         inputs[num_inputs].crtc_id = gpu->crtcs[c].crtc_id;
         inputs[num_inputs].pipe_index = gpu->crtcs[c].pipe_index;
@@ -708,7 +1062,21 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
         freq->plan = plan;
 
         uint32_t fb_id = ms->drmmode.fb_id;
+        uint32_t gpu_scanout_fb = 0;
         bool rendered_native = false;
+
+        /* Resolve direct-scanout client kms_fb_id when GPU composition is bypassed */
+        if (plan.crtcs[idx].direct_scanout_active) {
+            for (size_t a = 0; a < plan.num_assignments; a++) {
+                const xstans_plane_assignment_t *as = &plan.assignments[a];
+                if (as->active && as->crtc_id == gpu->crtcs[c].crtc_id &&
+                    as->is_direct_scanout && as->buffer && as->buffer->kms_fb_id != 0) {
+                    fb_id = as->buffer->kms_fb_id;
+                    rendered_native = true;
+                    break;
+                }
+            }
+        }
 
         if (xstans_compositor_build_gpu_pass(gpu, &plan, scene, &outs[oi],
                                              oi, idx, &freq->pass)) {
@@ -723,6 +1091,7 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
                                                     &scanout_fb, &scanout_bo) &&
                     scanout_fb != 0) {
                     fb_id = scanout_fb;
+                    gpu_scanout_fb = scanout_fb;
                     rendered_native = true;
                 } else {
                     xstans_flip_quarantine(&pres->flip_slots[c]);
@@ -735,13 +1104,7 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
         if (pres->flip_slots[c].phase == XSTANS_FLIP_QUARANTINED)
             xstans_flip_recover(&pres->flip_slots[c]);
 
-        /* Sync VRR_ENABLED property when output VRR state changes */
         bool want_vrr = plan.crtcs[idx].vrr_requested && outs[oi].vrr_capable;
-        if (want_vrr != pres->vrr_applied[c]) {
-            drmmode_crtc_set_vrr(xf_crtc, want_vrr ? TRUE : FALSE);
-            pres->vrr_applied[c] = want_vrr;
-        }
-
         uint32_t flip_flags = DRM_MODE_PAGE_FLIP_EVENT;
         if (plan.crtcs[idx].async_flip_requested && ms->drmmode.can_async_flip)
             flip_flags |= DRM_MODE_PAGE_FLIP_ASYNC;
@@ -756,18 +1119,19 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
                                      0,
                                      NULL,
                                      NULL);
+        xstans_plan_flip_bundle_capture_crtc(&freq->scanout_bundle,
+                                             &plan,
+                                             gpu->crtcs[c].crtc_id);
 
         uint32_t qseq = ms_drm_queue_alloc(xf_crtc, freq,
                                            ms_xstans_flip_handler,
                                            ms_xstans_flip_abort);
         if (!qseq) {
+            xstans_plan_flip_bundle_release_all(&freq->scanout_bundle);
             xstans_flip_quarantine(&pres->flip_slots[c]);
             free(freq);
             continue;
         }
-
-        int src_x = rendered_native ? 0 : xf_crtc->x;
-        int src_y = rendered_native ? 0 : xf_crtc->y;
 
         xstans_flip_mark_submitted(&pres->flip_slots[c]);
         xstans_compositor_mark_flip_submitted(&pres->comp, c);
@@ -777,8 +1141,31 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
         if (had_pass)
             fallback_pass = freq->pass;
 
-        int rc = drmmode_crtc_flip(xf_crtc, fb_id, src_x, src_y,
+        /* Primary path: true non-blocking multi-plane drmModeAtomicCommit
+         * with IN_FENCE_FD, OUT_FENCE_PTR, inline VRR, and stale overlay disable. */
+        int rc = -ENOTSUP;
+        if (ms->atomic_modeset) {
+            rc = kms_atomic_commit_crtc(pres, c, gpu->crtcs[c].crtc_id,
+                                        &plan, gpu_scanout_fb, want_vrr,
+                                        plan.crtcs[idx].async_flip_requested,
+                                        qseq);
+        }
+
+        if (rc != 0) {
+            /* Legacy / non-atomic fallback */
+            if (want_vrr != pres->vrr_applied[c]) {
+                drmmode_crtc_set_vrr(xf_crtc, want_vrr ? TRUE : FALSE);
+                pres->vrr_applied[c] = want_vrr;
+            }
+            int src_x = rendered_native ? 0 : xf_crtc->x;
+            int src_y = rendered_native ? 0 : xf_crtc->y;
+            rc = drmmode_crtc_flip(xf_crtc, fb_id, src_x, src_y,
                                    flip_flags, (void *) (uintptr_t) qseq);
+            if (rc == 0) {
+                xstans_plan_flip_bundle_signal_release(&pres->prev_scanout_bundles[c], -1);
+            }
+        }
+
         if (rc != 0) {
             ms_drm_abort_seq(pScrn, qseq);
             /* If pageflip is unavailable on a software KMS driver (e.g. bochs),

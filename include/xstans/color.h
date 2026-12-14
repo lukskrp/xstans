@@ -59,6 +59,10 @@ xstans_color_state_t xstans_color_state_srgb(void);
 xstans_color_state_t xstans_color_state_p3_d65(void);
 xstans_color_state_t xstans_color_state_hdr10(float max_nits, float min_nits);
 
+/* Exact comparison for caching connector HDR_OUTPUT_METADATA/Colorspace commits */
+bool                 xstans_color_state_equal(const xstans_color_state_t *a,
+                                              const xstans_color_state_t *b);
+
 /* Row-major 3x3 linear RGB gamut conversion matrix (D65) */
 void  xstans_color_gamut_matrix(xstans_primaries_t src,
                                 xstans_primaries_t dst,

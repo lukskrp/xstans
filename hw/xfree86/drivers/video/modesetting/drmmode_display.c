@@ -5107,8 +5107,14 @@ drmmode_output_set_prop_u64(xf86OutputPtr output,
         if (!req)
             return FALSE;
         int ret = drmModeAtomicAddProperty(req, drmmode_output->output_id, prop_id, val);
-        if (ret >= 0)
+        if (ret >= 0) {
             ret = drmModeAtomicCommit(drmmode->fd, req, 0, NULL);
+            if (ret != 0 && errno == EINVAL) {
+                /* Colorspace / max bpc transitions may require a link retrain. */
+                ret = drmModeAtomicCommit(drmmode->fd, req,
+                                          DRM_MODE_ATOMIC_ALLOW_MODESET, NULL);
+            }
+        }
         drmModeAtomicFree(req);
         return ret == 0;
     }
@@ -5247,6 +5253,27 @@ drmmode_lookup_prop_enum(int fd, uint32_t prop_id, const char *name, uint64_t *o
     return found;
 }
 
+static uint64_t
+drmmode_clamp_bpc_to_connector(int fd, uint32_t prop_id, uint64_t desired_bpc)
+{
+    if (prop_id == 0)
+        return desired_bpc;
+    drmModePropertyPtr prop = drmModeGetProperty(fd, prop_id);
+    if (!prop)
+        return desired_bpc;
+    uint64_t clamped = desired_bpc;
+    if ((prop->flags & DRM_MODE_PROP_RANGE) && prop->count_values >= 2) {
+        uint64_t lo = prop->values[0];
+        uint64_t hi = prop->values[1];
+        if (clamped < lo)
+            clamped = lo;
+        if (clamped > hi)
+            clamped = hi;
+    }
+    drmModeFreeProperty(prop);
+    return clamped;
+}
+
 static bool
 drmmode_xstans_commit_color(xstans_output_t *xout,
                             const xstans_color_state_t *color,
@@ -5261,24 +5288,53 @@ drmmode_xstans_commit_color(xstans_output_t *xout,
     if (!drmmode)
         return false;
 
+    uint32_t cs_prop = drmmode_output->props_connector[DRMMODE_CONNECTOR_COLORSPACE].prop_id;
+    uint32_t bpc_prop = drmmode_output->props_connector[DRMMODE_CONNECTOR_MAX_BPC].prop_id;
+
     if (color->hdr_enabled) {
         xstans_cta_hdr_infoframe_t frame;
         xstans_color_build_hdr_infoframe(color, &frame);
-        (void) drmmode_output_set_hdr_metadata(output, &frame, sizeof(frame));
 
-        uint32_t cs_prop = drmmode_output->props_connector[DRMMODE_CONNECTOR_COLORSPACE].prop_id;
+        /* Pack exact Linux kernel UAPI struct hdr_output_metadata (32 bytes,
+         * AoS display_primaries[3].{x,y} with leading __u32 metadata_type). */
+        struct hdr_output_metadata meta;
+        memset(&meta, 0, sizeof(meta));
+        meta.metadata_type = 0u; /* HDMI_STATIC_METADATA_TYPE1 */
+        meta.hdmi_metadata_type1.eotf = frame.eotf;
+        meta.hdmi_metadata_type1.metadata_type = frame.metadata_type;
+        for (int i = 0; i < 3; i++) {
+            meta.hdmi_metadata_type1.display_primaries[i].x = frame.display_primaries_x[i];
+            meta.hdmi_metadata_type1.display_primaries[i].y = frame.display_primaries_y[i];
+        }
+        meta.hdmi_metadata_type1.white_point.x = frame.white_point_x;
+        meta.hdmi_metadata_type1.white_point.y = frame.white_point_y;
+        meta.hdmi_metadata_type1.max_display_mastering_luminance =
+            frame.max_display_mastering_luminance;
+        meta.hdmi_metadata_type1.min_display_mastering_luminance =
+            frame.min_display_mastering_luminance;
+        meta.hdmi_metadata_type1.max_cll = frame.max_cll;
+        meta.hdmi_metadata_type1.max_fall = frame.max_fall;
+
+        (void) drmmode_output_set_hdr_metadata(output, &meta, sizeof(meta));
+
         uint64_t cs_val = 0;
-        if (drmmode_lookup_prop_enum(drmmode->fd, cs_prop, "BT2020_RGB", &cs_val))
+        if (drmmode_lookup_prop_enum(drmmode->fd, cs_prop, "BT2020_RGB", &cs_val) ||
+            drmmode_lookup_prop_enum(drmmode->fd, cs_prop, "BT2020_CYCC", &cs_val) ||
+            drmmode_lookup_prop_enum(drmmode->fd, cs_prop, "BT2020_YCC", &cs_val)) {
             (void) drmmode_output_set_colorspace(output, cs_val);
-        (void) drmmode_output_set_max_bpc(output, 10u);
+        }
+
+        uint64_t target_bpc = drmmode_clamp_bpc_to_connector(drmmode->fd, bpc_prop, 10u);
+        (void) drmmode_output_set_max_bpc(output, target_bpc);
     } else {
         (void) drmmode_output_set_hdr_metadata(output, NULL, 0);
 
-        uint32_t cs_prop = drmmode_output->props_connector[DRMMODE_CONNECTOR_COLORSPACE].prop_id;
         uint64_t cs_val = 0;
         if (drmmode_lookup_prop_enum(drmmode->fd, cs_prop, "Default", &cs_val))
             (void) drmmode_output_set_colorspace(output, cs_val);
-        (void) drmmode_output_set_max_bpc(output, 8u);
+
+        uint64_t target_bpc = drmmode_clamp_bpc_to_connector(drmmode->fd, bpc_prop, 8u);
+        (void) drmmode_output_set_max_bpc(output, target_bpc);
     }
     return true;
 }
@@ -5349,6 +5405,9 @@ drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
                 if (!kplane)
                     continue;
                 xstans_plane_type_t ptype = XSTANS_PLANE_OVERLAY;
+                uint32_t in_formats_blob_id = 0;
+                bool plane_can_alpha = false;
+                uint32_t plane_rotations = 0x1u; /* DRM_MODE_ROTATE_0 */
                 drmModeObjectPropertiesPtr props =
                     drmModeObjectGetProperties(drmmode->fd, kplane->plane_id, DRM_MODE_OBJECT_PLANE);
                 if (props) {
@@ -5363,6 +5422,19 @@ drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
                                     ptype = XSTANS_PLANE_CURSOR;
                                 else
                                     ptype = XSTANS_PLANE_OVERLAY;
+                            } else if (strcmp(prop->name, "IN_FORMATS") == 0) {
+                                in_formats_blob_id = (uint32_t) props->prop_values[k];
+                            } else if (strcmp(prop->name, "alpha") == 0 ||
+                                       strcmp(prop->name, "pixel blend mode") == 0) {
+                                plane_can_alpha = true;
+                            } else if (strcmp(prop->name, "rotation") == 0) {
+                                uint32_t rot_mask = 0;
+                                for (int ei = 0; ei < prop->count_enums; ei++) {
+                                    if (prop->enums[ei].value < 32u)
+                                        rot_mask |= (1u << prop->enums[ei].value);
+                                }
+                                if (rot_mask != 0)
+                                    plane_rotations = rot_mask;
                             }
                             drmModeFreeProperty(prop);
                         }
@@ -5373,8 +5445,50 @@ drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
                                                           ptype, kplane->possible_crtcs);
                 if (xp) {
                     xp->active_crtc_id = kplane->crtc_id;
-                    for (uint32_t f = 0; f < kplane->count_formats && f < XSTANS_MAX_PLANE_FORMATS; f++)
-                        xstans_plane_add_format(xp, kplane->formats[f], DRM_FORMAT_MOD_LINEAR);
+                    xp->can_alpha = plane_can_alpha;
+                    xp->supported_rotations = plane_rotations;
+                    xp->can_scale = (ms && ms->atomic_modeset);
+
+                    bool parsed_in_formats = false;
+                    if (in_formats_blob_id != 0) {
+                        drmModePropertyBlobPtr blob =
+                            drmModeGetPropertyBlob(drmmode->fd, in_formats_blob_id);
+                        if (blob && blob->data &&
+                            blob->length >= sizeof(struct drm_format_modifier_blob)) {
+                            const struct drm_format_modifier_blob *hdr = blob->data;
+                            size_t fmt_end = (size_t) hdr->formats_offset +
+                                             (size_t) hdr->count_formats * sizeof(uint32_t);
+                            size_t mod_end = (size_t) hdr->modifiers_offset +
+                                             (size_t) hdr->count_modifiers *
+                                                 sizeof(struct drm_format_modifier);
+                            if (fmt_end <= blob->length && mod_end <= blob->length) {
+                                const uint32_t *fmts =
+                                    (const uint32_t *) ((const uint8_t *) blob->data +
+                                                        hdr->formats_offset);
+                                const struct drm_format_modifier *mods =
+                                    (const struct drm_format_modifier *)
+                                        ((const uint8_t *) blob->data + hdr->modifiers_offset);
+                                for (uint32_t mi = 0; mi < hdr->count_modifiers; mi++) {
+                                    for (uint32_t bit = 0; bit < 64u; bit++) {
+                                        if (!(mods[mi].formats & (1ULL << bit)))
+                                            continue;
+                                        uint32_t fi = mods[mi].offset + bit;
+                                        if (fi < hdr->count_formats) {
+                                            (void) xstans_plane_add_format(xp, fmts[fi],
+                                                                           mods[mi].modifier);
+                                            parsed_in_formats = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (blob)
+                            drmModeFreePropertyBlob(blob);
+                    }
+                    if (!parsed_in_formats) {
+                        for (uint32_t f = 0; f < kplane->count_formats && f < XSTANS_MAX_PLANE_FORMATS; f++)
+                            (void) xstans_plane_add_format(xp, kplane->formats[f], DRM_FORMAT_MOD_LINEAR);
+                    }
                 }
                 drmModeFreePlane(kplane);
             }

@@ -21,8 +21,11 @@
 #define XSTANS_MAX_CRTCS         16u
 #define XSTANS_MAX_CONNECTORS    32u
 #define XSTANS_MAX_PLANES        64u
-#define XSTANS_MAX_PLANE_FORMATS 32u
+#define XSTANS_MAX_PLANE_FORMATS 256u
 #define XSTANS_MAX_OUTPUTS       32u
+
+/* Matches DRM_FORMAT_MOD_INVALID without pulling <drm_fourcc.h> into pure-C17 headers */
+#define XSTANS_FORMAT_MOD_INVALID 0x00ffffffffffffffULL
 
 typedef enum {
     XSTANS_PLANE_PRIMARY = 0,

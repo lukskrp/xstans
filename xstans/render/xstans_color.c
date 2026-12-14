@@ -155,6 +155,23 @@ xstans_color_state_p3_d65(void)
     };
 }
 
+bool
+xstans_color_state_equal(const xstans_color_state_t *a,
+                         const xstans_color_state_t *b)
+{
+    if (a == b)
+        return true;
+    if (!a || !b)
+        return false;
+    return a->primaries == b->primaries &&
+           a->transfer == b->transfer &&
+           a->tonemap == b->tonemap &&
+           a->hdr_enabled == b->hdr_enabled &&
+           fabsf(a->min_luminance_nits - b->min_luminance_nits) < 1e-4f &&
+           fabsf(a->max_luminance_nits - b->max_luminance_nits) < 0.5f &&
+           fabsf(a->reference_white_nits - b->reference_white_nits) < 0.5f;
+}
+
 xstans_color_state_t
 xstans_color_state_hdr10(float max_nits, float min_nits)
 {

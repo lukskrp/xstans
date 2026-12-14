@@ -141,6 +141,19 @@ test_cta_hdr_infoframe(void)
     assert(frame.min_display_mastering_luminance == 50); /* 0.005 * 10000 */
     assert(frame.max_cll == 1000);
     assert(frame.max_fall == 203);
+
+    /* Verify HLG EOTF == 3 & xstans_color_state_equal() */
+    xstans_color_state_t hlg = hdr;
+    hlg.transfer = XSTANS_TRANSFER_HLG;
+    xstans_cta_hdr_infoframe_t hlg_frame;
+    xstans_color_build_hdr_infoframe(&hlg, &hlg_frame);
+    assert(hlg_frame.eotf == 3);
+
+    xstans_color_state_t hdr_copy = xstans_color_state_hdr10(1000.0f, 0.005f);
+    xstans_color_state_t sdr = xstans_color_state_srgb();
+    assert(xstans_color_state_equal(&hdr, &hdr_copy));
+    assert(!xstans_color_state_equal(&hdr, &hlg));
+    assert(!xstans_color_state_equal(&hdr, &sdr));
 }
 
 static void

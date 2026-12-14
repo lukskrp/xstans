@@ -15,10 +15,13 @@
  * Compiled strictly against xstans_public_inc.
  */
 #include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "xstans/buffer.h"
 #include "xstans/drm_topology.h"
@@ -391,6 +394,126 @@ test_surface_proto_v2_builders(void)
     assert(cm.length == 6 && cm.resize_serial == 99u);
 }
 
+typedef struct {
+    int release_count;
+    int got_valid_fd;
+} out_fence_tracker_t;
+
+static void
+on_scanout_release_cb(xstans_buffer_t *buf, int release_fence_fd, void *user_data)
+{
+    (void) buf;
+    out_fence_tracker_t *t = user_data;
+    t->release_count++;
+    if (release_fence_fd >= 0 && fcntl(release_fence_fd, F_GETFD) != -1)
+        t->got_valid_fd = 1;
+}
+
+static void
+test_in_formats_modifiers_and_out_fence_handoff(void)
+{
+    /* 1. Verify > 32 format-modifier pairs fit in 256-entry plane table + strict modifier matching */
+    xstans_gpu_t gpu;
+    xstans_gpu_init(&gpu, 0, "mod-gpu", -1);
+    xstans_crtc_t *crtc = xstans_gpu_add_crtc(&gpu, 50, 0);
+    assert(crtc != NULL);
+    crtc->active = true;
+    crtc->mode_width = 1920;
+    crtc->mode_height = 1080;
+    crtc->refresh_mhz = 144000;
+
+    xstans_plane_t *pri = xstans_gpu_add_plane(&gpu, 60, XSTANS_PLANE_PRIMARY, 1u);
+    assert(pri != NULL);
+    const uint64_t mod_tiled = 0x0300000000000010ULL; /* GPU tiled modifier */
+    const uint64_t mod_unsupported = 0x0300000000000099ULL;
+    for (uint32_t i = 0; i < 40u; i++) {
+        assert(xstans_plane_add_format(pri, XSTANS_FORMAT_XRGB8888, (uint64_t) i));
+    }
+    assert(xstans_plane_add_format(pri, XSTANS_FORMAT_XRGB8888, mod_tiled));
+    assert(pri->num_formats == 41u);
+    assert(xstans_plane_supports_format(pri, XSTANS_FORMAT_XRGB8888, mod_tiled));
+    assert(!xstans_plane_supports_format(pri, XSTANS_FORMAT_XRGB8888, mod_unsupported));
+    assert(xstans_plane_supports_format(pri, XSTANS_FORMAT_XRGB8888, XSTANS_FORMAT_MOD_INVALID));
+
+    /* 2. Verify per-CRTC scanout bundle capture + OUT_FENCE_PTR handoff to previous frame */
+    xstans_output_t out;
+    xstans_output_init(&out, 0, "DP-1");
+    xstans_output_set_geometry(&out, 0, 0, 1920, 1080, 1920, 1080);
+    out.connected = true;
+    out.crtc_id = 50;
+
+    xstans_scene_t scene;
+    xstans_scene_init(&scene);
+
+    xstans_buffer_t *frame1_buf =
+        xstans_buffer_create(801, XSTANS_BUFFER_DMABUF, 1920, 1080,
+                             XSTANS_FORMAT_XRGB8888, mod_tiled);
+    assert(frame1_buf != NULL);
+    frame1_buf->kms_fb_id = 701u;
+    out_fence_tracker_t trk = { 0, 0 };
+    xstans_buffer_set_release_cb(frame1_buf, on_scanout_release_cb, &trk);
+
+    xstans_surface_t surf;
+    xstans_surface_init(&surf, 0x8001u, 1);
+    xstans_surface_set_geometry(&surf, 0, 0, 1920, 1080, 1920, 1080);
+    xstans_surface_set_opaque_rect(&surf, true, (xstans_rect_t){ 0, 0, 1920, 1080 });
+    xstans_surface_attach_buffer(&surf, frame1_buf);
+    (void) xstans_surface_commit(&surf);
+
+    xstans_scene_node_t *node =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x8001u);
+    xstans_scene_node_attach_surface(node, &surf);
+    xstans_scene_node_set_geometry(node, 0, 0, 1920, 1080);
+    xstans_scene_node_set_z_order(node, 10);
+    xstans_scene_node_set_visible(node, true);
+
+    xstans_scene_update_visibility(&scene, &out, 1);
+    assert(scene.output_state[0].direct_scanout_node == node);
+
+    xstans_buffer_t *gpu_fb =
+        xstans_buffer_create(802, XSTANS_BUFFER_DMABUF, 1920, 1080,
+                             XSTANS_FORMAT_XRGB8888, 0ULL);
+    xstans_scene_node_t *vis[4];
+    size_t nvis = xstans_scene_collect_visible_for_output(&scene, 0, vis, 4);
+    xstans_crtc_scene_input_t in = {
+        .crtc_id = 50,
+        .pipe_index = 0,
+        .output = &out,
+        .visible_nodes = vis,
+        .num_visible_nodes = nvis,
+        .direct_scanout_node = node,
+        .gpu_composite_buffer = gpu_fb,
+    };
+    xstans_gpu_plan_t plan;
+    assert(xstans_plane_alloc_solve(&gpu, &in, 1, NULL, NULL, &plan));
+    assert(plan.crtcs[0].direct_scanout_active == true);
+
+    xstans_plan_flip_bundle_t prev_bundle;
+    xstans_plan_flip_bundle_capture_crtc(&prev_bundle, &plan, 50);
+    assert(prev_bundle.num_buffers == 1u && prev_bundle.buffers[0] == frame1_buf);
+
+    /* Simulate frame 2 atomic commit returning OUT_FENCE_PTR fd */
+    int fake_out_pipe[2];
+    assert(pipe(fake_out_pipe) == 0);
+    xstans_plan_flip_bundle_signal_release(&prev_bundle, fake_out_pipe[0]);
+    close(fake_out_pipe[0]);
+    close(fake_out_pipe[1]);
+
+    assert(trk.release_count == 1 && trk.got_valid_fd == 1);
+
+    /* Calling signal_release again must be a no-op (single-fire guarantee) */
+    xstans_plan_flip_bundle_signal_release(&prev_bundle, -1);
+    assert(trk.release_count == 1);
+
+    xstans_plan_flip_bundle_release_all(&prev_bundle);
+    assert(prev_bundle.num_buffers == 0u);
+
+    xstans_scene_fini(&scene);
+    xstans_surface_fini(&surf);
+    xstans_buffer_unref(frame1_buf);
+    xstans_buffer_unref(gpu_fb);
+}
+
 int
 main(void)
 {
@@ -398,6 +521,7 @@ main(void)
     test_multi_crtc_overlay_contention_and_nv12_priority();
     test_flip_bundle_retirement_and_quarantine();
     test_surface_proto_v2_builders();
-    printf("xstans:plane-alloc-unit: global DRM plane allocator, flip retirement & XSTANS-SURFACE v2 passed\n");
+    test_in_formats_modifiers_and_out_fence_handoff();
+    printf("xstans:plane-alloc-unit: global DRM plane allocator, IN_FORMATS, OUT_FENCE & XSTANS-SURFACE v2 passed\n");
     return 0;
 }

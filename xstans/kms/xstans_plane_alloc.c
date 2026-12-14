@@ -4,6 +4,7 @@
  * Phase 6 Wave 6D). Compiled strictly against xstans_public_inc.
  */
 #include <string.h>
+#include <unistd.h>
 
 #include "xstans/plane_alloc.h"
 
@@ -540,4 +541,59 @@ xstans_plane_alloc_bind_flip(xstans_flip_slot_t *slot,
         return false;
     }
     return true;
+}
+
+void
+xstans_plan_flip_bundle_capture_crtc(xstans_plan_flip_bundle_t *bundle,
+                                     const xstans_gpu_plan_t *plan,
+                                     uint32_t crtc_id)
+{
+    if (!bundle)
+        return;
+
+    memset(bundle, 0, sizeof(*bundle));
+    if (!plan || !plan->valid || crtc_id == 0)
+        return;
+
+    for (size_t a = 0; a < plan->num_assignments && bundle->num_buffers < XSTANS_MAX_PLANES; a++) {
+        const xstans_plane_assignment_t *as = &plan->assignments[a];
+        if (!as->active || !as->buffer || as->crtc_id != crtc_id)
+            continue;
+        bundle->buffers[bundle->num_buffers++] = xstans_buffer_ref(as->buffer);
+    }
+}
+
+void
+xstans_plan_flip_bundle_signal_release(xstans_plan_flip_bundle_t *bundle,
+                                       int out_fence_fd)
+{
+    if (!bundle)
+        return;
+
+    for (size_t i = 0; i < bundle->num_buffers; i++) {
+        xstans_buffer_t *buf = bundle->buffers[i];
+        if (!buf)
+            continue;
+        if (out_fence_fd >= 0) {
+            int dup_fd = dup(out_fence_fd);
+            if (dup_fd >= 0)
+                xstans_buffer_attach_release_fence(buf, dup_fd);
+        }
+        xstans_buffer_signal_release(buf);
+    }
+}
+
+void
+xstans_plan_flip_bundle_release_all(xstans_plan_flip_bundle_t *bundle)
+{
+    if (!bundle)
+        return;
+
+    for (size_t i = 0; i < bundle->num_buffers; i++) {
+        if (bundle->buffers[i]) {
+            xstans_buffer_unref(bundle->buffers[i]);
+            bundle->buffers[i] = NULL;
+        }
+    }
+    bundle->num_buffers = 0;
 }

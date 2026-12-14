@@ -157,9 +157,13 @@ xstans_plane_supports_format(const xstans_plane_t *plane,
         return false;
 
     for (size_t i = 0; i < plane->num_formats; i++) {
-        if (plane->formats[i].fourcc == fourcc &&
-            plane->formats[i].modifier == modifier)
+        if (plane->formats[i].fourcc != fourcc)
+            continue;
+        if (plane->formats[i].modifier == modifier ||
+            modifier == XSTANS_FORMAT_MOD_INVALID ||
+            plane->formats[i].modifier == XSTANS_FORMAT_MOD_INVALID) {
             return true;
+        }
     }
     return false;
 }

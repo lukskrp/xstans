@@ -60,6 +60,7 @@
 #include <X11/extensions/dpmsconst.h>
 
 #include "driver.h"
+#include "xstans_kms_present.h"
 #include "xstans/color.h"
 #include "xstans/drm_topology.h"
 #include "xstans/output.h"
@@ -5464,6 +5465,9 @@ drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
     }
 
     xstans_server_recompute_clones(srv);
+    modesettingPtr ms_sync = modesettingPTR(pScrn);
+    if (ms_sync)
+        xstans_kms_present_sync_crtcs(ms_sync);
 }
 
 /*

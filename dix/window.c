@@ -115,6 +115,8 @@ Equipment Corporation.
 #include "dix/screensaver_priv.h"
 #include "xstans/cap.h"
 #include "xstans/scene.h"
+#include "xstans/output.h"
+#include "xstans/surface_proto.h"
 #include "xstans/server.h"
 #include "dix/selection_priv.h"
 #include "dix/screenint_priv.h"
@@ -158,6 +160,63 @@ Equipment Corporation.
  ******/
 
 Bool bgNoneRoot = FALSE;
+
+static void
+xstans_scene_mark_window_damaged(WindowPtr pWin, xstans_rect_t rect)
+{
+    if (!pWin || rect.width == 0 || rect.height == 0)
+        return;
+
+    xstans_server_t *srv = xstans_server_default();
+    if (!srv || xstans_server_compositor_mode(srv) != XSTANS_COMPOSITOR_MODE_NATIVE)
+        return;
+
+    xstans_scene_t *scene = xstans_server_scene(srv);
+    if (!scene)
+        return;
+
+    size_t nout = xstans_server_output_count(srv);
+    if (nout == 0)
+        return;
+    if (nout > XSTANS_MAX_OUTPUTS)
+        nout = XSTANS_MAX_OUTPUTS;
+
+    xstans_output_t outs[XSTANS_MAX_OUTPUTS];
+    size_t filled = 0;
+    for (size_t i = 0; i < nout; i++) {
+        xstans_output_t *o = xstans_server_output_at(srv, i);
+        if (o)
+            outs[filled++] = *o;
+    }
+    if (filled > 0)
+        xstans_scene_add_damage(scene, outs, filled, rect);
+}
+
+static void
+xstans_scene_sync_sibling_z(WindowPtr pParent)
+{
+    if (!pParent)
+        return;
+
+    xstans_server_t *srv = xstans_server_default();
+    if (!srv || xstans_server_compositor_mode(srv) != XSTANS_COMPOSITOR_MODE_NATIVE)
+        return;
+
+    xstans_scene_t *scene = xstans_server_scene(srv);
+    if (!scene)
+        return;
+
+    int32_t z = 1;
+    for (WindowPtr pChild = pParent->lastChild; pChild; pChild = pChild->prevSib) {
+        if (pChild->drawable.id == None)
+            continue;
+        xstans_scene_node_t *node =
+            xstans_scene_find_by_window(scene, (uint32_t) pChild->drawable.id);
+        if (node)
+            xstans_scene_node_set_z_order(node, z++);
+    }
+}
+
 
 static const unsigned char _back_lsb[4] = { 0x88, 0x22, 0x44, 0x11 };
 static const unsigned char _back_msb[4] = { 0x11, 0x44, 0x22, 0x88 };
@@ -2399,6 +2458,28 @@ ConfigureWindow(WindowPtr pWin, Mask mask, XID *vlist, ClientPtr client)
 
     if (action != RESTACK_WIN)
         CheckCursorConfinement(pWin);
+
+    if (pWin->drawable.id != None) {
+        xstans_server_t *srv = xstans_server_default();
+        xstans_scene_t *scene = xstans_server_scene(srv);
+        xstans_scene_node_t *node =
+            scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
+        if (node) {
+            xstans_rect_t old_rect = {
+                node->logical_x, node->logical_y,
+                node->logical_width, node->logical_height
+            };
+            xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
+                                           pWin->drawable.width, pWin->drawable.height);
+            xstans_scene_sync_sibling_z(pWin->parent);
+            xstans_scene_mark_window_damaged(pWin, old_rect);
+            xstans_rect_t new_rect = {
+                pWin->drawable.x, pWin->drawable.y,
+                pWin->drawable.width, pWin->drawable.height
+            };
+            xstans_scene_mark_window_damaged(pWin, new_rect);
+        }
+    }
     return Success;
 #undef RESTACK_WIN
 #undef MOVE_WIN
@@ -2700,6 +2781,12 @@ MapWindow(WindowPtr pWin, ClientPtr client)
             xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
                                            pWin->drawable.width, pWin->drawable.height);
             xstans_scene_node_set_visible(node, pWin->viewable != FALSE);
+            xstans_scene_sync_sibling_z(pWin->parent);
+            xstans_rect_t map_rect = {
+                pWin->drawable.x, pWin->drawable.y,
+                pWin->drawable.width, pWin->drawable.height
+            };
+            xstans_scene_mark_window_damaged(pWin, map_rect);
         }
     }
 
@@ -2850,8 +2937,14 @@ UnmapWindow(WindowPtr pWin, Bool fromConfigure)
         xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
         xstans_scene_node_t *node =
             scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
-        if (node)
+        if (node) {
+            xstans_rect_t unmap_rect = {
+                node->logical_x, node->logical_y,
+                node->logical_width, node->logical_height
+            };
             xstans_scene_node_set_visible(node, false);
+            xstans_scene_mark_window_damaged(pWin, unmap_rect);
+        }
     }
     return Success;
 }

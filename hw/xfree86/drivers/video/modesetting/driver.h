@@ -199,6 +199,7 @@ typedef struct _modesettingRec {
         Bool (*egl_syncobj_supported)(ScreenPtr);
     } glamor;
 #endif
+    struct xstans_kms_present *xstans_present;
 } modesettingRec, *modesettingPtr;
 
 #define glamor_finish(screen) ms->glamor.finish((screen))

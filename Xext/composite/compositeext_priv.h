@@ -11,6 +11,7 @@
 
 void compSetRedirectBorderClip(WindowPtr pWin, RegionPtr pRegion);
 RegionPtr compGetRedirectBorderClip(WindowPtr pWin);
+int xstans_comp_enable_native_backing(ScreenPtr pScreen, Bool manual);
 
 
 #endif /* _XSERVER_COMPOSITEEXT_PRIV_H_ */

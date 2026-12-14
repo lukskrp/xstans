@@ -75,6 +75,7 @@
 #endif
 
 #include "driver.h"
+#include "xstans_kms_present.h"
 #include "xstans_builtins.h"
 #ifdef GLAMOR
 #include "glamor.h"
@@ -938,6 +939,7 @@ msBlockHandler(ScreenPtr pScreen, void *timeout)
 
     ms_dirty_update(pScreen, timeout);
     ms_tearfree_do_flips(pScreen);
+    xstans_kms_present_block_handler(pScreen, ms, timeout);
 }
 
 static void
@@ -1851,6 +1853,7 @@ modesetCreateScreenResources(ScreenPtr pScreen)
         return FALSE;
 
     drmmode_uevent_init(pScrn, &ms->drmmode);
+    xstans_kms_present_init(pScreen, ms);
 
     if (!ms->drmmode.glamor_gbm) {
         pixels = drmmode_bo_get_map(ms->drmmode.front_bo);
@@ -2413,6 +2416,7 @@ CloseScreen(ScreenPtr pScreen)
     /* Clear mask of assigned crtc's in this generation */
     ms_ent->assigned_crtcs = 0;
 
+    xstans_kms_present_fini(ms);
     ms_vblank_close_screen(pScreen);
 
     if (ms->damage) {

@@ -78,9 +78,16 @@ from The Open Group.
 #include "glx_extinit.h"
 #include "randrstr.h"
 
+#include <time.h>
+#include "damage.h"
+#include "Xext/xstans_surface/xstans_surface_priv.h"
+#include "xstans/compositor.h"
 #include "xstans/drm_topology.h"
 #include "xstans/output.h"
+#include "xstans/plane_alloc.h"
+#include "xstans/scene.h"
 #include "xstans/server.h"
+#include "xstans/surface_proto.h"
 
 #ifdef GLAMOR
 #include "glamor.h"
@@ -126,6 +133,12 @@ typedef struct {
     Pixel whitePixel;
     unsigned int lineBias;
     CloseScreenProcPtr closeScreen;
+    ScreenBlockHandlerProcPtr blockHandler;
+    xstans_compositor_t nativeComp;
+    xstans_buffer_t *nativeFbBufs[XSTANS_MAX_CRTCS];
+    DamagePtr nativeDamage;
+    Bool nativeActive;
+    Bool nativeRootHooked;
 
 #ifdef HAVE_MMAP
     int mmap_fd;
@@ -899,6 +912,24 @@ vfbCloseScreen(ScreenPtr pScreen)
     }
 #endif
 
+    if (pvfb->nativeDamage) {
+        DamagePtr dmg = pvfb->nativeDamage;
+        pvfb->nativeDamage = NULL;
+        if (pScreen->root)
+            DamageUnregister(dmg);
+        DamageDestroy(dmg);
+    }
+    if (pvfb->nativeActive) {
+        pScreen->BlockHandler = pvfb->blockHandler;
+        pvfb->nativeActive = FALSE;
+    }
+    for (size_t c = 0; c < XSTANS_MAX_CRTCS; c++) {
+        if (pvfb->nativeFbBufs[c]) {
+            xstans_buffer_unref(pvfb->nativeFbBufs[c]);
+            pvfb->nativeFbBufs[c] = NULL;
+        }
+    }
+
     if (pScreen->myNum == 0) {
         xstans_server_t *srv = xstans_server_default();
         xstans_server_clear_outputs(srv);
@@ -1128,6 +1159,11 @@ vfbRandRInit(ScreenPtr pScreen)
                     xcrtc->mode_height = (uint32_t) pvci->height;
                     xcrtc->refresh_mhz = 60000u;
                 }
+                xstans_plane_t *xplane = xstans_gpu_add_plane(
+                    vgpu, (uint32_t) (200u + (unsigned) pScreen->myNum * 64u + (unsigned) i),
+                    XSTANS_PLANE_PRIMARY, 1u << (unsigned) i);
+                if (xplane)
+                    xstans_plane_add_format(xplane, XSTANS_FORMAT_XRGB8888, 0);
                 xstans_connector_t *xconn = xstans_gpu_add_connector(vgpu, conn_id, vname);
                 if (xconn) {
                     xconn->connected = true;
@@ -1157,6 +1193,233 @@ vfbRandRInit(ScreenPtr pScreen)
     }
     xstans_server_recompute_clones(xsrv);
     return TRUE;
+}
+
+
+static uint64_t
+vfb_monotonic_now_ns(void)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+        return 0;
+    return (uint64_t) ts.tv_sec * 1000000000ull + (uint64_t) ts.tv_nsec;
+}
+
+static void
+vfb_native_feedback_cb(uint32_t win_id,
+                       uint32_t output_id,
+                       uint64_t presented_ns,
+                       uint32_t refresh_ns,
+                       uint32_t seq_lo,
+                       uint32_t present_flags,
+                       void *user_data)
+{
+    (void) user_data;
+    xstans_surface_emit_feedback(win_id, output_id, presented_ns,
+                                 refresh_ns, seq_lo, present_flags);
+}
+
+static void
+vfb_native_damage_report(DamagePtr pDamage, RegionPtr pRegion, void *closure)
+{
+    (void) pDamage;
+    vfbScreenInfoPtr pvfb = closure;
+    if (!pvfb || !pRegion)
+        return;
+
+    BoxPtr ext = RegionExtents(pRegion);
+    if (!ext || ext->x2 <= ext->x1 || ext->y2 <= ext->y1)
+        return;
+
+    xstans_server_t *srv = xstans_server_default();
+    xstans_scene_t *scene = xstans_server_scene(srv);
+    if (!scene)
+        return;
+
+    size_t nout = xstans_server_output_count(srv);
+    if (nout > XSTANS_MAX_OUTPUTS)
+        nout = XSTANS_MAX_OUTPUTS;
+    xstans_output_t outs[XSTANS_MAX_OUTPUTS];
+    size_t filled = 0;
+    for (size_t i = 0; i < nout; i++) {
+        xstans_output_t *o = xstans_server_output_at(srv, i);
+        if (o)
+            outs[filled++] = *o;
+    }
+    if (filled > 0) {
+        xstans_rect_t dmg = {
+            .x = ext->x1,
+            .y = ext->y1,
+            .width = (uint32_t) (ext->x2 - ext->x1),
+            .height = (uint32_t) (ext->y2 - ext->y1),
+        };
+        xstans_scene_add_damage(scene, outs, filled, dmg);
+    }
+    for (size_t c = 0; c < pvfb->nativeComp.num_clocks; c++)
+        xstans_compositor_mark_crtc_dirty(&pvfb->nativeComp, c);
+}
+
+static void
+vfb_native_damage_destroy(DamagePtr pDamage, void *closure)
+{
+    (void) pDamage;
+    vfbScreenInfoPtr pvfb = closure;
+    if (pvfb)
+        pvfb->nativeDamage = NULL;
+}
+
+static void
+vfbNativeBlockHandler(ScreenPtr pScreen, void *timeout)
+{
+    vfbScreenInfoPtr pvfb = vfbGetScreenPriv(pScreen);
+
+    pScreen->BlockHandler = pvfb->blockHandler;
+    if (pScreen->BlockHandler)
+        (*pScreen->BlockHandler)(pScreen, timeout);
+    pvfb->blockHandler = pScreen->BlockHandler;
+    pScreen->BlockHandler = vfbNativeBlockHandler;
+
+    xstans_server_t *srv = xstans_server_default();
+    if (!srv || xstans_server_compositor_mode(srv) != XSTANS_COMPOSITOR_MODE_NATIVE)
+        return;
+
+    if (!pvfb->nativeRootHooked && pScreen->root) {
+        pvfb->nativeDamage = DamageCreate(vfb_native_damage_report,
+                                          vfb_native_damage_destroy,
+                                          DamageReportRawRegion, TRUE,
+                                          pScreen, pvfb);
+        if (pvfb->nativeDamage) {
+            DamageRegister(&pScreen->root->drawable, pvfb->nativeDamage);
+            DamageSetReportAfterOp(pvfb->nativeDamage, TRUE);
+        }
+        pvfb->nativeRootHooked = TRUE;
+    }
+
+    xstans_scene_t *scene = xstans_server_scene(srv);
+    xstans_gpu_t *gpu = xstans_server_find_gpu(srv, (uint32_t) pScreen->myNum);
+    if (!scene || !gpu || gpu->num_crtcs == 0)
+        return;
+
+    size_t nout = xstans_server_output_count(srv);
+    if (nout == 0)
+        return;
+    if (nout > XSTANS_MAX_OUTPUTS)
+        nout = XSTANS_MAX_OUTPUTS;
+
+    xstans_output_t outs[XSTANS_MAX_OUTPUTS];
+    size_t filled_outs = 0;
+    for (size_t i = 0; i < nout; i++) {
+        xstans_output_t *o = xstans_server_output_at(srv, i);
+        if (o)
+            outs[filled_outs++] = *o;
+    }
+    if (filled_outs == 0)
+        return;
+
+    for (size_t oi = 0; oi < filled_outs && oi < scene->num_output_states; oi++) {
+        if (!scene->output_state[oi].has_damage)
+            continue;
+        for (size_t c = 0; c < pvfb->nativeComp.num_clocks; c++) {
+            if (pvfb->nativeComp.clocks[c].configured &&
+                pvfb->nativeComp.clocks[c].output_id == outs[oi].id) {
+                xstans_compositor_mark_crtc_dirty(&pvfb->nativeComp, c);
+            }
+        }
+    }
+
+    uint64_t now_ns = vfb_monotonic_now_ns();
+    bool any_due = false;
+    uint64_t earliest_wait_ns = UINT64_MAX;
+    for (size_t c = 0; c < pvfb->nativeComp.num_clocks; c++) {
+        const xstans_crtc_clock_t *clk = &pvfb->nativeComp.clocks[c];
+        if (!clk->configured || clk->flip_in_flight || !clk->damage_dirty)
+            continue;
+        if (xstans_compositor_crtc_due(&pvfb->nativeComp, c, now_ns)) {
+            any_due = true;
+        } else if (clk->next_deadline_ns > now_ns) {
+            uint64_t rem = clk->next_deadline_ns - now_ns;
+            if (rem < earliest_wait_ns)
+                earliest_wait_ns = rem;
+        }
+    }
+
+    if (!any_due) {
+        if (earliest_wait_ns != UINT64_MAX) {
+            unsigned long delay_ms = (unsigned long) ((earliest_wait_ns + 999999ull) / 1000000ull);
+            if (delay_ms < 1ul)
+                delay_ms = 1ul;
+            AdjustWaitForDelay(timeout, delay_ms);
+        }
+        return;
+    }
+
+    xstans_scene_update_visibility(scene, outs, filled_outs);
+
+    xstans_crtc_scene_input_t inputs[XSTANS_MAX_CRTCS];
+    xstans_scene_node_t *vis_storage[XSTANS_MAX_CRTCS][XSTANS_COMPOSITOR_MAX_QUADS];
+    size_t out_index_for_input[XSTANS_MAX_CRTCS];
+    size_t crtc_index_for_input[XSTANS_MAX_CRTCS];
+    size_t num_inputs = 0;
+
+    for (size_t c = 0; c < gpu->num_crtcs && c < XSTANS_MAX_CRTCS; c++) {
+        if (!gpu->crtcs[c].active)
+            continue;
+        size_t oi = filled_outs;
+        for (size_t k = 0; k < filled_outs; k++) {
+            if (outs[k].crtc_id == gpu->crtcs[c].crtc_id) {
+                oi = k;
+                break;
+            }
+        }
+        if (oi >= filled_outs)
+            continue;
+        size_t nvis = xstans_scene_collect_visible_for_output(
+            scene, oi, vis_storage[num_inputs], XSTANS_COMPOSITOR_MAX_QUADS);
+        memset(&inputs[num_inputs], 0, sizeof(inputs[num_inputs]));
+        inputs[num_inputs].crtc_id = gpu->crtcs[c].crtc_id;
+        inputs[num_inputs].pipe_index = gpu->crtcs[c].pipe_index;
+        inputs[num_inputs].output = &outs[oi];
+        inputs[num_inputs].visible_nodes = vis_storage[num_inputs];
+        inputs[num_inputs].num_visible_nodes = nvis;
+        if (!pvfb->nativeFbBufs[c] ||
+            pvfb->nativeFbBufs[c]->width != outs[oi].physical_width ||
+            pvfb->nativeFbBufs[c]->height != outs[oi].physical_height) {
+            if (pvfb->nativeFbBufs[c])
+                xstans_buffer_unref(pvfb->nativeFbBufs[c]);
+            pvfb->nativeFbBufs[c] = xstans_buffer_create(
+                (uint64_t) (c + 1u), XSTANS_BUFFER_SHM,
+                outs[oi].physical_width, outs[oi].physical_height,
+                XSTANS_FORMAT_XRGB8888, 0);
+        }
+        inputs[num_inputs].direct_scanout_node =
+            (oi < scene->num_output_states) ? scene->output_state[oi].direct_scanout_node : NULL;
+        inputs[num_inputs].gpu_composite_buffer = pvfb->nativeFbBufs[c];
+        out_index_for_input[num_inputs] = oi;
+        crtc_index_for_input[num_inputs] = c;
+        num_inputs++;
+    }
+
+    if (num_inputs == 0)
+        return;
+
+    xstans_gpu_plan_t plan;
+    if (!xstans_plane_alloc_solve(gpu, inputs, num_inputs, NULL, NULL, &plan))
+        return;
+
+    for (size_t idx = 0; idx < num_inputs; idx++) {
+        size_t c = crtc_index_for_input[idx];
+        size_t oi = out_index_for_input[idx];
+        if (!xstans_compositor_crtc_due(&pvfb->nativeComp, c, now_ns))
+            continue;
+
+        xstans_compositor_pass_t pass;
+        bool has_pass = xstans_compositor_build_gpu_pass(
+            gpu, &plan, scene, &outs[oi], oi, idx, &pass);
+        xstans_compositor_mark_flip_submitted(&pvfb->nativeComp, c);
+        xstans_compositor_on_crtc_presented(&pvfb->nativeComp, c, now_ns,
+                                            &plan, has_pass ? &pass : NULL);
+        xstans_scene_clear_output_damage(scene, oi);
+    }
 }
 
 static bool vfbScreenInit(ScreenPtr pScreen, int argc, char **argv, void *closure)
@@ -1259,6 +1522,38 @@ static bool vfbScreenInit(ScreenPtr pScreen, int argc, char **argv, void *closur
 
     pvfb->closeScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = vfbCloseScreen;
+
+    {
+        xstans_server_t *xsrv = xstans_server_default();
+        if (xsrv && xstans_server_compositor_mode(xsrv) == XSTANS_COMPOSITOR_MODE_NATIVE) {
+            xstans_compositor_init(&pvfb->nativeComp);
+            xstans_compositor_set_feedback_cb(&pvfb->nativeComp,
+                                              vfb_native_feedback_cb, pvfb);
+            xstans_gpu_t *vgpu = xstans_server_find_gpu(xsrv, (uint32_t) pScreen->myNum);
+            size_t nout = xstans_server_output_count(xsrv);
+            if (vgpu) {
+                for (size_t c = 0; c < vgpu->num_crtcs && c < XSTANS_MAX_CRTCS; c++) {
+                    uint32_t out_id = 0;
+                    uint32_t refresh_mhz = vgpu->crtcs[c].refresh_mhz ? vgpu->crtcs[c].refresh_mhz : 60000u;
+                    for (size_t k = 0; k < nout; k++) {
+                        const xstans_output_t *o = xstans_server_output_at(xsrv, k);
+                        if (o && o->crtc_id == vgpu->crtcs[c].crtc_id) {
+                            out_id = o->id;
+                            if (o->refresh_mhz)
+                                refresh_mhz = o->refresh_mhz;
+                            break;
+                        }
+                    }
+                    xstans_compositor_configure_crtc(&pvfb->nativeComp, c,
+                                                     vgpu->crtcs[c].crtc_id,
+                                                     out_id, refresh_mhz, false);
+                }
+            }
+            pvfb->blockHandler = pScreen->BlockHandler;
+            pScreen->BlockHandler = vfbNativeBlockHandler;
+            pvfb->nativeActive = TRUE;
+        }
+    }
 
     return ret;
 

@@ -107,6 +107,7 @@ bool     xstans_compositor_crtc_due(const xstans_compositor_t *comp,
                                     size_t crtc_idx,
                                     uint64_t now_ns);
 void     xstans_compositor_mark_flip_submitted(xstans_compositor_t *comp, size_t crtc_idx);
+void     xstans_compositor_abort_flip(xstans_compositor_t *comp, size_t crtc_idx);
 
 /* Compute physical destination rect, texture UVs, filter mode & color tag */
 bool     xstans_compositor_compute_quad(const xstans_scene_node_t *node,

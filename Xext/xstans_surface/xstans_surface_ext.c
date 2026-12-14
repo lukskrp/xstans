@@ -20,6 +20,7 @@
 #include <X11/Xproto.h>
 
 #include "dix/dix_priv.h"
+#include "os/client_priv.h"
 #include "dix/request_priv.h"
 #include "dix/resource_priv.h"
 #include "dix/window_priv.h"
@@ -205,6 +206,7 @@ xstans_surface_emit_feedback(uint32_t win_id,
         WriteEventsToClient(s->client, 1, (xEvent *) &ev);
         s->pending_commit = false;
     }
+    FlushAllOutput();
 }
 
 bool

@@ -6,6 +6,7 @@ modesetting_srcs = [
     'pageflip.c',
     'present.c',
     'vblank.c',
+    'xstans_kms_present.c',
 ]
 
 xstans_modesetting = static_library(

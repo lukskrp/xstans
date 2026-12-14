@@ -28,6 +28,7 @@ xvfb_server = executable(
         libxstans_headless,
         libxserver_main,
         libxserver,
+        xstans_kms_edid,
     ],
     install: true,
 )

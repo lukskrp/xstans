@@ -45,6 +45,7 @@ struct xstans_buffer {
     uint32_t                height;
     uint32_t                fourcc;
     uint64_t                modifier;
+    uint32_t                kms_fb_id;
     uint32_t                num_planes;
     xstans_buffer_plane_t   planes[XSTANS_BUFFER_MAX_PLANES];
     xstans_buffer_sync_t    sync;

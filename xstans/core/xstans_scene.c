@@ -295,6 +295,8 @@ xstans_scene_add_damage(xstans_scene_t *scene,
         return;
     if (num_outputs > XSTANS_MAX_OUTPUTS)
         num_outputs = XSTANS_MAX_OUTPUTS;
+    if (num_outputs > scene->num_output_states)
+        scene->num_output_states = num_outputs;
 
     for (size_t i = 0; i < num_outputs; i++) {
         if (!outputs[i].connected)

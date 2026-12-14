@@ -370,6 +370,24 @@ if build_xorg
                  join_paths(meson.current_source_dir(), 'surface-proto-policy.conf'),
              ],
         )
+
+        compositor_live_unit = executable('compositor-live-unit',
+             'compositor-live-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('compositor-live',
+             simple_xinit,
+             args: [
+                 compositor_live_unit,
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'native',
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'surface-proto-policy.conf'),
+             ],
+             suite: 'xstans',
+        )
     endif
 
     python3_prog = find_program('python3')

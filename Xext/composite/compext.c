@@ -580,3 +580,15 @@ ProcCompositeReleaseOverlayWindow(ClientPtr client)
     return SingleCompositeReleaseOverlayWindow(client, stuff);
 }
 
+
+int
+xstans_comp_enable_native_backing(ScreenPtr pScreen, Bool manual)
+{
+    if (!pScreen || !pScreen->root || !serverClient)
+        return BadValue;
+
+    return compRedirectSubwindows(serverClient,
+                                  pScreen->root,
+                                  manual ? CompositeRedirectManual
+                                         : CompositeRedirectAutomatic);
+}

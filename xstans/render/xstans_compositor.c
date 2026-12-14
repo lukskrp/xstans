@@ -109,6 +109,15 @@ xstans_compositor_mark_flip_submitted(xstans_compositor_t *comp, size_t crtc_idx
     comp->clocks[crtc_idx].flip_in_flight = true;
 }
 
+void
+xstans_compositor_abort_flip(xstans_compositor_t *comp, size_t crtc_idx)
+{
+    if (!comp || crtc_idx >= XSTANS_MAX_CRTCS)
+        return;
+    comp->clocks[crtc_idx].flip_in_flight = false;
+    comp->clocks[crtc_idx].damage_dirty = true;
+}
+
 bool
 xstans_compositor_compute_quad(const xstans_scene_node_t *node,
                                const xstans_output_t *output,

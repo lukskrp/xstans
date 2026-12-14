@@ -32,6 +32,7 @@ srcs_glamor = [
     'glamor_compositerects.c',
     'glamor_utils.c',
     'glamor_color.c',
+    'glamor_xstans_scene.c',
     'glamor_sync.c',
 ]
 

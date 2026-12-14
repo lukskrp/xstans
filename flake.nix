@@ -13,7 +13,7 @@
       packages = forAllSystems (pkgs: rec {
         xstans = pkgs.stdenv.mkDerivation {
           pname = "xstans";
-          version = "0.8.0-dev";
+          version = "0.8.0";
 
           src = self;
 

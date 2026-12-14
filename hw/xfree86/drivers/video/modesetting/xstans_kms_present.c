@@ -21,6 +21,7 @@
 
 #include "dix.h"
 #include "windowstr.h"
+#include "dix/selection_priv.h"
 #include "damage.h"
 #include "xf86.h"
 #include "xf86Crtc.h"
@@ -383,6 +384,25 @@ ensure_root_hooks(ScreenPtr pScreen, xstans_kms_present_t *pres)
     if (pres->root_damage) {
         DamageRegister(&pScreen->root->drawable, pres->root_damage);
         DamageSetReportAfterOp(pres->root_damage, TRUE);
+    }
+
+    /* Advertise EWMH _NET_WM_CM_S<n> owned by the server root window so
+     * toolkits (GTK3 nemo-desktop, Qt6, Electron) enable ARGB32 transparency
+     * under -compositor native. */
+    {
+        char cm_name[32];
+        snprintf(cm_name, sizeof(cm_name), "_NET_WM_CM_S%d", pScreen->myNum);
+        Atom cm_atom = MakeAtom(cm_name, strlen(cm_name), TRUE);
+        if (cm_atom != BAD_RESOURCE && serverClient) {
+            Selection *pSel = NULL;
+            if (dixLookupSelection(&pSel, cm_atom, serverClient,
+                                   DixSetAttrAccess) == Success && pSel) {
+                pSel->window = pScreen->root->drawable.id;
+                pSel->pWin = pScreen->root;
+                pSel->client = serverClient;
+                pSel->lastTimeChanged = currentTime;
+            }
+        }
     }
 
     pres->root_hooks_installed = true;

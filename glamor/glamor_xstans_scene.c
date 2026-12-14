@@ -17,8 +17,12 @@
 #include <gbm.h>
 #include <xf86drmMode.h>
 
+#include <X11/Xatom.h>
+
 #include "dix.h"
 #include "dixstruct.h"
+#include "dix/property_priv.h"
+#include "propertyst.h"
 #include "windowstr.h"
 #include "glamor_priv.h"
 #include "glamor_color.h"
@@ -532,6 +536,54 @@ draw_textured_quad(glamor_xstans_scene_ctx_t *ctx,
 }
 
 static GLuint
+lookup_root_wallpaper_texture(ScreenPtr screen)
+{
+    if (!screen || !screen->root || !serverClient)
+        return 0;
+
+    WindowPtr root = screen->root;
+    PixmapPtr pix = NULL;
+
+    /* 1. Check standard _XROOTPMAP_ID root property (csd-background, feh, etc.) */
+    Atom xrootpmap = MakeAtom("_XROOTPMAP_ID", 13, FALSE);
+    PropertyPtr prop = NULL;
+    if (xrootpmap != BAD_RESOURCE &&
+        dixLookupProperty(&prop, root, xrootpmap, serverClient, DixReadAccess) == Success &&
+        prop != NULL &&
+        prop->type == XA_PIXMAP &&
+        prop->format == 32 &&
+        prop->size >= 1 &&
+        prop->data != NULL) {
+        uint32_t pmap_id = *(const uint32_t *) prop->data;
+        PixmapPtr p = NULL;
+        if (pmap_id != None &&
+            dixLookupResourceByType((void **) &p, (XID) pmap_id,
+                                    X11_RESTYPE_PIXMAP, serverClient,
+                                    DixReadAccess) == Success &&
+            p != NULL) {
+            pix = p;
+        }
+    }
+
+    /* 2. Fall back to root->background.pixmap */
+    if (!pix && root->backgroundState == BackgroundPixmap && root->background.pixmap)
+        pix = root->background.pixmap;
+
+    /* 3. Fall back to root window pixmap */
+    if (!pix)
+        pix = (*screen->GetWindowPixmap)(root);
+
+    if (!pix)
+        return 0;
+
+    glamor_pixmap_private *priv = glamor_get_pixmap_private(pix);
+    if (!priv || !priv->fbo || priv->gl_fbo == GLAMOR_FBO_UNATTACHED)
+        return 0;
+
+    return priv->fbo->tex;
+}
+
+static GLuint
 lookup_window_texture(ScreenPtr screen, uint32_t x11_win_id)
 {
     if (!screen || x11_win_id == 0 || !serverClient)
@@ -539,7 +591,7 @@ lookup_window_texture(ScreenPtr screen, uint32_t x11_win_id)
 
     WindowPtr pWin = NULL;
     if (dixLookupWindow(&pWin, (XID) x11_win_id, serverClient, DixReadAccess) != Success ||
-        !pWin) {
+        !pWin || pWin->drawable.class == InputOnly) {
         return 0;
     }
 
@@ -692,8 +744,7 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
     /* Draw root background texture first if available (suppressed during session lock) */
     xstans_scene_t *xscene = xstans_server_scene(xstans_server_default());
     if (ctx->screen->root && (!xscene || !xscene->session_locked)) {
-        GLuint root_tex = lookup_window_texture(ctx->screen,
-                                                (uint32_t) ctx->screen->root->drawable.id);
+        GLuint root_tex = lookup_root_wallpaper_texture(ctx->screen);
         if (root_tex) {
             xstans_color_state_t srgb = xstans_color_state_srgb();
             shader_cache_entry_t *root_sh =
@@ -737,12 +788,48 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
                             q->transform);
 
         float alpha = (float) q->alpha_u16 / 65535.0f;
-        draw_textured_quad(ctx, sh, tex,
-                           q->needs_linear_filter,
-                           q->has_alpha_blend,
-                           alpha,
-                           &q->src_color, dst_cs,
-                           verts);
+        WindowPtr pWin = NULL;
+        bool has_win = (dixLookupWindow(&pWin, (XID) q->node->x11_window_id,
+                                        serverClient, DixReadAccess) == Success &&
+                        pWin != NULL);
+        bool use_blend = (q->alpha_u16 < 0xFFFFu) ||
+                         (has_win ? (pWin->drawable.depth == 32) : q->has_alpha_blend);
+        if (has_win && pWin->optional && pWin->optional->boundingShape) {
+            RegionPtr shape = pWin->optional->boundingShape;
+            int nboxes = RegionNumRects(shape);
+            BoxPtr boxes = RegionRects(shape);
+            if (nboxes <= 0)
+                continue;
+            float sx_scale = (q->node->logical_width > 0)
+                ? ((float) q->dst_width / (float) q->node->logical_width) : 1.0f;
+            float sy_scale = (q->node->logical_height > 0)
+                ? ((float) q->dst_height / (float) q->node->logical_height) : 1.0f;
+            glEnable(GL_SCISSOR_TEST);
+            for (int bi = 0; bi < nboxes; bi++) {
+                int bx = q->dst_x + (int) ((float) boxes[bi].x1 * sx_scale);
+                int by = q->dst_y + (int) ((float) boxes[bi].y1 * sy_scale);
+                int bw = (int) ((float) (boxes[bi].x2 - boxes[bi].x1) * sx_scale + 0.5f);
+                int bh = (int) ((float) (boxes[bi].y2 - boxes[bi].y1) * sy_scale + 0.5f);
+                if (bw <= 0 || bh <= 0)
+                    continue;
+                int gl_y = (int) pass->physical_height - (by + bh);
+                glScissor(bx, gl_y, bw, bh);
+                draw_textured_quad(ctx, sh, tex,
+                                   q->needs_linear_filter,
+                                   use_blend,
+                                   alpha,
+                                   &q->src_color, dst_cs,
+                                   verts);
+            }
+            glDisable(GL_SCISSOR_TEST);
+        } else {
+            draw_textured_quad(ctx, sh, tex,
+                               q->needs_linear_filter,
+                               use_blend,
+                               alpha,
+                               &q->src_color, dst_cs,
+                               verts);
+        }
     }
 
     /* Resolve RGBA16F linear FBO into the 8-bit/10-bit/FP16 scanout BO */

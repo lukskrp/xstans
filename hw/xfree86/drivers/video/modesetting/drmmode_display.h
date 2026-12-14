@@ -77,6 +77,10 @@ enum drmmode_plane_type {
 
 enum drmmode_connector_property {
     DRMMODE_CONNECTOR_CRTC_ID,
+    DRMMODE_CONNECTOR_VRR_CAPABLE,
+    DRMMODE_CONNECTOR_HDR_OUTPUT_METADATA,
+    DRMMODE_CONNECTOR_COLORSPACE,
+    DRMMODE_CONNECTOR_MAX_BPC,
     DRMMODE_CONNECTOR__COUNT
 };
 
@@ -86,6 +90,7 @@ enum drmmode_crtc_property {
     DRMMODE_CRTC_GAMMA_LUT,
     DRMMODE_CRTC_GAMMA_LUT_SIZE,
     DRMMODE_CRTC_CTM,
+    DRMMODE_CRTC_VRR_ENABLED,
     DRMMODE_CRTC__COUNT
 };
 
@@ -300,6 +305,10 @@ typedef struct {
     struct drm_color_ctm ctm;
     xstans_display_info_t display_info;
     bool has_display_info;
+    bool vrr_capable;
+    uint32_t hdr_blob_id;
+    uint64_t colorspace_value;
+    uint64_t max_bpc_value;
 } drmmode_output_private_rec, *drmmode_output_private_ptr;
 
 typedef struct {
@@ -375,6 +384,10 @@ Bool drmmode_crtc_get_fb_id(xf86CrtcPtr crtc, uint32_t *fb_id, int *x, int *y);
 
 void drmmode_set_dpms(ScrnInfoPtr scrn, int PowerManagementMode, int flags);
 void drmmode_crtc_set_vrr(xf86CrtcPtr crtc, Bool enabled);
+Bool drmmode_output_is_vrr_capable(xf86OutputPtr output);
+Bool drmmode_output_set_hdr_metadata(xf86OutputPtr output, const void *metadata, size_t len);
+Bool drmmode_output_set_colorspace(xf86OutputPtr output, uint64_t colorspace_val);
+Bool drmmode_output_set_max_bpc(xf86OutputPtr output, uint64_t bpc);
 
 #ifdef GBM_BO_WITH_MODIFIERS
 uint32_t

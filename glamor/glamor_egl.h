@@ -132,6 +132,7 @@ glamor_egl_get_display(EGLint type, void *native)
 }
 
 int glamor_egl_get_fd(ScreenPtr screen);
+unsigned int glamor_egl_check_reset_status(ScreenPtr screen);
 
 /* This should probably be'ed */
 void

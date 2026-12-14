@@ -2,7 +2,10 @@
 
 xstans_kms_edid = static_library(
     'xstans_kms_edid',
-    'xstans_edid.c',
+    [
+        'xstans_edid.c',
+        'xstans_pageflip.c',
+    ],
     include_directories: xstans_public_inc,
     dependencies: [
         libdisplay_info_dep,

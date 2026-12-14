@@ -212,8 +212,50 @@ glamor_egl_make_current(struct glamor_context *glamor_ctx)
     if (!eglMakeCurrent(glamor_ctx->display,
                         glamor_ctx->surface, glamor_ctx->surface,
                         glamor_ctx->ctx)) {
-        FatalError("Failed to make EGL context current\n");
+        EGLint err = eglGetError();
+        if (err == EGL_CONTEXT_LOST) {
+            LogMessage(X_ERROR,
+                       "glamor: GPU reset detected (EGL_CONTEXT_LOST in eglMakeCurrent); retrying context bind\n");
+            if (eglMakeCurrent(glamor_ctx->display,
+                               glamor_ctx->surface, glamor_ctx->surface,
+                               glamor_ctx->ctx)) {
+                return;
+            }
+        }
+        FatalError("Failed to make EGL context current (EGL error 0x%x)\n", err);
     }
+}
+
+unsigned int
+glamor_egl_check_reset_status(ScreenPtr screen)
+{
+    if (!screen)
+        return GL_NO_ERROR;
+
+    glamor_egl_priv_t *glamor_egl = glamor_egl_get_screen_private(screen);
+    if (!glamor_egl || glamor_egl->display == EGL_NO_DISPLAY)
+        return GL_NO_ERROR;
+
+    if (epoxy_gl_version() < 45 &&
+        !epoxy_has_gl_extension("GL_KHR_robustness") &&
+        !epoxy_has_gl_extension("GL_EXT_robustness"))
+        return GL_NO_ERROR;
+
+    GLenum status = glGetGraphicsResetStatus();
+    if (status != GL_NO_ERROR) {
+        const char *reason = "UNKNOWN";
+        if (status == GL_GUILTY_CONTEXT_RESET)
+            reason = "GUILTY";
+        else if (status == GL_INNOCENT_CONTEXT_RESET)
+            reason = "INNOCENT";
+
+        glamor_egl->context_lost = true;
+        glamor_egl->gpu_reset_count++;
+        LogMessage(X_ERROR,
+                   "glamor: GPU reset detected on screen %d (status=%s, count=%u)\n",
+                   screen->myNum, reason, glamor_egl->gpu_reset_count);
+    }
+    return (unsigned int) status;
 }
 
 #if defined(GLAMOR_HAS_GBM) && defined(WITH_LIBDRM)

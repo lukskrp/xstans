@@ -1472,10 +1472,11 @@ PreInit(ScrnInfoPtr pScrn, int flags)
         ms->drmmode.shadow_enable2 = msShouldDoubleShadow(pScrn, ms);
     } else {
         if (!pScrn->is_gpu) {
+            ms->vrr_support = TRUE;
             MessageType from = xf86GetOptValBool(ms->drmmode.Options, OPTION_VARIABLE_REFRESH,
                                                  &ms->vrr_support) ? X_CONFIG : X_DEFAULT;
-            xf86DrvMsg(pScrn->scrnIndex, from, "VariableRefresh: %sabled\n",
-                       ms->vrr_support ? "en" : "dis");
+            xf86DrvMsg(pScrn->scrnIndex, from, "VariableRefresh: %s\n",
+                       ms->vrr_support ? "enabled (auto on VRR-capable outputs)" : "disabled");
 
             ms->drmmode.async_flip_secondaries = FALSE;
             from = xf86GetOptValBool(ms->drmmode.Options, OPTION_ASYNC_FLIP_SECONDARIES,
@@ -1510,11 +1511,12 @@ PreInit(ScrnInfoPtr pScrn, int flags)
     ret = drmSetClientCap(ms->fd, DRM_CLIENT_CAP_ATOMIC, 0);
     ms->atomic_modeset_capable = (ret == 0);
 
-    if (xf86ReturnOptValBool(ms->drmmode.Options, OPTION_ATOMIC, FALSE)) {
+    if (xf86ReturnOptValBool(ms->drmmode.Options, OPTION_ATOMIC, ms->atomic_modeset_capable)) {
         ret = drmSetClientCap(ms->fd, DRM_CLIENT_CAP_ATOMIC, 2);
         ms->atomic_modeset = (ret == 0);
         if (!ms->atomic_modeset)
-            xf86DrvMsg(pScrn->scrnIndex, X_WARNING, "Atomic modesetting not supported\n");
+            xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+                       "Atomic modesetting not supported by kernel KMS driver; falling back to legacy KMS\n");
     } else {
         ms->atomic_modeset = FALSE;
     }

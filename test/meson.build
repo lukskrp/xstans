@@ -234,6 +234,14 @@ if build_xorg
 
     test('edid-unit', edid_unit)
 
+    kms_state_unit = executable('kms-state-unit',
+         'kms-state-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: xstans_kms_edid,
+    )
+
+    test('kms-state-unit', kms_state_unit)
+
     python3_prog = find_program('python3')
     test('subsystem-boundaries',
          python3_prog,

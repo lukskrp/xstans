@@ -54,6 +54,8 @@ struct glamor_egl_screen_private {
     int fd;
     int dmabuf_capable;
     int syncobj_supported; /* -1 until probed */
+    bool context_lost;
+    uint32_t gpu_reset_count;
 };
 
 /**

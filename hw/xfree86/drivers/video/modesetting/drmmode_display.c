@@ -2908,6 +2908,7 @@ drmmode_crtc_init(ScrnInfoPtr pScrn, drmmode_ptr drmmode, drmModeResPtr mode_res
         [DRMMODE_CRTC_GAMMA_LUT] = { .name = "GAMMA_LUT" },
         [DRMMODE_CRTC_GAMMA_LUT_SIZE] = { .name = "GAMMA_LUT_SIZE" },
         [DRMMODE_CRTC_CTM] = { .name = "CTM" },
+        [DRMMODE_CRTC_VRR_ENABLED] = { .name = "VRR_ENABLED" },
     };
 
     crtc = xf86CrtcCreate(pScrn, &drmmode_crtc_funcs);
@@ -3769,6 +3770,10 @@ drmmode_output_init(ScrnInfoPtr pScrn, drmmode_ptr drmmode, drmModeResPtr mode_r
     drmModeObjectPropertiesPtr props;
     static const drmmode_prop_info_rec connector_props[] = {
         [DRMMODE_CONNECTOR_CRTC_ID] = { .name = "CRTC_ID", },
+        [DRMMODE_CONNECTOR_VRR_CAPABLE] = { .name = "vrr_capable", },
+        [DRMMODE_CONNECTOR_HDR_OUTPUT_METADATA] = { .name = "HDR_OUTPUT_METADATA", },
+        [DRMMODE_CONNECTOR_COLORSPACE] = { .name = "Colorspace", },
+        [DRMMODE_CONNECTOR_MAX_BPC] = { .name = "max bpc", },
     };
 
     koutput =
@@ -3869,6 +3874,10 @@ drmmode_output_init(ScrnInfoPtr pScrn, drmmode_ptr drmmode, drmModeResPtr mode_r
                                            DRM_MODE_OBJECT_CONNECTOR);
         drmmode_prop_info_update(drmmode, drmmode_output->props_connector,
                                  DRMMODE_CONNECTOR__COUNT, props);
+        if (drmmode_output->props_connector[DRMMODE_CONNECTOR_VRR_CAPABLE].prop_id != 0) {
+            drmmode_output->vrr_capable =
+                drmmode_output->props_connector[DRMMODE_CONNECTOR_VRR_CAPABLE].value != 0;
+        }
     } else {
         drmmode_output->dpms_enum_id =
             koutput_get_prop_id(drmmode->fd, koutput, DRM_MODE_PROP_ENUM,
@@ -5052,6 +5061,119 @@ drmmode_get_default_bpp(ScrnInfoPtr pScrn, drmmode_ptr drmmode, int *depth,
     drmModeFreeResources(mode_res);
 }
 
+Bool
+drmmode_output_is_vrr_capable(xf86OutputPtr output)
+{
+    if (!output || !output->driver_private)
+        return FALSE;
+    drmmode_output_private_ptr drmmode_output = output->driver_private;
+    if (drmmode_output->vrr_capable)
+        return TRUE;
+    if (drmmode_output->has_display_info &&
+        drmmode_output->display_info.vrr_min_hz > 0 &&
+        drmmode_output->display_info.vrr_max_hz > drmmode_output->display_info.vrr_min_hz)
+        return TRUE;
+    return FALSE;
+}
+
+static Bool
+drmmode_output_set_prop_u64(xf86OutputPtr output,
+                            enum drmmode_connector_property prop_idx,
+                            uint64_t val)
+{
+    if (!output || !output->driver_private || !output->scrn)
+        return FALSE;
+
+    drmmode_output_private_ptr drmmode_output = output->driver_private;
+    drmmode_ptr drmmode = drmmode_output->drmmode;
+    uint32_t prop_id = drmmode_output->props_connector[prop_idx].prop_id;
+    if (!drmmode || prop_id == 0)
+        return FALSE;
+
+    modesettingPtr ms = modesettingPTR(output->scrn);
+    if (ms && ms->atomic_modeset) {
+        drmModeAtomicReq *req = drmModeAtomicAlloc();
+        if (!req)
+            return FALSE;
+        int ret = drmModeAtomicAddProperty(req, drmmode_output->output_id, prop_id, val);
+        if (ret >= 0)
+            ret = drmModeAtomicCommit(drmmode->fd, req, 0, NULL);
+        drmModeAtomicFree(req);
+        return ret == 0;
+    }
+
+    return drmModeObjectSetProperty(drmmode->fd,
+                                    drmmode_output->output_id,
+                                    DRM_MODE_OBJECT_CONNECTOR,
+                                    prop_id,
+                                    val) == 0;
+}
+
+Bool
+drmmode_output_set_hdr_metadata(xf86OutputPtr output, const void *metadata, size_t len)
+{
+    if (!output || !output->driver_private)
+        return FALSE;
+
+    drmmode_output_private_ptr drmmode_output = output->driver_private;
+    drmmode_ptr drmmode = drmmode_output->drmmode;
+    if (!drmmode ||
+        drmmode_output->props_connector[DRMMODE_CONNECTOR_HDR_OUTPUT_METADATA].prop_id == 0)
+        return FALSE;
+
+    uint32_t new_blob_id = 0;
+    if (metadata && len > 0) {
+        if (drmModeCreatePropertyBlob(drmmode->fd, metadata, len, &new_blob_id) != 0)
+            return FALSE;
+    }
+
+    Bool ok = drmmode_output_set_prop_u64(output,
+                                          DRMMODE_CONNECTOR_HDR_OUTPUT_METADATA,
+                                          new_blob_id);
+    if (!ok) {
+        if (new_blob_id != 0)
+            drmModeDestroyPropertyBlob(drmmode->fd, new_blob_id);
+        return FALSE;
+    }
+
+    if (drmmode_output->hdr_blob_id != 0)
+        drmModeDestroyPropertyBlob(drmmode->fd, drmmode_output->hdr_blob_id);
+    drmmode_output->hdr_blob_id = new_blob_id;
+    return TRUE;
+}
+
+Bool
+drmmode_output_set_colorspace(xf86OutputPtr output, uint64_t colorspace_val)
+{
+    if (!drmmode_output_set_prop_u64(output, DRMMODE_CONNECTOR_COLORSPACE, colorspace_val))
+        return FALSE;
+    drmmode_output_private_ptr drmmode_output = output->driver_private;
+    drmmode_output->colorspace_value = colorspace_val;
+    return TRUE;
+}
+
+Bool
+drmmode_output_set_max_bpc(xf86OutputPtr output, uint64_t bpc)
+{
+    if (!drmmode_output_set_prop_u64(output, DRMMODE_CONNECTOR_MAX_BPC, bpc))
+        return FALSE;
+    drmmode_output_private_ptr drmmode_output = output->driver_private;
+    drmmode_output->max_bpc_value = bpc;
+    return TRUE;
+}
+
+static Bool
+drmmode_crtc_has_vrr_output(xf86CrtcPtr crtc)
+{
+    xf86CrtcConfigPtr xf86_config = XF86_CRTC_CONFIG_PTR(crtc->scrn);
+    for (int i = 0; i < xf86_config->num_output; i++) {
+        xf86OutputPtr out = xf86_config->output[i];
+        if (out->crtc == crtc && drmmode_output_is_vrr_capable(out))
+            return TRUE;
+    }
+    return FALSE;
+}
+
 void
 drmmode_crtc_set_vrr(xf86CrtcPtr crtc, Bool enabled)
 {
@@ -5060,12 +5182,37 @@ drmmode_crtc_set_vrr(xf86CrtcPtr crtc, Bool enabled)
     drmmode_crtc_private_ptr drmmode_crtc = crtc->driver_private;
     drmmode_ptr drmmode = drmmode_crtc->drmmode;
 
-    if (drmmode->vrr_prop_id && drmmode_crtc->vrr_enabled != enabled &&
-        drmModeObjectSetProperty(ms->fd,
-                                 drmmode_crtc->mode_crtc->crtc_id,
-                                 DRM_MODE_OBJECT_CRTC,
-                                 drmmode->vrr_prop_id,
-                                 enabled) == 0)
+    if (enabled && !drmmode_crtc_has_vrr_output(crtc))
+        return;
+
+    uint32_t prop_id = drmmode->vrr_prop_id;
+    if (!prop_id)
+        prop_id = drmmode_crtc->props[DRMMODE_CRTC_VRR_ENABLED].prop_id;
+
+    if (!prop_id || drmmode_crtc->vrr_enabled == enabled)
+        return;
+
+    int ret;
+    if (ms->atomic_modeset) {
+        drmModeAtomicReq *req = drmModeAtomicAlloc();
+        if (!req)
+            return;
+        ret = drmModeAtomicAddProperty(req,
+                                       drmmode_crtc->mode_crtc->crtc_id,
+                                       prop_id,
+                                       enabled ? 1 : 0);
+        if (ret >= 0)
+            ret = drmModeAtomicCommit(ms->fd, req, 0, NULL);
+        drmModeAtomicFree(req);
+    } else {
+        ret = drmModeObjectSetProperty(ms->fd,
+                                       drmmode_crtc->mode_crtc->crtc_id,
+                                       DRM_MODE_OBJECT_CRTC,
+                                       prop_id,
+                                       enabled ? 1 : 0);
+    }
+
+    if (ret == 0)
         drmmode_crtc->vrr_enabled = enabled;
 }
 

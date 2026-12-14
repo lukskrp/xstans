@@ -32,12 +32,12 @@
 
 ---
 
-## Phase 3 — Modern Linux Display Pipeline (`v0.3.0-dev`)
+## Phase 3 — Modern Linux Display Pipeline (`v0.3.0-dev`) *(Complete)*
 *Goal: Close every modern graphics gap relative to Wayland without sacrificing shared-server compositing.*
 - [x] **Wave 3A — EDID / DisplayID Modernization (`v0.3.0-dev`):** Added pure-C17 `include/xstans/edid.h` + `xstans/kms/xstans_edid.c` backed by `libdisplay-info` (`>= 0.2.0`, `0.4.0` in `tulsipkgs`) extracting EDID 1.4, DisplayID, CTA-861 HDR Static Metadata (`PQ`/`HLG`/luminance), BT.2020/DCI-P3 colorimetry, and VRR range limits; wired into `modesetting` (`drmmode_output_get_modes()`); deleted legacy `hw/xfree86/ddc/print_edid.c` (`−591` LoC); added `test/edid-unit.c` (`9/9` `xstans:*` tests PASS).
 - [x] **Wave 3B — Atomic DRM/KMS + VRR Auto + Explicit Sync & GPU Reset Recovery:** Promoted Atomic KMS (`DRM_CLIENT_CAP_ATOMIC`) to default ON when kernel-capable and VRR (`VariableRefresh`) to default `auto` gated on `vrr_capable`/EDID VRR range; added atomic DRM `vrr_capable`, `HDR_OUTPUT_METADATA`, `Colorspace`, `max bpc`, and `VRR_ENABLED` connector/CRTC properties + commit helpers; implemented pure-C17 deterministic pageflip & explicit-sync retirement/quarantine state machine (`include/xstans/pageflip.h`, `xstans/kms/xstans_pageflip.c`); added `glGetGraphicsResetStatus()` / `EGL_CONTEXT_LOST` handling in `glamor_egl.c`; added `test/kms-state-unit.c` (`10/10` `xstans:*` tests PASS).
 - [x] **Wave 3C — HDR & Color Management Pipeline:** Added pure-C17 `include/xstans/color.h` + `xstans/render/xstans_color.c` (CIE-1931 3×3 gamut matrices for sRGB/P3-D65/BT.2020, sRGB/Linear/ST.2084 PQ/BT.2100 HLG EOTF & OETF, BT.2390 EETF & Reinhard tone-mapping, CTA-861-G Type-1 HDR InfoFrame packer, and GLSL 330 core / 300 es shader builder), wired `glamor/glamor_color.{h,c}` RGBA16F linear FBO & shader helpers into `libxstans_render.a`, and added `test/color-unit.c` (`11/11` `xstans:*` tests PASS).
-- [ ] **Native Per-Output Fractional Scaling (`xstans-proto`):** Add first-class logical/physical scale negotiation and surface viewport scaling, plus a reference client implementation in TulsiOS `OTK` / `OSK`.
+- [x] **Wave 3D — Native Per-Output Fractional Scaling & Display Control (`XSTANS-DISPLAY` v1.0):** Added pure-C17 wire protocol `include/xstans/proto.h` (`1/120` fixed-point scale units `60..480`), zero-dependency client helper header `include/xstans/display_client.h` (ready for TulsiOS `OTK`/`OSK` in Phase 5), server extension `Xext/xstans_display/xstans_display.c` (`QueryVersion`, `ListOutputs`, `SetOutputScale`, `SetOutputColorMode`, `SetSurfaceScale`, `SetSurfaceColorState`, `SelectInput` + `OutputChangedNotify`), and live `Xvfb` wire round-trip test `test/display-proto-unit.c` (`12/12` `xstans:*` tests PASS under both `-Dcap_rust=true` and `-Dcap_rust=false`).
 
 ---
 

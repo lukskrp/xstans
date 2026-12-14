@@ -603,6 +603,7 @@ if build_xserver
         libxserver_saver,
         libxserver_bigreq,
         libxserver_geext,
+        libxserver_xstans_display,
     ]
     if build_namespace
         xstans_compat_x11_parts += libxserver_namespace

@@ -251,6 +251,18 @@ if build_xorg
 
     test('color-unit', color_unit)
 
+    if get_option('xvfb')
+        display_proto_unit = executable('display-proto-unit',
+             'display-proto-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('display-proto-unit',
+             simple_xinit,
+             args: [display_proto_unit, '--', xvfb_server],
+        )
+    endif
+
     python3_prog = find_program('python3')
     test('subsystem-boundaries',
          python3_prog,

@@ -117,6 +117,8 @@ Equipment Corporation.
 #include "xstans/scene.h"
 #include "xstans/output.h"
 #include "xstans/surface_proto.h"
+#include "xstans/input_proto.h"
+#include "Xext/xstans_input/xstans_input_priv.h"
 #include "xstans/server.h"
 #include "dix/selection_priv.h"
 #include "dix/screenint_priv.h"
@@ -1139,6 +1141,8 @@ DeleteWindow(void *value, XID wid)
         xstans_cap_revoke_object(cap_broker, (uint64_t) pWin->drawable.id);
 
     if (pWin->drawable.id != None) {
+        xstans_input_on_window_gone((uint32_t) pWin->drawable.id,
+                                    XSTANS_INPUT_REASON_WINDOW_UNMAPPED);
         xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
         if (scene)
             xstans_scene_remove_by_window(scene, (uint32_t) pWin->drawable.id);
@@ -2934,6 +2938,8 @@ UnmapWindow(WindowPtr pWin, Bool fromConfigure)
         WindowGone(pWin);
     }
     if (pWin->drawable.id != None) {
+        xstans_input_on_window_gone((uint32_t) pWin->drawable.id,
+                                    XSTANS_INPUT_REASON_WINDOW_UNMAPPED);
         xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
         xstans_scene_node_t *node =
             scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;

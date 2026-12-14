@@ -388,6 +388,23 @@ if build_xorg
              ],
              suite: 'xstans',
         )
+
+        input_proto_unit = executable('input-proto-unit',
+             'input-proto-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('input-proto',
+             simple_xinit,
+             args: [
+                 input_proto_unit,
+                 '--',
+                 xvfb_server,
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'input-proto-policy.conf'),
+             ],
+             suite: 'xstans',
+        )
     endif
 
     python3_prog = find_program('python3')

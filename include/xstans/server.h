@@ -100,3 +100,6 @@ uint32_t             xstans_server_active_cm_pid(const xstans_server_t *srv);
 void                 xstans_server_set_active_cm_pid(xstans_server_t *srv,
                                                      uint32_t pid);
 void               **xstans_server_surface_feedback_slot(xstans_server_t *srv);
+
+/* Server-owned XSTANS-INPUT scoped pointer lock slot (Wave 8A). */
+void               **xstans_server_input_lock_slot(xstans_server_t *srv);

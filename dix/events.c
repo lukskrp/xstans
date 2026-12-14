@@ -123,6 +123,7 @@ Equipment Corporation.
 #include "dix/cursor_priv.h"
 #include "dix/devices_priv.h"
 #include "dix/dix_priv.h"
+#include "Xext/xstans_input/xstans_input_priv.h"
 #include "dix/dixgrabs_priv.h"
 #include "dix/eventconvert.h"
 #include "dix/exevents_priv.h"
@@ -4422,6 +4423,8 @@ SetInputFocus(ClientPtr client,
         focus->win = FollowKeyboardWin;
     else
         focus->win = focusWin;
+    if (dev == inputInfo.keyboard)
+        xstans_input_on_focus_change(focus->win);
     if ((focusWin == NoneWin) || (focusWin == PointerRootWin))
         focus->traceGood = 0;
     else {

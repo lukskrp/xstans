@@ -37,6 +37,7 @@ struct xstans_server {
     uint8_t              compositor_mode; /* 0 = external, 1 = native */
     uint32_t             active_cm_pid;
     void                *surface_feedback_listeners;
+    void                *input_lock_state;
 };
 
 static struct xstans_server g_default_server = {
@@ -508,4 +509,10 @@ void **
 xstans_server_surface_feedback_slot(xstans_server_t *srv)
 {
     return srv ? &srv->surface_feedback_listeners : NULL;
+}
+
+void **
+xstans_server_input_lock_slot(xstans_server_t *srv)
+{
+    return srv ? &srv->input_lock_state : NULL;
 }

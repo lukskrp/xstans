@@ -23,6 +23,7 @@
 #include <xkb-config.h>
 
 #include "xstans_libinput.h"
+#include "Xext/xstans_input/xstans_input_priv.h"
 
 #include "dix/input_priv.h"
 #include "exevents.h"
@@ -47,6 +48,8 @@ typedef struct xstans_li_device {
     bool                   has_keyboard;
     bool                   has_pointer;
     bool                   has_touch;
+    bool                   has_gesture;
+    bool                   has_tablet;
     bool                   is_open;
     struct xorg_list       node;
 } xstans_li_device_t;
@@ -217,6 +220,14 @@ handle_pointer_motion(struct libinput_event *ev, xstans_li_device_t *d)
     struct libinput_event_pointer *pev = libinput_event_get_pointer_event(ev);
     double dx = libinput_event_pointer_get_dx(pev);
     double dy = libinput_event_pointer_get_dy(pev);
+    double dx_unaccel = libinput_event_pointer_get_dx_unaccelerated(pev);
+    double dy_unaccel = libinput_event_pointer_get_dy_unaccelerated(pev);
+    uint64_t time_us = libinput_event_pointer_get_time_usec(pev);
+
+    /* If XSTANS-INPUT scoped pointer lock is active, deliver raw deltas and
+     * suppress cursor warp so gaming cameras stay locked cleanly in place. */
+    if (xstans_input_on_relative_motion(dx, dy, dx_unaccel, dy_unaccel, time_us))
+        return;
 
     valuator_mask_zero(d->valuators);
     valuator_mask_set_double(d->valuators, 0, dx);
@@ -304,6 +315,125 @@ handle_touch_event(struct libinput_event *ev, xstans_li_device_t *d,
     xf86PostTouchEvent(d->pInfo->dev, (uint32_t)slot, xi_type, 0, d->valuators);
 }
 
+
+static void
+handle_gesture_swipe(struct libinput_event *ev, xstans_li_device_t *d,
+                     enum libinput_event_type type)
+{
+    struct libinput_event_gesture *gev = libinput_event_get_gesture_event(ev);
+    uint16_t fingers = (uint16_t) libinput_event_gesture_get_finger_count(gev);
+    uint16_t xi_type = XI_GestureSwipeUpdate;
+    uint32_t flags = 0;
+
+    if (type == LIBINPUT_EVENT_GESTURE_SWIPE_BEGIN) {
+        xi_type = XI_GestureSwipeBegin;
+    } else if (type == LIBINPUT_EVENT_GESTURE_SWIPE_END) {
+        xi_type = XI_GestureSwipeEnd;
+        if (libinput_event_gesture_get_cancelled(gev))
+            flags |= XIGestureSwipeEventCancelled;
+    }
+
+    double dx = 0.0, dy = 0.0, dx_u = 0.0, dy_u = 0.0;
+    if (type == LIBINPUT_EVENT_GESTURE_SWIPE_UPDATE) {
+        dx = libinput_event_gesture_get_dx(gev);
+        dy = libinput_event_gesture_get_dy(gev);
+        dx_u = libinput_event_gesture_get_dx_unaccelerated(gev);
+        dy_u = libinput_event_gesture_get_dy_unaccelerated(gev);
+    }
+
+    xf86PostGestureSwipeEvent(d->pInfo->dev, xi_type, fingers, flags,
+                              dx, dy, dx_u, dy_u);
+}
+
+static void
+handle_gesture_pinch(struct libinput_event *ev, xstans_li_device_t *d,
+                     enum libinput_event_type type)
+{
+    struct libinput_event_gesture *gev = libinput_event_get_gesture_event(ev);
+    uint16_t fingers = (uint16_t) libinput_event_gesture_get_finger_count(gev);
+    uint16_t xi_type = XI_GesturePinchUpdate;
+    uint32_t flags = 0;
+
+    if (type == LIBINPUT_EVENT_GESTURE_PINCH_BEGIN) {
+        xi_type = XI_GesturePinchBegin;
+    } else if (type == LIBINPUT_EVENT_GESTURE_PINCH_END) {
+        xi_type = XI_GesturePinchEnd;
+        if (libinput_event_gesture_get_cancelled(gev))
+            flags |= XIGesturePinchEventCancelled;
+    }
+
+    double dx = 0.0, dy = 0.0, dx_u = 0.0, dy_u = 0.0;
+    double scale = libinput_event_gesture_get_scale(gev);
+    double angle = 0.0;
+    if (type == LIBINPUT_EVENT_GESTURE_PINCH_UPDATE) {
+        dx = libinput_event_gesture_get_dx(gev);
+        dy = libinput_event_gesture_get_dy(gev);
+        dx_u = libinput_event_gesture_get_dx_unaccelerated(gev);
+        dy_u = libinput_event_gesture_get_dy_unaccelerated(gev);
+        angle = libinput_event_gesture_get_angle_delta(gev);
+    }
+
+    xf86PostGesturePinchEvent(d->pInfo->dev, xi_type, fingers, flags,
+                              dx, dy, dx_u, dy_u, scale, angle);
+}
+
+static void
+handle_tablet_tool_event(struct libinput_event *ev, xstans_li_device_t *d,
+                         enum libinput_event_type type)
+{
+    struct libinput_event_tablet_tool *tev = libinput_event_get_tablet_tool_event(ev);
+    if (!tev)
+        return;
+
+    if (type == LIBINPUT_EVENT_TABLET_TOOL_PROXIMITY) {
+        if (libinput_event_tablet_tool_get_proximity_state(tev) ==
+            LIBINPUT_TABLET_TOOL_PROXIMITY_STATE_OUT)
+            return;
+    }
+
+    if (type == LIBINPUT_EVENT_TABLET_TOOL_AXIS ||
+        type == LIBINPUT_EVENT_TABLET_TOOL_PROXIMITY) {
+        valuator_mask_zero(d->valuators);
+        double x = libinput_event_tablet_tool_get_x_transformed(tev, 65535);
+        double y = libinput_event_tablet_tool_get_y_transformed(tev, 65535);
+        valuator_mask_set_double(d->valuators, 0, x);
+        valuator_mask_set_double(d->valuators, 1, y);
+
+        if (libinput_event_tablet_tool_pressure_has_changed(tev) ||
+            type == LIBINPUT_EVENT_TABLET_TOOL_PROXIMITY) {
+            double p = libinput_event_tablet_tool_get_pressure(tev);
+            valuator_mask_set_double(d->valuators, 2, p * 65535.0);
+        }
+        if (libinput_event_tablet_tool_tilt_x_has_changed(tev)) {
+            valuator_mask_set_double(d->valuators, 3,
+                                     libinput_event_tablet_tool_get_tilt_x(tev));
+        }
+        if (libinput_event_tablet_tool_tilt_y_has_changed(tev)) {
+            valuator_mask_set_double(d->valuators, 4,
+                                     libinput_event_tablet_tool_get_tilt_y(tev));
+        }
+        if (libinput_event_tablet_tool_distance_has_changed(tev)) {
+            valuator_mask_set_double(d->valuators, 5,
+                                     libinput_event_tablet_tool_get_distance(tev) * 65535.0);
+        }
+        if (libinput_event_tablet_tool_rotation_has_changed(tev)) {
+            valuator_mask_set_double(d->valuators, 6,
+                                     libinput_event_tablet_tool_get_rotation(tev));
+        }
+        xf86PostMotionEventM(d->pInfo->dev, Absolute, d->valuators);
+    } else if (type == LIBINPUT_EVENT_TABLET_TOOL_TIP) {
+        int down = (libinput_event_tablet_tool_get_tip_state(tev) ==
+                    LIBINPUT_TABLET_TOOL_TIP_DOWN);
+        xf86PostButtonEvent(d->pInfo->dev, Absolute, 1, down, 0, 0);
+    } else if (type == LIBINPUT_EVENT_TABLET_TOOL_BUTTON) {
+        uint32_t btn_code = libinput_event_tablet_tool_get_button(tev);
+        int down = (libinput_event_tablet_tool_get_button_state(tev) ==
+                    LIBINPUT_BUTTON_STATE_PRESSED);
+        int xbtn = (btn_code == BTN_STYLUS2) ? 3 : 2;
+        xf86PostButtonEvent(d->pInfo->dev, Absolute, xbtn, down, 0, 0);
+    }
+}
+
 static void
 xstans_li_read_input(InputInfoPtr pInfo)
 {
@@ -348,6 +478,26 @@ xstans_li_read_input(InputInfoPtr pInfo)
             case LIBINPUT_EVENT_TOUCH_UP:
             case LIBINPUT_EVENT_TOUCH_CANCEL:
                 handle_touch_event(ev, d, type);
+                break;
+            case LIBINPUT_EVENT_GESTURE_SWIPE_BEGIN:
+            case LIBINPUT_EVENT_GESTURE_SWIPE_UPDATE:
+            case LIBINPUT_EVENT_GESTURE_SWIPE_END:
+                handle_gesture_swipe(ev, d, type);
+                break;
+            case LIBINPUT_EVENT_GESTURE_PINCH_BEGIN:
+            case LIBINPUT_EVENT_GESTURE_PINCH_UPDATE:
+            case LIBINPUT_EVENT_GESTURE_PINCH_END:
+                handle_gesture_pinch(ev, d, type);
+                break;
+            case LIBINPUT_EVENT_GESTURE_HOLD_BEGIN:
+            case LIBINPUT_EVENT_GESTURE_HOLD_END:
+                /* Recognized hold gesture (XI2 has no hold event type yet) */
+                break;
+            case LIBINPUT_EVENT_TABLET_TOOL_PROXIMITY:
+            case LIBINPUT_EVENT_TABLET_TOOL_AXIS:
+            case LIBINPUT_EVENT_TABLET_TOOL_TIP:
+            case LIBINPUT_EVENT_TABLET_TOOL_BUTTON:
+                handle_tablet_tool_event(ev, d, type);
                 break;
             default:
                 break;
@@ -428,6 +578,39 @@ init_touch_class(InputInfoPtr pInfo)
     InitTouchClassDeviceStruct(pInfo->dev, XSTANS_MAX_TOUCH_POINTS, XIDirectTouch, 2);
 }
 
+
+static void
+init_tablet_class(InputInfoPtr pInfo)
+{
+    unsigned char map[5] = { 0, 1, 2, 3, 4 };
+    Atom btn_labels[4] = {
+        XIGetKnownProperty(BTN_LABEL_PROP_BTN_LEFT),
+        XIGetKnownProperty(BTN_LABEL_PROP_BTN_STYLUS),
+        XIGetKnownProperty(BTN_LABEL_PROP_BTN_STYLUS2),
+        XIGetKnownProperty(BTN_LABEL_PROP_BTN_RIGHT),
+    };
+    Atom axis_labels[7] = {
+        XIGetKnownProperty(AXIS_LABEL_PROP_ABS_X),
+        XIGetKnownProperty(AXIS_LABEL_PROP_ABS_Y),
+        XIGetKnownProperty(AXIS_LABEL_PROP_ABS_PRESSURE),
+        XIGetKnownProperty(AXIS_LABEL_PROP_ABS_TILT_X),
+        XIGetKnownProperty(AXIS_LABEL_PROP_ABS_TILT_Y),
+        XIGetKnownProperty(AXIS_LABEL_PROP_ABS_DISTANCE),
+        XIGetKnownProperty(AXIS_LABEL_PROP_ABS_MISC),
+    };
+
+    InitPointerDeviceStruct((DevicePtr) pInfo->dev, map, 4,
+                            btn_labels, xstans_ptr_ctrl,
+                            GetMotionHistorySize(), 7, axis_labels);
+    xf86InitValuatorAxisStruct(pInfo->dev, 0, axis_labels[0], 0, 65535, 0, 0, 0, Absolute);
+    xf86InitValuatorAxisStruct(pInfo->dev, 1, axis_labels[1], 0, 65535, 0, 0, 0, Absolute);
+    xf86InitValuatorAxisStruct(pInfo->dev, 2, axis_labels[2], 0, 65535, 0, 0, 0, Absolute);
+    xf86InitValuatorAxisStruct(pInfo->dev, 3, axis_labels[3], -90, 90, 0, 0, 0, Absolute);
+    xf86InitValuatorAxisStruct(pInfo->dev, 4, axis_labels[4], -90, 90, 0, 0, 0, Absolute);
+    xf86InitValuatorAxisStruct(pInfo->dev, 5, axis_labels[5], 0, 65535, 0, 0, 0, Absolute);
+    xf86InitValuatorAxisStruct(pInfo->dev, 6, axis_labels[6], 0, 360, 0, 0, 0, Absolute);
+}
+
 static void
 ensure_fd_registered(InputInfoPtr pInfo)
 {
@@ -479,10 +662,14 @@ xstans_li_device_control(DeviceIntPtr dev, int mode)
         dev->public.on = FALSE;
         if (d->has_keyboard)
             init_keyboard_class(pInfo);
-        if (d->has_pointer)
+        if (d->has_tablet)
+            init_tablet_class(pInfo);
+        else if (d->has_pointer)
             init_pointer_class(pInfo);
         else if (d->has_touch)
             init_touch_class(pInfo);
+        if (d->has_gesture)
+            InitGestureClassDeviceStruct(pInfo->dev, XSTANS_MAX_TOUCH_POINTS);
         break;
 
     case DEVICE_ON:
@@ -537,7 +724,7 @@ xstans_li_preinit(InputDriverPtr drv, InputInfoPtr pInfo, int flags)
 
     d->pInfo = pInfo;
     d->path = path;
-    d->valuators = valuator_mask_new(4);
+    d->valuators = valuator_mask_new(7);
     xorg_list_init(&d->node);
 
     if (!d->valuators || !xstans_li_context_ref(d)) {
@@ -566,6 +753,8 @@ xstans_li_preinit(InputDriverPtr drv, InputInfoPtr pInfo, int flags)
     d->has_keyboard = libinput_device_has_capability(d->device, LIBINPUT_DEVICE_CAP_KEYBOARD);
     d->has_pointer  = libinput_device_has_capability(d->device, LIBINPUT_DEVICE_CAP_POINTER);
     d->has_touch    = libinput_device_has_capability(d->device, LIBINPUT_DEVICE_CAP_TOUCH);
+    d->has_gesture  = libinput_device_has_capability(d->device, LIBINPUT_DEVICE_CAP_GESTURE);
+    d->has_tablet   = libinput_device_has_capability(d->device, LIBINPUT_DEVICE_CAP_TABLET_TOOL);
 
     apply_device_options(d);
 
@@ -574,7 +763,9 @@ xstans_li_preinit(InputDriverPtr drv, InputInfoPtr pInfo, int flags)
     libinput_device_unref(d->device);
     d->device = NULL;
 
-    if (d->has_pointer)
+    if (d->has_tablet)
+        pInfo->type_name = XI_TABLET;
+    else if (d->has_pointer)
         pInfo->type_name = XI_MOUSE;
     else if (d->has_touch)
         pInfo->type_name = XI_TOUCHSCREEN;

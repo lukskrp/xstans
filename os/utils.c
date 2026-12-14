@@ -295,6 +295,7 @@ UseMsg(void)
     ErrorF("-cap-policy <file>     Load xstans-cap policy file (default /etc/xstans/cap-policy.conf)\n");
     ErrorF("-cap-mode <mode>       Override xstans-cap mode: enforce | permissive | disabled\n");
     ErrorF("-cap-delegate <sock>   Unix socket path for async XSTANS_CAP_ASK delegation\n");
+    ErrorF("-compositor <mode>     Compositor ownership mode: external (default) | native\n");
     ErrorF("-I                     ignore all remaining arguments\n");
 #ifdef CONFIG_NAMESPACE
     ErrorF("-namespace <conf>      Enable NAMESPACE extension with given config file\n");
@@ -743,6 +744,18 @@ ProcessCommandLine(int argc, char *argv[])
         else if (strcmp(argv[i], "-cap-delegate") == 0) {
             if (++i < argc) {
                 xstans_server_set_cap_delegate_path(xstans_server_default(), argv[i]);
+            }
+            else
+                UseMsg();
+        }
+        else if (strcmp(argv[i], "-compositor") == 0) {
+            if (++i < argc) {
+                if (strcmp(argv[i], "external") == 0)
+                    xstans_server_set_compositor_mode(xstans_server_default(), 0u);
+                else if (strcmp(argv[i], "native") == 0)
+                    xstans_server_set_compositor_mode(xstans_server_default(), 1u);
+                else
+                    UseMsg();
             }
             else
                 UseMsg();

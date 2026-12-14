@@ -4,7 +4,7 @@ project('xstans', 'c',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '0.6.0',
+        version: '0.7.0-dev',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-14'
@@ -605,6 +605,7 @@ if build_xserver
         libxserver_geext,
         libxserver_xstans_display,
         libxserver_xstans_cap,
+        libxserver_xstans_surface,
     ]
     if build_namespace
         xstans_compat_x11_parts += libxserver_namespace

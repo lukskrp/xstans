@@ -32,6 +32,11 @@ struct xstans_server {
     /* Authoritative scene graph (ADR-005 / ADR-006, Wave 6C). */
     xstans_scene_t       scene;
     bool                 scene_initialized;
+
+    /* Compositor ownership state (ADR-005, Wave 7A). */
+    uint8_t              compositor_mode; /* 0 = external, 1 = native */
+    uint32_t             active_cm_pid;
+    void                *surface_feedback_listeners;
 };
 
 static struct xstans_server g_default_server = {
@@ -467,4 +472,40 @@ xstans_server_reset_scene(xstans_server_t *srv)
         return;
     xstans_scene_fini(&srv->scene);
     srv->scene_initialized = false;
+}
+
+uint8_t
+xstans_server_compositor_mode(const xstans_server_t *srv)
+{
+    return srv ? srv->compositor_mode : 0u;
+}
+
+void
+xstans_server_set_compositor_mode(xstans_server_t *srv, uint8_t mode)
+{
+    if (!srv)
+        return;
+    srv->compositor_mode = (mode != 0u) ? 1u : 0u;
+    if (srv->compositor_mode != 0u)
+        srv->active_cm_pid = 0u;
+}
+
+uint32_t
+xstans_server_active_cm_pid(const xstans_server_t *srv)
+{
+    return srv ? srv->active_cm_pid : 0u;
+}
+
+void
+xstans_server_set_active_cm_pid(xstans_server_t *srv, uint32_t pid)
+{
+    if (!srv)
+        return;
+    srv->active_cm_pid = pid;
+}
+
+void **
+xstans_server_surface_feedback_slot(xstans_server_t *srv)
+{
+    return srv ? &srv->surface_feedback_listeners : NULL;
 }

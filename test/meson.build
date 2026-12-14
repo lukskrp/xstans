@@ -331,6 +331,36 @@ if build_xorg
                  join_paths(meson.current_source_dir(), 'output-topology-policy.conf'),
              ],
         )
+
+        surface_proto_unit = executable('surface-proto-unit',
+             'surface-proto-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('surface-proto-external',
+             simple_xinit,
+             args: [
+                 surface_proto_unit,
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'external',
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'surface-proto-policy.conf'),
+             ],
+        )
+
+        test('surface-proto-native',
+             simple_xinit,
+             args: [
+                 surface_proto_unit,
+                 '--expect-native',
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'native',
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'surface-proto-policy.conf'),
+             ],
+        )
     endif
 
     python3_prog = find_program('python3')

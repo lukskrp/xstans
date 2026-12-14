@@ -91,3 +91,12 @@ void               **xstans_server_display_listeners_slot(xstans_server_t *srv);
 /* Server-owned authoritative scene graph (ADR-005 / ADR-006, Wave 6C). */
 xstans_scene_t      *xstans_server_scene(xstans_server_t *srv);
 void                 xstans_server_reset_scene(xstans_server_t *srv);
+
+/* Compositor ownership mode (ADR-005, Wave 7A: 0 = external, 1 = native). */
+uint8_t              xstans_server_compositor_mode(const xstans_server_t *srv);
+void                 xstans_server_set_compositor_mode(xstans_server_t *srv,
+                                                       uint8_t mode);
+uint32_t             xstans_server_active_cm_pid(const xstans_server_t *srv);
+void                 xstans_server_set_active_cm_pid(xstans_server_t *srv,
+                                                     uint32_t pid);
+void               **xstans_server_surface_feedback_slot(xstans_server_t *srv);

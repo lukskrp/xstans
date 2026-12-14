@@ -1,6 +1,6 @@
 [package]
 name = "xstans-cap"
-version = "0.6.0"
+version = "0.7.0-dev"
 edition = "2021"
 license = "MIT"
 description = "Memory-safe capability broker for the xstans Linux display server (C-ABI staticlib)"

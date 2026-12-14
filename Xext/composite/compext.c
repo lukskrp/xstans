@@ -45,12 +45,16 @@
 
 #include "dix/dix_priv.h"
 #include "dix/request_priv.h"
+#include "dix/resource_priv.h"
 #include "dix/screenint_priv.h"
 #include "miext/extinit_priv.h"
 
 #include "compositeext_intern.h"
 #include "compint.h"
 #include "Xext/xstans_cap/xstans_cap_priv.h"
+#include "xstans/client.h"
+#include "xstans/server.h"
+#include "xstans/surface_proto.h"
 #include "compositeext_priv.h"
 #include "xace.h"
 #include "protocol-versions.h"
@@ -84,6 +88,15 @@ static int
 FreeCompositeClientSubwindows(void *value, XID ccwid)
 {
     WindowPtr pWin = value;
+
+    if (pWin && pWin == pWin->drawable.pScreen->root) {
+        xstans_server_t *srv = xstans_server_default();
+        ClientPtr owner = dixClientForXID(ccwid);
+        if (owner && owner->xstans_client &&
+            xstans_server_active_cm_pid(srv) == (uint32_t) owner->xstans_client->pid) {
+            xstans_server_set_active_cm_pid(srv, 0u);
+        }
+    }
 
     compFreeClientSubwindows(pWin, ccwid);
     return Success;
@@ -157,6 +170,15 @@ SingleRedirectSubwindows(ClientPtr client, xCompositeRedirectSubwindowsReq *stuf
     VERIFY_WINDOW(pWin, stuff->window, client,
                   DixSetAttrAccess | DixManageAccess | DixBlendAccess);
 
+    /* ADR-005 hard invariant: never allow an external compositor to claim
+     * manual root redirection while native xstans compositor mode is active. */
+    xstans_server_t *srv = xstans_server_default();
+    if (pWin == pWin->drawable.pScreen->root &&
+        stuff->update == CompositeRedirectManual &&
+        xstans_server_compositor_mode(srv) == XSTANS_COMPOSITOR_MODE_NATIVE) {
+        return BadAccess;
+    }
+
     if (xstans_cap_enforcement_active() &&
         (pWin == pWin->drawable.pScreen->root ||
          !xstans_cap_same_principal(client, dixClientForWindow(pWin)))) {
@@ -165,7 +187,13 @@ SingleRedirectSubwindows(ClientPtr client, xCompositeRedirectSubwindowsReq *stuf
             return cap_rc;
     }
 
-    return compRedirectSubwindows(client, pWin, stuff->update);
+    int rc = compRedirectSubwindows(client, pWin, stuff->update);
+    if (rc == Success && pWin == pWin->drawable.pScreen->root &&
+        stuff->update == CompositeRedirectManual &&
+        client->xstans_client && client->xstans_client->has_peercred) {
+        xstans_server_set_active_cm_pid(srv, (uint32_t) client->xstans_client->pid);
+    }
+    return rc;
 }
 
 static int
@@ -187,7 +215,15 @@ SingleCompositeUnredirectSubwindows(ClientPtr client, xCompositeUnredirectSubwin
     VERIFY_WINDOW(pWin, stuff->window, client,
                   DixSetAttrAccess | DixManageAccess | DixBlendAccess);
 
-    return compUnredirectSubwindows(client, pWin, stuff->update);
+    int rc = compUnredirectSubwindows(client, pWin, stuff->update);
+    if (rc == Success && pWin == pWin->drawable.pScreen->root &&
+        stuff->update == CompositeRedirectManual &&
+        client->xstans_client) {
+        xstans_server_t *srv = xstans_server_default();
+        if (xstans_server_active_cm_pid(srv) == (uint32_t) client->xstans_client->pid)
+            xstans_server_set_active_cm_pid(srv, 0u);
+    }
+    return rc;
 }
 
 static int

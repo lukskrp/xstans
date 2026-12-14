@@ -69,5 +69,6 @@ void present_extension_init(void);
 void NamespaceExtensionInit(void);
 void XstansDisplayExtensionInit(void);
 void XstansCapExtensionInit(void);
+void XstansSurfaceExtensionInit(void);
 
 #endif /* _XSERVER_EXTINIT_PRIV_H */

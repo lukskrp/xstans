@@ -24,6 +24,7 @@
 #include "xstans/cap_client.h"
 #include "xstans/color.h"
 #include "xstans/display_client.h"
+#include "xstans/surface_proto.h"
 
 static bool
 write_all(int fd, const void *buf, size_t len)
@@ -565,6 +566,36 @@ cmd_cap_share(int fd, const char *cap_name, uint32_t peer_pid, uint32_t win_id, 
     return 0;
 }
 
+static int
+cmd_compositor_mode(int fd)
+{
+    uint8_t op = 0, ev = 0;
+    if (!query_extension(fd, XSTANS_SURFACE_EXT_NAME, &op, &ev)) {
+        fprintf(stderr, "xstans-ctl: XSTANS-SURFACE extension not available\n");
+        return 1;
+    }
+
+    xXstansSurfaceQueryVersionReq qv = xstans_surface_req_query_version(op);
+    if (!write_all(fd, &qv, sizeof(qv)))
+        return 1;
+    xXstansSurfaceQueryVersionReply qvr;
+    if (!read_all(fd, &qvr, sizeof(qvr)) || qvr.type != 1)
+        return 1;
+
+    xXstansSurfaceQueryCompositorModeReq qm = xstans_surface_req_query_compositor_mode(op);
+    if (!write_all(fd, &qm, sizeof(qm)))
+        return 1;
+    xXstansSurfaceQueryCompositorModeReply qmr;
+    if (!read_all(fd, &qmr, sizeof(qmr)) || qmr.type != 1)
+        return 1;
+
+    printf("xstans-surface version=%u.%u mode=%s active_cm_pid=%u caps=0x%x\n",
+           qvr.major_version, qvr.minor_version,
+           qmr.compositor_mode == XSTANS_COMPOSITOR_MODE_NATIVE ? "native" : "external",
+           qmr.active_cm_pid, qmr.capabilities);
+    return 0;
+}
+
 static void
 usage(void)
 {
@@ -573,6 +604,7 @@ usage(void)
             "  outputs                                    List XSTANS-DISPLAY outputs\n"
             "  set-scale <output_id> <scale_120>          Set output scale (60..480, 120=1.0x)\n"
             "  set-hdr <output_id> <on|off> [max_nits]    Toggle BT.2020/PQ HDR color mode\n"
+            "  compositor-mode                            Show XSTANS-SURFACE v2 compositor mode\n"
             "  cap-status                                 Show XSTANS-CAP mode, identity & grants\n"
             "  cap-request <cap> [reason]                 Request capability via XSTANS-CAP\n"
             "  cap-share <cap> <peer_pid> <xid> [ttl_ms]  Share own window with peer PID\n");
@@ -600,6 +632,8 @@ main(int argc, char **argv)
         bool on = (strcmp(argv[3], "on") == 0 || strcmp(argv[3], "1") == 0);
         double nits = argc >= 5 ? atof(argv[4]) : (on ? 1000.0 : 80.0);
         rc = cmd_set_hdr(fd, (uint32_t) strtoul(argv[2], NULL, 0), on, nits);
+    } else if (strcmp(argv[1], "compositor-mode") == 0) {
+        rc = cmd_compositor_mode(fd);
     } else if (strcmp(argv[1], "cap-status") == 0) {
         rc = cmd_cap_status(fd);
     } else if (strcmp(argv[1], "cap-request") == 0 && argc >= 3) {

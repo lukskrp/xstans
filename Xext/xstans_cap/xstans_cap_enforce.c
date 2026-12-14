@@ -190,6 +190,10 @@ is_safe_root_read_property(const char *name)
 {
     if (!name)
         return false;
+    /* Per-output ICC color profiles read unconditionally by Qt 6 / GTK / browsers */
+    if (strcmp(name, "_ICC_PROFILE") == 0 ||
+        strncmp(name, "_ICC_PROFILE_", 13) == 0)
+        return true;
     static const char *const k_safe[] = {
         "RESOURCE_MANAGER",
         "_NET_SUPPORTED",
@@ -197,9 +201,13 @@ is_safe_root_read_property(const char *name)
         "_NET_DESKTOP_GEOMETRY",
         "_NET_DESKTOP_VIEWPORT",
         "_NET_CURRENT_DESKTOP",
+        "_NET_NUMBER_OF_DESKTOPS",
+        "_NET_DESKTOP_NAMES",
+        "_NET_SHOWING_DESKTOP",
         "_NET_WORKAREA",
         "_XKB_RULES_NAMES",
         "XFree86_VT",
+        "EDID",
     };
     for (size_t i = 0; i < sizeof(k_safe) / sizeof(k_safe[0]); i++) {
         if (strcmp(name, k_safe[i]) == 0)
@@ -264,6 +272,12 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
         case X_SendEvent:
             /* Evaluated cleanly by XACE_SEND_ACCESS */
             return;
+        case X_GetProperty:
+            /* Evaluated per-property by XACE_PROPERTY_ACCESS (is_safe_root_read_property) */
+            if (check_allowed_mask(param->access_mode,
+                                   DixGetPropAccess | DixReadAccess | DixGetAttrAccess))
+                return;
+            break;
         case X_GetImage:
             if (xstans_lock_is_active() && !xstans_lock_client_allowed(client)) {
                 param->status = BadAccess;

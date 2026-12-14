@@ -267,6 +267,15 @@ if build_xorg
 
     test('color-unit', color_unit)
 
+    compositor_core_unit = executable('compositor-core-unit',
+         'compositor-core-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: [xstans_render_color, xstans_kms_edid, xstans_core_ctx],
+         dependencies: [m_dep],
+    )
+
+    test('compositor-core-unit', compositor_core_unit)
+
     if get_option('xvfb')
         display_proto_unit = executable('display-proto-unit',
              'display-proto-unit.c',

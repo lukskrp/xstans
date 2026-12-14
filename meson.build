@@ -673,6 +673,7 @@ install_headers(
     'include/xstans/cap_proto.h',
     'include/xstans/client.h',
     'include/xstans/color.h',
+    'include/xstans/compositor.h',
     'include/xstans/display_client.h',
     'include/xstans/drm_topology.h',
     'include/xstans/edid.h',

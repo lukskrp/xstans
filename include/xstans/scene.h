@@ -23,6 +23,7 @@ typedef enum {
     XSTANS_SCENE_NODE_SURFACE      = 2,
     XSTANS_SCENE_NODE_SOLID_RECT   = 3,
     XSTANS_SCENE_NODE_CURSOR       = 4,
+    XSTANS_SCENE_NODE_LOCK         = 5,
 } xstans_scene_node_kind_t;
 
 typedef struct xstans_scene_node xstans_scene_node_t;
@@ -63,6 +64,8 @@ typedef struct xstans_scene {
     uint64_t                     next_node_id;
     xstans_scene_output_state_t  output_state[XSTANS_MAX_OUTPUTS];
     size_t                       num_output_states;
+    bool                         session_locked;
+    uint32_t                     lock_window_id;
 } xstans_scene_t;
 
 void                 xstans_scene_init(xstans_scene_t *scene);
@@ -111,3 +114,7 @@ size_t               xstans_scene_collect_visible_for_output(const xstans_scene_
                                                              size_t output_idx,
                                                              xstans_scene_node_t **out_nodes,
                                                              size_t max_nodes);
+
+void                 xstans_scene_set_session_lock(xstans_scene_t *scene,
+                                                   bool locked,
+                                                   uint32_t lock_window_id);

@@ -405,6 +405,35 @@ if build_xorg
              ],
              suite: 'xstans',
         )
+
+        lock_proto_unit = executable('lock-proto-unit',
+             'lock-proto-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('lock-proto',
+             simple_xinit,
+             args: [
+                 lock_proto_unit,
+                 '--',
+                 xvfb_server,
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'lock-proto-policy.conf'),
+             ],
+             suite: 'xstans',
+        )
+
+        test('lock-proto-deny',
+             simple_xinit,
+             args: [
+                 lock_proto_unit,
+                 '--expect-denied',
+                 '--',
+                 xvfb_server,
+                 '-cap-mode', 'enforce',
+             ],
+             suite: 'xstans',
+        )
     endif
 
     python3_prog = find_program('python3')

@@ -38,6 +38,7 @@
 #include "xstans/server.h"
 
 #include "xstans_cap_priv.h"
+#include "Xext/xstans_lock/xstans_lock_priv.h"
 
 static bool g_cap_hooks_registered = false;
 
@@ -264,6 +265,10 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
             /* Evaluated cleanly by XACE_SEND_ACCESS */
             return;
         case X_GetImage:
+            if (xstans_lock_is_active() && !xstans_lock_client_allowed(client)) {
+                param->status = BadAccess;
+                return;
+            }
             param->status = xstans_cap_enforce_client(client, "display.capture", 0);
             return;
         case X_QueryPointer:
@@ -281,6 +286,10 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
             return;
         case EXTENSION_MAJOR_SHM:
             if (client->minorOp == X_ShmGetImage) {
+                if (xstans_lock_is_active() && !xstans_lock_client_allowed(client)) {
+                    param->status = BadAccess;
+                    return;
+                }
                 param->status = xstans_cap_enforce_client(client, "display.capture", 0);
                 return;
             }
@@ -334,6 +343,10 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
     /* Pixel capture on foreign windows/pixmaps */
     if (client->majorOp == X_GetImage ||
         (client->majorOp == EXTENSION_MAJOR_SHM && client->minorOp == X_ShmGetImage)) {
+        if (xstans_lock_is_active() && !xstans_lock_client_allowed(client)) {
+            param->status = BadAccess;
+            return;
+        }
         param->status = xstans_cap_enforce_client(client, "display.capture", (uint64_t) param->id);
         return;
     }

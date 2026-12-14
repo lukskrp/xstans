@@ -112,6 +112,7 @@ static const ExtensionModule staticExtensions[] = {
     {XstansDisplayExtensionInit, "XSTANS-DISPLAY", NULL},
     {XstansSurfaceExtensionInit, "XSTANS-SURFACE", NULL},
     {XstansInputExtensionInit, "XSTANS-INPUT", NULL},
+    {XstansLockExtensionInit, "XSTANS-LOCK", NULL},
     {SyncExtensionInit, "SYNC", NULL},
     {XkbExtensionInit, "XKEYBOARD", NULL},
     {XCMiscExtensionInit, "XC-MISC", NULL},

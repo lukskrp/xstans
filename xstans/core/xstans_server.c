@@ -38,6 +38,8 @@ struct xstans_server {
     uint32_t             active_cm_pid;
     void                *surface_feedback_listeners;
     void                *input_lock_state;
+    void                *session_lock_state;
+    void                *session_lock_listeners;
 };
 
 static struct xstans_server g_default_server = {
@@ -515,4 +517,16 @@ void **
 xstans_server_input_lock_slot(xstans_server_t *srv)
 {
     return srv ? &srv->input_lock_state : NULL;
+}
+
+void **
+xstans_server_lock_state_slot(xstans_server_t *srv)
+{
+    return srv ? &srv->session_lock_state : NULL;
+}
+
+void **
+xstans_server_lock_listeners_slot(xstans_server_t *srv)
+{
+    return srv ? &srv->session_lock_listeners : NULL;
 }

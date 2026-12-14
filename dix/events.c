@@ -124,6 +124,7 @@ Equipment Corporation.
 #include "dix/devices_priv.h"
 #include "dix/dix_priv.h"
 #include "Xext/xstans_input/xstans_input_priv.h"
+#include "Xext/xstans_lock/xstans_lock_priv.h"
 #include "dix/dixgrabs_priv.h"
 #include "dix/eventconvert.h"
 #include "dix/exevents_priv.h"
@@ -3704,6 +3705,12 @@ DeliverFocusedEvent(DeviceIntPtr keybd, InternalEvent *event, WindowPtr window)
 {
     DeviceIntPtr ptr;
     WindowPtr focus = keybd->focus->win;
+
+    if (xstans_lock_is_active()) {
+        WindowPtr target = (focus && focus != NoneWin && focus != PointerRootWin) ? focus : window;
+        if (!target || !xstans_lock_client_allowed(dixClientForWindow(target)))
+            return;
+    }
     BOOL sendCore = (InputDevIsMaster(keybd) && keybd->coreEvents);
     xEvent *core = NULL, *xE = NULL, *xi2 = NULL;
     int count, rc;

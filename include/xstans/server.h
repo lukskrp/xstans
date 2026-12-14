@@ -103,3 +103,7 @@ void               **xstans_server_surface_feedback_slot(xstans_server_t *srv);
 
 /* Server-owned XSTANS-INPUT scoped pointer lock slot (Wave 8A). */
 void               **xstans_server_input_lock_slot(xstans_server_t *srv);
+
+/* Server-owned XSTANS-LOCK fail-closed session lock slots (Wave 8B). */
+void               **xstans_server_lock_state_slot(xstans_server_t *srv);
+void               **xstans_server_lock_listeners_slot(xstans_server_t *srv);

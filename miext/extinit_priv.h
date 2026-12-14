@@ -71,5 +71,6 @@ void XstansDisplayExtensionInit(void);
 void XstansCapExtensionInit(void);
 void XstansSurfaceExtensionInit(void);
 void XstansInputExtensionInit(void);
+void XstansLockExtensionInit(void);
 
 #endif /* _XSERVER_EXTINIT_PRIV_H */

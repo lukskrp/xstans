@@ -25,6 +25,7 @@
 #include "xstans/color.h"
 #include "xstans/display_client.h"
 #include "xstans/surface_proto.h"
+#include "xstans/lock_proto.h"
 
 static bool
 write_all(int fd, const void *buf, size_t len)
@@ -596,6 +597,42 @@ cmd_compositor_mode(int fd)
     return 0;
 }
 
+
+static int
+cmd_lock_status(int fd)
+{
+    uint8_t op = 0, ev = 0;
+    if (!query_extension(fd, XSTANS_LOCK_EXT_NAME, &op, &ev)) {
+        fprintf(stderr, "xstans-ctl: XSTANS-LOCK extension not available\n");
+        return 1;
+    }
+
+    xXstansLockQueryVersionReq qv = xstans_lock_req_query_version(op);
+    if (!write_all(fd, &qv, sizeof(qv)))
+        return 1;
+    xXstansLockQueryVersionReply qvr;
+    if (!read_all(fd, &qvr, sizeof(qvr)) || qvr.type != 1)
+        return 1;
+
+    xXstansLockQueryStateReq qs = xstans_lock_req_query_state(op);
+    if (!write_all(fd, &qs, sizeof(qs)))
+        return 1;
+    xXstansLockQueryStateReply qsr;
+    if (!read_all(fd, &qsr, sizeof(qsr)) || qsr.type != 1)
+        return 1;
+
+    const char *sname = "unlocked";
+    if (qsr.lock_state == XSTANS_LOCK_STATE_LOCKED)
+        sname = "locked";
+    else if (qsr.lock_state == XSTANS_LOCK_STATE_DEAD_LOCKED)
+        sname = "dead-locked";
+
+    printf("xstans-lock version=%u.%u state=%s owner_pid=%u window=0x%x\n",
+           qvr.major_version, qvr.minor_version,
+           sname, qsr.owner_pid, qsr.lock_window);
+    return 0;
+}
+
 static void
 usage(void)
 {
@@ -605,6 +642,7 @@ usage(void)
             "  set-scale <output_id> <scale_120>          Set output scale (60..480, 120=1.0x)\n"
             "  set-hdr <output_id> <on|off> [max_nits]    Toggle BT.2020/PQ HDR color mode\n"
             "  compositor-mode                            Show XSTANS-SURFACE v2 compositor mode\n"
+            "  lock-status                                Show XSTANS-LOCK fail-closed lock state\n"
             "  cap-status                                 Show XSTANS-CAP mode, identity & grants\n"
             "  cap-request <cap> [reason]                 Request capability via XSTANS-CAP\n"
             "  cap-share <cap> <peer_pid> <xid> [ttl_ms]  Share own window with peer PID\n");
@@ -634,6 +672,8 @@ main(int argc, char **argv)
         rc = cmd_set_hdr(fd, (uint32_t) strtoul(argv[2], NULL, 0), on, nits);
     } else if (strcmp(argv[1], "compositor-mode") == 0) {
         rc = cmd_compositor_mode(fd);
+    } else if (strcmp(argv[1], "lock-status") == 0) {
+        rc = cmd_lock_status(fd);
     } else if (strcmp(argv[1], "cap-status") == 0) {
         rc = cmd_cap_status(fd);
     } else if (strcmp(argv[1], "cap-request") == 0 && argc >= 3) {

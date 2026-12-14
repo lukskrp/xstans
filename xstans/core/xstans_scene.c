@@ -327,12 +327,32 @@ xstans_scene_clear_output_damage(xstans_scene_t *scene, size_t output_idx)
 }
 
 static bool
-node_is_renderable(const xstans_scene_node_t *n)
+node_is_renderable(const xstans_scene_t *scene, const xstans_scene_node_t *n)
 {
-    return n && n->visible &&
-           (n->kind == XSTANS_SCENE_NODE_SURFACE ||
+    if (!n || !n->visible)
+        return false;
+    if (scene && scene->session_locked) {
+        if (n->kind == XSTANS_SCENE_NODE_LOCK)
+            return true;
+        if (n->kind == XSTANS_SCENE_NODE_CURSOR)
+            return true;
+        if (scene->lock_window_id != 0u && n->x11_window_id == scene->lock_window_id)
+            return true;
+        return false;
+    }
+    return (n->kind == XSTANS_SCENE_NODE_SURFACE ||
             n->kind == XSTANS_SCENE_NODE_SOLID_RECT ||
-            n->kind == XSTANS_SCENE_NODE_CURSOR);
+            n->kind == XSTANS_SCENE_NODE_CURSOR ||
+            n->kind == XSTANS_SCENE_NODE_LOCK);
+}
+
+void
+xstans_scene_set_session_lock(xstans_scene_t *scene, bool locked, uint32_t lock_window_id)
+{
+    if (!scene)
+        return;
+    scene->session_locked = locked;
+    scene->lock_window_id = locked ? lock_window_id : 0u;
 }
 
 void
@@ -363,7 +383,7 @@ xstans_scene_update_visibility(xstans_scene_t *scene,
 
     /* Compute output intersection bitmasks */
     for (xstans_scene_node_t *n = scene->all_nodes; n != NULL; n = n->all_next) {
-        if (!node_is_renderable(n))
+        if (!node_is_renderable(scene, n))
             continue;
         for (size_t i = 0; i < num_outputs; i++) {
             if (!outputs[i].connected)

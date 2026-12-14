@@ -607,6 +607,7 @@ if build_xserver
         libxserver_xstans_cap,
         libxserver_xstans_surface,
         libxserver_xstans_input,
+        libxserver_xstans_lock,
     ]
     if build_namespace
         xstans_compat_x11_parts += libxserver_namespace
@@ -687,6 +688,7 @@ install_headers(
     'include/xstans/surface.h',
     'include/xstans/surface_proto.h',
     'include/xstans/input_proto.h',
+    'include/xstans/lock_proto.h',
     subdir: 'xstans',
 )
 

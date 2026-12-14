@@ -23,6 +23,7 @@
 #include "glamor_priv.h"
 #include "glamor_color.h"
 #include "glamor_xstans_scene.h"
+#include "xstans/server.h"
 
 #define GLAMOR_XSTANS_SHADER_CACHE_SIZE 32u
 #define GLAMOR_XSTANS_RING_SLOTS        2u
@@ -688,8 +689,9 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
     xstans_color_state_t linear_space = pass->output_color;
     linear_space.transfer = XSTANS_TRANSFER_LINEAR;
 
-    /* Draw root background texture first if available */
-    if (ctx->screen->root) {
+    /* Draw root background texture first if available (suppressed during session lock) */
+    xstans_scene_t *xscene = xstans_server_scene(xstans_server_default());
+    if (ctx->screen->root && (!xscene || !xscene->session_locked)) {
         GLuint root_tex = lookup_window_texture(ctx->screen,
                                                 (uint32_t) ctx->screen->root->drawable.id);
         if (root_tex) {

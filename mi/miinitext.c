@@ -108,6 +108,7 @@ static const ExtensionModule staticExtensions[] = {
     {XTestExtensionInit, "XTEST", &noTestExtensions},
 #endif
     {BigReqExtensionInit, "BIG-REQUESTS", NULL},
+    {XstansCapExtensionInit, "XSTANS-CAP", NULL},
     {XstansDisplayExtensionInit, "XSTANS-DISPLAY", NULL},
     {SyncExtensionInit, "SYNC", NULL},
     {XkbExtensionInit, "XKEYBOARD", NULL},

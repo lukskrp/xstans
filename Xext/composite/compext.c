@@ -50,6 +50,7 @@
 
 #include "compositeext_intern.h"
 #include "compint.h"
+#include "Xext/xstans_cap/xstans_cap_priv.h"
 #include "compositeext_priv.h"
 #include "xace.h"
 #include "protocol-versions.h"
@@ -156,6 +157,14 @@ SingleRedirectSubwindows(ClientPtr client, xCompositeRedirectSubwindowsReq *stuf
     VERIFY_WINDOW(pWin, stuff->window, client,
                   DixSetAttrAccess | DixManageAccess | DixBlendAccess);
 
+    if (xstans_cap_enforcement_active() &&
+        (pWin == pWin->drawable.pScreen->root ||
+         !xstans_cap_same_principal(client, dixClientForWindow(pWin)))) {
+        int cap_rc = xstans_cap_enforce_client(client, "window.manage", 0);
+        if (cap_rc != Success)
+            return cap_rc;
+    }
+
     return compRedirectSubwindows(client, pWin, stuff->update);
 }
 
@@ -216,6 +225,15 @@ SingleCompositeNameWindowPixmap(ClientPtr client, xCompositeNameWindowPixmapReq 
     WindowPtr pWin;
 
     VERIFY_WINDOW(pWin, stuff->window, client, DixGetAttrAccess);
+
+    if (xstans_cap_enforcement_active() &&
+        !xstans_cap_same_principal(client, dixClientForWindow(pWin)) &&
+        !xstans_cap_client_has_cap(client, "window.manage", 0)) {
+        int cap_rc = xstans_cap_enforce_client(client, "display.capture",
+                                               (uint64_t) stuff->window);
+        if (cap_rc != Success)
+            return cap_rc;
+    }
 
     ScreenPtr pScreen = pWin->drawable.pScreen;
 

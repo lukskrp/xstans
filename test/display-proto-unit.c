@@ -1,11 +1,17 @@
 /* SPDX-License-Identifier: MIT
  *
- * Live X11 wire protocol round-trip test for XSTANS-DISPLAY v1.0 (Wave 3D).
+ * Live X11 wire protocol round-trip test for XSTANS-DISPLAY v1.0 (Wave 3D / 4B).
  * Compiled strictly against xstans_public_inc (zero Xlib/XCB/server headers).
- * Runs under simple-xinit against live Xvfb.
+ * Runs under simple-xinit against live Xvfb in two modes:
+ *   - default (with test/display-proto-policy.conf granting window.manage):
+ *     verifies output scale/color mutations + live OutputChangedNotify events.
+ *   - --expect-output-denied (bare Xvfb default enforce mode, zero policy):
+ *     verifies SetOutputScale & SetOutputColorMode fail closed with BadAccess (10)
+ *     while ListOutputs & own-window SetSurfaceScale/SetSurfaceColorState succeed.
  */
 #include <assert.h>
 #include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,8 +64,8 @@ connect_display(void)
     return fd;
 }
 
-static uint32_t
-x11_handshake_get_root(int fd)
+static void
+x11_handshake(int fd, uint32_t *out_root, uint32_t *out_rid_base)
 {
     uint16_t endian_test = 1;
     uint8_t byte_order = (*(uint8_t *) &endian_test) ? 'l' : 'B';
@@ -85,7 +91,9 @@ x11_handshake_get_root(int fd)
     assert(body != NULL);
     read_all(fd, body, extra_bytes);
 
-    /* Parse vendor length & pixmap format count to locate first xWindowRoot */
+    uint32_t rid_base = 0;
+    memcpy(&rid_base, body + 4, 4);
+
     uint16_t vendor_len = 0;
     memcpy(&vendor_len, body + 16, 2);
     uint8_t num_formats = body[21];
@@ -96,8 +104,44 @@ x11_handshake_get_root(int fd)
     uint32_t root_win = 0;
     memcpy(&root_win, body + root_off, 4);
     free(body);
-    assert(root_win != 0);
-    return root_win;
+    assert(root_win != 0 && rid_base != 0);
+    *out_root = root_win;
+    *out_rid_base = rid_base;
+}
+
+static void
+x11_create_window(int fd, uint32_t wid, uint32_t parent)
+{
+    struct {
+        uint8_t  opcode;
+        uint8_t  depth;
+        uint16_t length;
+        uint32_t wid;
+        uint32_t parent;
+        int16_t  x;
+        int16_t  y;
+        uint16_t width;
+        uint16_t height;
+        uint16_t border_width;
+        uint16_t win_class;
+        uint32_t visual;
+        uint32_t value_mask;
+    } req = {
+        .opcode = 1, /* X_CreateWindow */
+        .depth = 0,
+        .length = 8,
+        .wid = wid,
+        .parent = parent,
+        .x = 10,
+        .y = 10,
+        .width = 64,
+        .height = 64,
+        .border_width = 0,
+        .win_class = 1, /* InputOutput */
+        .visual = 0,    /* CopyFromParent */
+        .value_mask = 0,
+    };
+    write_all(fd, &req, sizeof(req));
 }
 
 static void
@@ -135,8 +179,10 @@ x11_sync(int fd)
 }
 
 int
-main(void)
+main(int argc, char **argv)
 {
+    bool expect_output_denied = (argc > 1 && strcmp(argv[1], "--expect-output-denied") == 0);
+
     /* 1. Pure math check for 1/120 fixed-point fractional scaling */
     assert(xstans_scale_120_valid(120) && xstans_scale_120_valid(150) && xstans_scale_120_valid(240));
     assert(!xstans_scale_120_valid(0) && !xstans_scale_120_valid(59) && !xstans_scale_120_valid(481));
@@ -146,7 +192,12 @@ main(void)
 
     /* 2. Connect to live Xvfb and discover XSTANS-DISPLAY */
     int fd = connect_display();
-    uint32_t root_win = x11_handshake_get_root(fd);
+    uint32_t root_win = 0, rid_base = 0;
+    x11_handshake(fd, &root_win, &rid_base);
+
+    uint32_t own_win = rid_base + 1u;
+    x11_create_window(fd, own_win, root_win);
+    x11_sync(fd);
 
     uint8_t present = 0, opcode = 0, first_event = 0;
     x11_query_extension(fd, XSTANS_DISPLAY_NAME, &present, &opcode, &first_event);
@@ -175,7 +226,40 @@ main(void)
     uint32_t phys_w = outs[0].physical_width;
     free(outs);
 
-    /* 5. SelectInput(enable=1) + SetOutputScale(0, 150 = 1.25x) -> live OutputChangedNotify */
+    /* 5. Own-window per-surface scale + color state works even without window.manage */
+    xXstansDisplaySetSurfaceScaleReq surf_s = xstans_display_req_set_surface_scale(opcode, own_win, 180);
+    write_all(fd, &surf_s, sizeof(surf_s));
+    xXstansDisplaySetSurfaceColorStateReq surf_c = xstans_display_req_set_surface_color_state(
+        opcode, own_win,
+        XSTANS_PRIMARIES_P3_D65, XSTANS_TRANSFER_SRGB, XSTANS_TONEMAP_CLIP,
+        false, 8000u, 2000u);
+    write_all(fd, &surf_c, sizeof(surf_c));
+    x11_sync(fd);
+
+    if (expect_output_denied) {
+        /* 6a. Unprivileged output mutations must fail closed with BadAccess (10) */
+        xXstansDisplaySetOutputScaleReq ss = xstans_display_req_set_output_scale(opcode, 0, 150);
+        write_all(fd, &ss, sizeof(ss));
+        uint8_t err_pkt[32];
+        read_all(fd, err_pkt, sizeof(err_pkt));
+        assert(err_pkt[0] == 0);  /* X_Error */
+        assert(err_pkt[1] == 10); /* BadAccess */
+
+        xXstansDisplaySetOutputColorModeReq cm = xstans_display_req_set_output_color_mode(
+            opcode, 0,
+            XSTANS_PRIMARIES_BT2020, XSTANS_TRANSFER_PQ, XSTANS_TONEMAP_BT2390,
+            true, 100000u, 50u);
+        write_all(fd, &cm, sizeof(cm));
+        read_all(fd, err_pkt, sizeof(err_pkt));
+        assert(err_pkt[0] == 0);  /* X_Error */
+        assert(err_pkt[1] == 10); /* BadAccess */
+
+        close(fd);
+        printf("xstans:display-proto-enforce-deny: unprivileged output mutations blocked (BadAccess)\n");
+        return 0;
+    }
+
+    /* 6b. Privileged (window.manage) SelectInput + SetOutputScale -> live OutputChangedNotify */
     xXstansDisplaySelectInputReq sel = xstans_display_req_select_input(opcode, true);
     write_all(fd, &sel, sizeof(sel));
 
@@ -189,7 +273,7 @@ main(void)
     assert(ev.scale_120 == 150);
     assert(ev.logical_width == xstans_scale_physical_to_logical(phys_w, 150));
 
-    /* 6. SetOutputColorMode(0, BT2020, PQ, BT2390, HDR=true, 1000 nits) -> live event + ListOutputs */
+    /* 7. SetOutputColorMode(0, BT2020, PQ, BT2390, HDR=true, 1000 nits) -> live event */
     xXstansDisplaySetOutputColorModeReq cm = xstans_display_req_set_output_color_mode(
         opcode, 0,
         XSTANS_PRIMARIES_BT2020, XSTANS_TRANSFER_PQ, XSTANS_TONEMAP_BT2390,
@@ -202,19 +286,9 @@ main(void)
     assert(ev.transfer == XSTANS_TRANSFER_PQ);
     assert(ev.max_luminance_nits_x100 == 100000u);
 
-    /* Unsubscribe before remaining tests */
+    /* Unsubscribe before error check */
     sel = xstans_display_req_select_input(opcode, false);
     write_all(fd, &sel, sizeof(sel));
-
-    /* 7. Per-surface scale + color state on root window */
-    xXstansDisplaySetSurfaceScaleReq surf_s = xstans_display_req_set_surface_scale(opcode, root_win, 180);
-    write_all(fd, &surf_s, sizeof(surf_s));
-    xXstansDisplaySetSurfaceColorStateReq surf_c = xstans_display_req_set_surface_color_state(
-        opcode, root_win,
-        XSTANS_PRIMARIES_P3_D65, XSTANS_TRANSFER_SRGB, XSTANS_TONEMAP_CLIP,
-        false, 8000u, 2000u);
-    write_all(fd, &surf_c, sizeof(surf_c));
-    x11_sync(fd);
 
     /* 8. Invalid scale (0) must return X11 BadValue error (code 2) */
     xXstansDisplaySetOutputScaleReq bad_ss = xstans_display_req_set_output_scale(opcode, 0, 0);

@@ -604,6 +604,7 @@ if build_xserver
         libxserver_bigreq,
         libxserver_geext,
         libxserver_xstans_display,
+        libxserver_xstans_cap,
     ]
     if build_namespace
         xstans_compat_x11_parts += libxserver_namespace
@@ -615,6 +616,7 @@ if build_xserver
         common_dep,
         xshmfence_dep,
         dl_dep,
+        xstans_cap_dep,
     ]
     if build_glx
         xstans_compat_x11_deps += dependency('gl', version: '>= 1.2')

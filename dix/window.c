@@ -113,6 +113,8 @@ Equipment Corporation.
 #include "dix/saveset_priv.h"
 #include "dix/screenint_priv.h"
 #include "dix/screensaver_priv.h"
+#include "xstans/cap.h"
+#include "xstans/server.h"
 #include "dix/selection_priv.h"
 #include "dix/screenint_priv.h"
 #include "dix/window_priv.h"
@@ -1056,6 +1058,10 @@ DeleteWindow(void *value, XID wid)
         event.u.destroyNotify.window = pWin->drawable.id;
         DeliverEvents(pWin, &event, 1, NullWindow);
     }
+
+    xstans_cap_broker_t *cap_broker = xstans_server_cap_broker(xstans_server_default());
+    if (cap_broker && pWin->drawable.id != None)
+        xstans_cap_revoke_object(cap_broker, (uint64_t) pWin->drawable.id);
 
     FreeWindowResources(pWin);
     if (pParent) {

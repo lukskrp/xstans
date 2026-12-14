@@ -259,7 +259,18 @@ if build_xorg
 
         test('display-proto-unit',
              simple_xinit,
-             args: [display_proto_unit, '--', xvfb_server],
+             args: [
+                 display_proto_unit,
+                 '--',
+                 xvfb_server,
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'display-proto-policy.conf'),
+             ],
+        )
+
+        test('display-proto-enforce-deny',
+             simple_xinit,
+             args: [display_proto_unit, '--expect-output-denied', '--', xvfb_server],
         )
     endif
 

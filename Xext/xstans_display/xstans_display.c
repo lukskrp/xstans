@@ -31,6 +31,7 @@
 #include "xstans/proto.h"
 #include "xstans/server.h"
 #include "xstans/surface.h"
+#include "Xext/xstans_cap/xstans_cap_priv.h"
 
 #define XSTANS_MAX_TRACKED_OUTPUTS 32u
 
@@ -226,7 +227,10 @@ ProcXstansDisplaySetOutputScale(ClientPtr client)
     REQUEST(xXstansDisplaySetOutputScaleReq);
     REQUEST_SIZE_MATCH(xXstansDisplaySetOutputScaleReq);
 
-    /* Phase 4: gate via xstans_cap_check(broker, "window.manage") */
+    int cap_rc = xstans_cap_enforce_client(client, "window.manage", stuff->output_id);
+    if (cap_rc != Success)
+        return cap_rc;
+
     if (!xstans_scale_120_valid(stuff->scale_120)) {
         client->errorValue = stuff->scale_120;
         return BadValue;
@@ -251,7 +255,10 @@ ProcXstansDisplaySetOutputColorMode(ClientPtr client)
     REQUEST(xXstansDisplaySetOutputColorModeReq);
     REQUEST_SIZE_MATCH(xXstansDisplaySetOutputColorModeReq);
 
-    /* Phase 4: gate via xstans_cap_check(broker, "window.manage") */
+    int cap_rc = xstans_cap_enforce_client(client, "window.manage", stuff->output_id);
+    if (cap_rc != Success)
+        return cap_rc;
+
     if (!valid_color_enums(stuff->primaries, stuff->transfer, stuff->tonemap)) {
         client->errorValue = stuff->primaries;
         return BadValue;

@@ -63,6 +63,7 @@ in this Software without prior written authorization from The Open Group.
 
 #include "os.h"
 #include "dixstruct_priv.h"
+#include "Xext/xstans_cap/xstans_cap_priv.h"
 #include "resource.h"
 #include "scrnintstr.h"
 #include "windowstr.h"
@@ -589,6 +590,17 @@ ShmGetImage(ClientPtr client, xShmGetImageReq *stuff)
     }
 
     X_CALL_CHECK_ERR(dixLookupDrawable(&pDraw, stuff->drawable, client, 0, DixReadAccess));
+
+    if (xstans_cap_enforcement_active() && pDraw->type == DRAWABLE_WINDOW) {
+        WindowPtr pCapWin = (WindowPtr) pDraw;
+        bool is_root = (pCapWin == pDraw->pScreen->root);
+        if (is_root || !xstans_cap_same_principal(client, dixClientForWindow(pCapWin))) {
+            int cap_rc = xstans_cap_enforce_client(client, "display.capture",
+                                                   is_root ? 0 : (uint64_t) stuff->drawable);
+            if (cap_rc != Success)
+                return cap_rc;
+        }
+    }
 
     VERIFY_SHMPTR(stuff->shmseg, stuff->offset, TRUE, shmdesc, client);
     if (pDraw->type == DRAWABLE_WINDOW) {

@@ -123,6 +123,7 @@ Equipment Corporation.
 #include "dix/settings_priv.h"
 #include "dix/window_priv.h"
 #include "xstans/cap.h"
+#include "Xext/xstans_cap/xstans_cap_priv.h"
 #include "xstans/client.h"
 #include "xstans/server.h"
 #include "include/resource.h"
@@ -950,15 +951,39 @@ ProcQueryTree(ClientPtr client)
 
     x_rpcbuf_t rpcbuf = { .swapped = client->swapped, .err_clear = TRUE };
 
+    WindowPtr pRoot = pWin->drawable.pScreen->root;
+    bool filter_tree = xstans_cap_enforcement_active() &&
+                       !xstans_cap_client_has_cap(client, "window.manage", 0) &&
+                       !xstans_cap_client_has_cap(client, "display.introspect", 0);
+
     CARD32 numChildren = 0;
     for (WindowPtr pChild = pWin->lastChild; pChild != pHead; pChild = pChild->prevSib) {
-        x_rpcbuf_write_CARD32(&rpcbuf, pChild->drawable.id);
-        numChildren++;
+        if (!filter_tree || xstans_cap_client_can_see_window(client, pChild)) {
+            x_rpcbuf_write_CARD32(&rpcbuf, pChild->drawable.id);
+            numChildren++;
+        } else if (pWin == pRoot && xstans_cap_is_wm_client(dixClientForWindow(pChild))) {
+            /* PR #4074 reparenting-WM projection: surface caller's own top-level
+             * windows reparented inside a WM frame without leaking WM or sibling windows. */
+            WindowPtr fHead = RealChildHead(pChild);
+            for (WindowPtr pRep = pChild->lastChild; pRep != fHead; pRep = pRep->prevSib) {
+                if (xstans_cap_same_principal(client, dixClientForWindow(pRep))) {
+                    x_rpcbuf_write_CARD32(&rpcbuf, pRep->drawable.id);
+                    numChildren++;
+                }
+            }
+        }
+    }
+
+    Window parent_id = (pWin->parent) ? pWin->parent->drawable.id : (Window) None;
+    if (filter_tree && pWin->parent && pWin->parent != pRoot &&
+        xstans_cap_same_principal(client, dixClientForWindow(pWin)) &&
+        xstans_cap_is_wm_client(dixClientForWindow(pWin->parent))) {
+        parent_id = pRoot->drawable.id;
     }
 
     xQueryTreeReply reply = {
-        .root = pWin->drawable.pScreen->root->drawable.id,
-        .parent = (pWin->parent) ? pWin->parent->drawable.id : (Window) None,
+        .root = pRoot->drawable.id,
+        .parent = parent_id,
         .nChildren = numChildren,
     };
 
@@ -2107,6 +2132,17 @@ DoGetImage(ClientPtr client, int format, Drawable drawable,
     rc = dixLookupDrawable(&pDraw, drawable, client, 0, DixReadAccess);
     if (rc != Success)
         return rc;
+
+    if (xstans_cap_enforcement_active() && pDraw->type == DRAWABLE_WINDOW) {
+        WindowPtr pCapWin = (WindowPtr) pDraw;
+        bool is_root = (pCapWin == pDraw->pScreen->root);
+        if (is_root || !xstans_cap_same_principal(client, dixClientForWindow(pCapWin))) {
+            rc = xstans_cap_enforce_client(client, "display.capture",
+                                           is_root ? 0 : (uint64_t) drawable);
+            if (rc != Success)
+                return rc;
+        }
+    }
 
     xGetImageReply reply = { 0 };
 

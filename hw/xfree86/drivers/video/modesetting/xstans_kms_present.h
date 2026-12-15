@@ -16,5 +16,6 @@ void xstans_kms_present_sync_crtcs(struct _modesettingRec *ms);
 void xstans_kms_present_block_handler(ScreenPtr pScreen,
                                       struct _modesettingRec *ms,
                                       void *timeout);
+Bool xstans_kms_present_uses_sw_scene(struct _modesettingRec *ms);
 
 #endif /* XSTANS_KMS_PRESENT_H */

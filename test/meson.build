@@ -407,6 +407,24 @@ if build_xorg
              suite: 'xstans',
         )
 
+        mixed_dpi_input_unit = executable('mixed-dpi-input-unit',
+             'mixed-dpi-input-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('mixed-dpi-input',
+             simple_xinit,
+             args: [
+                 mixed_dpi_input_unit,
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'native',
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'mixed-dpi-input-policy.conf'),
+             ],
+             suite: 'xstans',
+        )
+
         input_proto_unit = executable('input-proto-unit',
              'input-proto-unit.c',
              include_directories: xstans_public_inc,

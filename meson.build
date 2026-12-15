@@ -634,6 +634,7 @@ if build_xserver
     # Subsystem 3: xstans-render (glamor GPU acceleration + color math + mi/fb/damage/sync/shadow)
     xstans_render_parts = [
         xstans_render_color,
+        xstans_render_sw_scene,
         libxserver_mi,
         libxserver_fb,
         libxserver_miext_damage,

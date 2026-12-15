@@ -926,6 +926,10 @@ msBlockHandler(ScreenPtr pScreen, void *timeout)
 {
     modesettingPtr ms = modesettingPTR(xf86ScreenToScrn(pScreen));
 
+    Bool sw_native = xstans_kms_present_uses_sw_scene(ms);
+    if (sw_native)
+        xstans_kms_present_block_handler(pScreen, ms, timeout);
+
     pScreen->BlockHandler = ms->BlockHandler;
     pScreen->BlockHandler(pScreen, timeout);
     ms->BlockHandler = pScreen->BlockHandler;
@@ -939,7 +943,8 @@ msBlockHandler(ScreenPtr pScreen, void *timeout)
 
     ms_dirty_update(pScreen, timeout);
     ms_tearfree_do_flips(pScreen);
-    xstans_kms_present_block_handler(pScreen, ms, timeout);
+    if (!sw_native)
+        xstans_kms_present_block_handler(pScreen, ms, timeout);
 }
 
 static void

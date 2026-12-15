@@ -45,6 +45,7 @@
 #ifdef GLAMOR
 #include "glamor/glamor_xstans_scene.h"
 #endif
+#include "xstans/render/xstans_sw_scene.h"
 
 #include "driver.h"
 #include "drmmode_display.h"
@@ -112,6 +113,7 @@ struct xstans_kms_present {
 #ifdef GLAMOR
     glamor_xstans_scene_ctx_t *glamor_scene;
 #endif
+    xstans_sw_scene_ctx_t     *sw_scene;
 };
 
 static uint64_t
@@ -712,6 +714,8 @@ ensure_root_hooks(ScreenPtr pScreen, xstans_kms_present_t *pres)
     if (pres->glamor_scene != NULL)
         use_manual = TRUE;
 #endif
+    if (pres->sw_scene != NULL)
+        use_manual = TRUE;
 
     if (xstans_comp_enable_native_backing(pScreen, use_manual) == Success)
         pres->manual_backing = (use_manual != FALSE);
@@ -782,6 +786,10 @@ xstans_kms_present_init(ScreenPtr pScreen, modesettingPtr ms)
                                                         ms->drmmode.gbm,
                                                         ms->fd);
     }
+    if (!pres->glamor_scene)
+        pres->sw_scene = xstans_sw_scene_create(pScreen);
+#else
+    pres->sw_scene = xstans_sw_scene_create(pScreen);
 #endif
 
     ms->xstans_present = pres;
@@ -789,11 +797,11 @@ xstans_kms_present_init(ScreenPtr pScreen, modesettingPtr ms)
 
     ScrnInfoPtr pScrn = xf86ScreenToScrn(pScreen);
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-               "xstans native scene compositor active (glamor=%s, atomic=%s)\n",
+               "xstans native scene compositor active (renderer=%s, atomic=%s)\n",
 #ifdef GLAMOR
-               pres->glamor_scene ? "yes" : "no",
+               pres->glamor_scene ? "glamor-gpu" : (pres->sw_scene ? "pixman-sw" : "none"),
 #else
-               "no",
+               pres->sw_scene ? "pixman-sw" : "none",
 #endif
                ms->atomic_modeset ? "yes" : "no");
 }
@@ -842,6 +850,10 @@ xstans_kms_present_fini(modesettingPtr ms)
         pres->glamor_scene = NULL;
     }
 #endif
+    if (pres->sw_scene) {
+        xstans_sw_scene_destroy(pres->sw_scene);
+        pres->sw_scene = NULL;
+    }
 
     free(pres);
     ms->xstans_present = NULL;
@@ -1099,6 +1111,13 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
                 }
             }
 #endif
+            if (!rendered_native && pres->sw_scene &&
+                plan.crtcs[idx].needs_gpu_composite) {
+                if (xstans_sw_scene_render_pass(pres->sw_scene, &freq->pass,
+                                                xf_crtc->x, xf_crtc->y)) {
+                    rendered_native = true;
+                }
+            }
         }
 
         if (pres->flip_slots[c].phase == XSTANS_FLIP_QUARANTINED)
@@ -1177,4 +1196,12 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
 
         xstans_scene_clear_output_damage(scene, oi);
     }
+}
+
+Bool
+xstans_kms_present_uses_sw_scene(modesettingPtr ms)
+{
+    if (!ms || !ms->xstans_present)
+        return FALSE;
+    return ms->xstans_present->sw_scene != NULL ? TRUE : FALSE;
 }

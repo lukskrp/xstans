@@ -201,6 +201,115 @@ xstans_compositor_compute_quad(const xstans_scene_node_t *node,
     return true;
 }
 
+static const xstans_output_t *
+find_output_for_node(const xstans_scene_node_t *node,
+                     const xstans_output_t *outputs,
+                     size_t num_outputs)
+{
+    if (!node || !outputs || num_outputs == 0)
+        return NULL;
+
+    int64_t cx = (int64_t) node->logical_x + (int64_t) (node->logical_width / 2u);
+    int64_t cy = (int64_t) node->logical_y + (int64_t) (node->logical_height / 2u);
+
+    for (size_t i = 0; i < num_outputs; i++) {
+        const xstans_output_t *o = &outputs[i];
+        if (!o->connected || o->logical_width == 0 || o->logical_height == 0)
+            continue;
+        if (cx >= (int64_t) o->logical_x &&
+            cx < (int64_t) o->logical_x + (int64_t) o->logical_width &&
+            cy >= (int64_t) o->logical_y &&
+            cy < (int64_t) o->logical_y + (int64_t) o->logical_height) {
+            return o;
+        }
+    }
+
+    int64_t nx1 = (int64_t) node->logical_x;
+    int64_t ny1 = (int64_t) node->logical_y;
+    int64_t nx2 = nx1 + (int64_t) node->logical_width;
+    int64_t ny2 = ny1 + (int64_t) node->logical_height;
+
+    for (size_t i = 0; i < num_outputs; i++) {
+        const xstans_output_t *o = &outputs[i];
+        if (!o->connected || o->logical_width == 0 || o->logical_height == 0)
+            continue;
+        int64_t ox1 = (int64_t) o->logical_x;
+        int64_t oy1 = (int64_t) o->logical_y;
+        int64_t ox2 = ox1 + (int64_t) o->logical_width;
+        int64_t oy2 = oy1 + (int64_t) o->logical_height;
+        if (nx1 < ox2 && nx2 > ox1 && ny1 < oy2 && ny2 > oy1)
+            return o;
+    }
+
+    return &outputs[0];
+}
+
+bool
+xstans_compositor_node_visual_rect(const xstans_scene_node_t *node,
+                                   const xstans_output_t *outputs,
+                                   size_t num_outputs,
+                                   int32_t *out_vis_x,
+                                   int32_t *out_vis_y,
+                                   uint32_t *out_vis_w,
+                                   uint32_t *out_vis_h)
+{
+    if (!node || node->logical_width == 0u || node->logical_height == 0u)
+        return false;
+
+    const xstans_output_t *out = find_output_for_node(node, outputs, num_outputs);
+    uint32_t out_scale = (out && xstans_scale_120_valid(out->scale_120))
+                             ? out->scale_120
+                             : XSTANS_SCALE_DENOM;
+
+    int32_t origin_x = out ? out->logical_x : 0;
+    int32_t origin_y = out ? out->logical_y : 0;
+    int32_t rel_x = node->logical_x - origin_x;
+    int32_t rel_y = node->logical_y - origin_y;
+
+    if (out_vis_x)
+        *out_vis_x = origin_x + scale_coord_logical_to_physical(rel_x, out_scale);
+    if (out_vis_y)
+        *out_vis_y = origin_y + scale_coord_logical_to_physical(rel_y, out_scale);
+    if (out_vis_w)
+        *out_vis_w = xstans_scale_logical_to_physical(node->logical_width, out_scale);
+    if (out_vis_h)
+        *out_vis_h = xstans_scale_logical_to_physical(node->logical_height, out_scale);
+    return true;
+}
+
+bool
+xstans_compositor_map_input_to_window(const xstans_scene_node_t *node,
+                                      const xstans_output_t *outputs,
+                                      size_t num_outputs,
+                                      uint32_t client_w,
+                                      uint32_t client_h,
+                                      double root_x,
+                                      double root_y,
+                                      double *out_event_x,
+                                      double *out_event_y)
+{
+    if (!node || !out_event_x || !out_event_y || client_w == 0u || client_h == 0u)
+        return false;
+
+    int32_t vis_x = 0, vis_y = 0;
+    uint32_t vis_w = 0, vis_h = 0;
+    if (!xstans_compositor_node_visual_rect(node, outputs, num_outputs,
+                                            &vis_x, &vis_y, &vis_w, &vis_h) ||
+        vis_w == 0u || vis_h == 0u) {
+        return false;
+    }
+
+    /* Fast identity path: 1.00x output & unscaled window */
+    if (vis_w == client_w && vis_h == client_h &&
+        vis_x == node->logical_x && vis_y == node->logical_y) {
+        return false;
+    }
+
+    *out_event_x = (root_x - (double) vis_x) * ((double) client_w / (double) vis_w);
+    *out_event_y = (root_y - (double) vis_y) * ((double) client_h / (double) vis_h);
+    return true;
+}
+
 uint32_t
 xstans_compositor_select_scanout_fourcc(const xstans_gpu_t *gpu,
                                         uint32_t pipe_index,

@@ -125,6 +125,11 @@ Equipment Corporation.
 #include "dix/dix_priv.h"
 #include "Xext/xstans_input/xstans_input_priv.h"
 #include "Xext/xstans_lock/xstans_lock_priv.h"
+#include "xstans/compositor.h"
+#include "xstans/output.h"
+#include "xstans/scene.h"
+#include "xstans/server.h"
+#include "xstans/surface_proto.h"
 #include "dix/dixgrabs_priv.h"
 #include "dix/eventconvert.h"
 #include "dix/exevents_priv.h"
@@ -2324,6 +2329,93 @@ FindChildForEvent(SpritePtr pSprite, WindowPtr event)
     return child;
 }
 
+static inline int
+xstans_round_coord(double v)
+{
+    return (v >= 0.0) ? (int) (v + 0.5) : (int) (v - 0.5);
+}
+
+static size_t
+xstans_collect_server_outputs(xstans_server_t *srv,
+                              xstans_output_t *out_buf,
+                              bool *out_any_scaled)
+{
+    if (out_any_scaled)
+        *out_any_scaled = false;
+    if (!srv || !out_buf)
+        return 0;
+
+    size_t nout = xstans_server_output_count(srv);
+    if (nout > XSTANS_MAX_OUTPUTS)
+        nout = XSTANS_MAX_OUTPUTS;
+    size_t filled = 0;
+    for (size_t i = 0; i < nout; i++) {
+        const xstans_output_t *o = xstans_server_output_at(srv, i);
+        if (!o)
+            continue;
+        out_buf[filled++] = *o;
+        if (out_any_scaled && o->scale_120 != XSTANS_SCALE_DENOM &&
+            xstans_scale_120_valid(o->scale_120)) {
+            *out_any_scaled = true;
+        }
+    }
+    return filled;
+}
+
+static bool
+xstans_scale_window_event_coords(WindowPtr pWin,
+                                 double root_x,
+                                 double root_y,
+                                 double *out_ex,
+                                 double *out_ey)
+{
+    if (!pWin || !pWin->parent || !out_ex || !out_ey)
+        return false;
+
+    xstans_server_t *srv = xstans_server_default();
+    if (!srv || xstans_server_compositor_mode(srv) != XSTANS_COMPOSITOR_MODE_NATIVE)
+        return false;
+
+    xstans_scene_t *scene = xstans_server_scene(srv);
+    if (!scene)
+        return false;
+
+    WindowPtr top = pWin;
+    while (top->parent && top->parent->parent)
+        top = top->parent;
+    if (top->drawable.id == None)
+        return false;
+
+    xstans_scene_node_t *node =
+        xstans_scene_find_by_window(scene, (uint32_t) top->drawable.id);
+    if (!node)
+        return false;
+
+    xstans_output_t outs[XSTANS_MAX_OUTPUTS];
+    bool any_scaled = false;
+    size_t filled = xstans_collect_server_outputs(srv, outs, &any_scaled);
+    if (filled == 0)
+        return false;
+
+    if (!any_scaled &&
+        (!node->surface || node->surface->committed.dst_width == 0)) {
+        return false;
+    }
+
+    double top_ex = 0.0, top_ey = 0.0;
+    if (!xstans_compositor_map_input_to_window(node, outs, filled,
+                                               top->drawable.width,
+                                               top->drawable.height,
+                                               root_x, root_y,
+                                               &top_ex, &top_ey)) {
+        return false;
+    }
+
+    *out_ex = top_ex - (double) (pWin->drawable.x - top->drawable.x);
+    *out_ey = top_ey - (double) (pWin->drawable.y - top->drawable.y);
+    return true;
+}
+
 static void
 FixUpXI2DeviceEventFromWindow(SpritePtr pSprite, int evtype,
                               xXIDeviceEvent *event, WindowPtr pWin, Window child)
@@ -2337,8 +2429,17 @@ FixUpXI2DeviceEventFromWindow(SpritePtr pSprite, int evtype,
     }
 
     if (pSprite->hot.pScreen == pWin->drawable.pScreen) {
-        event->event_x = event->root_x - double_to_fp1616(pWin->drawable.x);
-        event->event_y = event->root_y - double_to_fp1616(pWin->drawable.y);
+        double scaled_x = 0.0, scaled_y = 0.0;
+        if (xstans_scale_window_event_coords(pWin,
+                                             fp1616_to_double(event->root_x),
+                                             fp1616_to_double(event->root_y),
+                                             &scaled_x, &scaled_y)) {
+            event->event_x = double_to_fp1616(scaled_x);
+            event->event_y = double_to_fp1616(scaled_y);
+        } else {
+            event->event_x = event->root_x - double_to_fp1616(pWin->drawable.x);
+            event->event_y = event->root_y - double_to_fp1616(pWin->drawable.y);
+        }
         event->child = child;
     }
     else {
@@ -2361,8 +2462,17 @@ FixUpXI2PinchEventFromWindow(SpritePtr pSprite, xXIGesturePinchEvent *event,
     event->event = pWin->drawable.id;
 
     if (pSprite->hot.pScreen == pWin->drawable.pScreen) {
-        event->event_x = event->root_x - double_to_fp1616(pWin->drawable.x);
-        event->event_y = event->root_y - double_to_fp1616(pWin->drawable.y);
+        double scaled_x = 0.0, scaled_y = 0.0;
+        if (xstans_scale_window_event_coords(pWin,
+                                             fp1616_to_double(event->root_x),
+                                             fp1616_to_double(event->root_y),
+                                             &scaled_x, &scaled_y)) {
+            event->event_x = double_to_fp1616(scaled_x);
+            event->event_y = double_to_fp1616(scaled_y);
+        } else {
+            event->event_x = event->root_x - double_to_fp1616(pWin->drawable.x);
+            event->event_y = event->root_y - double_to_fp1616(pWin->drawable.y);
+        }
         event->child = child;
     }
     else {
@@ -2380,8 +2490,17 @@ FixUpXI2SwipeEventFromWindow(SpritePtr pSprite, xXIGestureSwipeEvent *event,
     event->event = pWin->drawable.id;
 
     if (pSprite->hot.pScreen == pWin->drawable.pScreen) {
-        event->event_x = event->root_x - double_to_fp1616(pWin->drawable.x);
-        event->event_y = event->root_y - double_to_fp1616(pWin->drawable.y);
+        double scaled_x = 0.0, scaled_y = 0.0;
+        if (xstans_scale_window_event_coords(pWin,
+                                             fp1616_to_double(event->root_x),
+                                             fp1616_to_double(event->root_y),
+                                             &scaled_x, &scaled_y)) {
+            event->event_x = double_to_fp1616(scaled_x);
+            event->event_y = double_to_fp1616(scaled_y);
+        } else {
+            event->event_x = event->root_x - double_to_fp1616(pWin->drawable.x);
+            event->event_y = event->root_y - double_to_fp1616(pWin->drawable.y);
+        }
         event->child = child;
     }
     else {
@@ -2450,8 +2569,17 @@ FixUpEventFromWindow(SpritePtr pSprite,
         if (pSprite->hot.pScreen == pWin->drawable.pScreen) {
             XE_KBPTR.sameScreen = xTrue;
             XE_KBPTR.child = child;
-            XE_KBPTR.eventX = XE_KBPTR.rootX - pWin->drawable.x;
-            XE_KBPTR.eventY = XE_KBPTR.rootY - pWin->drawable.y;
+            double scaled_x = 0.0, scaled_y = 0.0;
+            if (xstans_scale_window_event_coords(pWin,
+                                                 (double) XE_KBPTR.rootX,
+                                                 (double) XE_KBPTR.rootY,
+                                                 &scaled_x, &scaled_y)) {
+                XE_KBPTR.eventX = (INT16) xstans_round_coord(scaled_x);
+                XE_KBPTR.eventY = (INT16) xstans_round_coord(scaled_y);
+            } else {
+                XE_KBPTR.eventX = XE_KBPTR.rootX - pWin->drawable.x;
+                XE_KBPTR.eventY = XE_KBPTR.rootY - pWin->drawable.y;
+            }
         }
         else {
             XE_KBPTR.sameScreen = xFalse;
@@ -2745,7 +2873,53 @@ PointInBorderSize(WindowPtr pWin, int x, int y)
 WindowPtr
 XYToWindow(SpritePtr pSprite, int x, int y)
 {
-    ScreenPtr pScreen = RootWindow(pSprite)->drawable.pScreen;
+    WindowPtr root = RootWindow(pSprite);
+    ScreenPtr pScreen = root->drawable.pScreen;
+
+    xstans_server_t *srv = xstans_server_default();
+    if (srv && xstans_server_compositor_mode(srv) == XSTANS_COMPOSITOR_MODE_NATIVE) {
+        xstans_scene_t *scene = xstans_server_scene(srv);
+        xstans_output_t outs[XSTANS_MAX_OUTPUTS];
+        bool any_scaled = false;
+        size_t filled = xstans_collect_server_outputs(srv, outs, &any_scaled);
+        if (scene && filled > 0) {
+            for (WindowPtr child = root->firstChild; child; child = child->nextSib) {
+                if (!child->mapped || !child->viewable || child->drawable.id == None)
+                    continue;
+                xstans_scene_node_t *node =
+                    xstans_scene_find_by_window(scene, (uint32_t) child->drawable.id);
+                if (!node)
+                    continue;
+                if (!any_scaled &&
+                    (!node->surface || node->surface->committed.dst_width == 0)) {
+                    continue;
+                }
+                int32_t vis_x = 0, vis_y = 0;
+                uint32_t vis_w = 0, vis_h = 0;
+                if (!xstans_compositor_node_visual_rect(node, outs, filled,
+                                                        &vis_x, &vis_y, &vis_w, &vis_h) ||
+                    vis_w == 0u || vis_h == 0u) {
+                    continue;
+                }
+                if (x >= vis_x && x < vis_x + (int) vis_w &&
+                    y >= vis_y && y < vis_y + (int) vis_h) {
+                    double lx = 0.0, ly = 0.0;
+                    int mapped_x = x;
+                    int mapped_y = y;
+                    if (xstans_compositor_map_input_to_window(node, outs, filled,
+                                                              child->drawable.width,
+                                                              child->drawable.height,
+                                                              (double) x, (double) y,
+                                                              &lx, &ly)) {
+                        mapped_x = child->drawable.x + xstans_round_coord(lx);
+                        mapped_y = child->drawable.y + xstans_round_coord(ly);
+                    }
+                    if (PointInBorderSize(child, mapped_x, mapped_y))
+                        return (*pScreen->XYToWindow)(pScreen, pSprite, mapped_x, mapped_y);
+                }
+            }
+        }
+    }
 
     return (*pScreen->XYToWindow)(pScreen, pSprite, x, y);
 }

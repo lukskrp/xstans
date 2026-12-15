@@ -114,6 +114,30 @@ bool     xstans_compositor_compute_quad(const xstans_scene_node_t *node,
                                         const xstans_output_t *output,
                                         xstans_compositor_quad_t *out_quad);
 
+/* Compute the screen-space visual rectangle of `node` after applying its
+ * containing output's 1/120 scale factor (Phase 9 Wave 9C). */
+bool     xstans_compositor_node_visual_rect(const xstans_scene_node_t *node,
+                                            const xstans_output_t *outputs,
+                                            size_t num_outputs,
+                                            int32_t *out_vis_x,
+                                            int32_t *out_vis_y,
+                                            uint32_t *out_vis_w,
+                                            uint32_t *out_vis_h);
+
+/* Map screen-space pointer/touch coordinates (root_x, root_y) into client
+ * window coordinates (out_event_x, out_event_y) when `node`'s visual rect
+ * differs from its X11 drawable size (mixed-DPI / fractional viewport scaling).
+ * Returns false on 1:1 identity mapping so callers can take the fast path. */
+bool     xstans_compositor_map_input_to_window(const xstans_scene_node_t *node,
+                                               const xstans_output_t *outputs,
+                                               size_t num_outputs,
+                                               uint32_t client_w,
+                                               uint32_t client_h,
+                                               double root_x,
+                                               double root_y,
+                                               double *out_event_x,
+                                               double *out_event_y);
+
 /* Select optimal scanout DRM FourCC for a CRTC's primary plane (keeping X11
  * root visuals at depth 24 while using 10-bit/FP16 scanout BOs for HDR). */
 uint32_t xstans_compositor_select_scanout_fourcc(const xstans_gpu_t *gpu,

@@ -361,12 +361,74 @@ test_hdr_pass_overlay_exclusion_and_feedback(void)
     xstans_buffer_unref(gpu_fb);
 }
 
+static void
+test_mixed_dpi_input_scaling(void)
+{
+    xstans_output_t outs[2];
+    xstans_output_init(&outs[0], 0, "DP-1");
+    xstans_output_set_geometry(&outs[0], 0, 0, 2560, 1440, 3840, 2160);
+    assert(xstans_output_set_scale_120(&outs[0], 180u)); /* 1.50x */
+    outs[0].connected = true;
+
+    xstans_output_init(&outs[1], 1, "HDMI-A-1");
+    xstans_output_set_geometry(&outs[1], 2560, 0, 1920, 1080, 1920, 1080);
+    assert(xstans_output_set_scale_120(&outs[1], 120u)); /* 1.00x */
+    outs[1].connected = true;
+
+    xstans_scene_t scene;
+    xstans_scene_init(&scene);
+
+    /* 1. 1.00x output window: fast-path identity returns false */
+    xstans_scene_node_t *n_1x =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x301);
+    xstans_scene_node_set_geometry(n_1x, 2660, 100, 800, 600);
+    xstans_scene_node_set_visible(n_1x, true);
+
+    double ex = 0.0, ey = 0.0;
+    assert(!xstans_compositor_map_input_to_window(n_1x, outs, 2, 800, 600,
+                                                  3060.0, 400.0, &ex, &ey));
+
+    /* 2. Legacy 1.0x window (800x600) upscaled on 1.50x output -> visual 1200x900 */
+    xstans_scene_node_t *n_leg =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x302);
+    xstans_scene_node_set_geometry(n_leg, 0, 0, 800, 600);
+    xstans_scene_node_set_visible(n_leg, true);
+
+    int32_t vx = 0, vy = 0;
+    uint32_t vw = 0, vh = 0;
+    assert(xstans_compositor_node_visual_rect(n_leg, outs, 2, &vx, &vy, &vw, &vh));
+    assert(vx == 0 && vy == 0 && vw == 1200u && vh == 900u);
+
+    assert(xstans_compositor_map_input_to_window(n_leg, outs, 2, 800, 600,
+                                                 600.0, 450.0, &ex, &ey));
+    assert(fabs(ex - 400.0) < 1e-6 && fabs(ey - 300.0) < 1e-6);
+
+    /* Sub-pixel precision check: (451.5, 300.75) / 1.50 = (301.0, 200.5) */
+    assert(xstans_compositor_map_input_to_window(n_leg, outs, 2, 800, 600,
+                                                 451.5, 300.75, &ex, &ey));
+    assert(fabs(ex - 301.0) < 1e-6 && fabs(ey - 200.5) < 1e-6);
+
+    /* 3. HiDPI 2.00x buffer (1600x1200) fractionally downscaled onto 1.50x output
+     *    with logical size 800x600 -> visual 1200x900; visual center (600, 450)
+     *    must map cleanly to client (800.0, 600.0)! */
+    assert(xstans_compositor_map_input_to_window(n_leg, outs, 2, 1600, 1200,
+                                                 600.0, 450.0, &ex, &ey));
+    assert(fabs(ex - 800.0) < 1e-6 && fabs(ey - 600.0) < 1e-6);
+
+    /* 4. Native 1.50x client (1200x900) on 1.50x output at (0, 0): 1:1 identity */
+    assert(!xstans_compositor_map_input_to_window(n_leg, outs, 2, 1200, 900,
+                                                  600.0, 450.0, &ex, &ey));
+
+    xstans_scene_fini(&scene);
+}
+
 int
 main(void)
 {
     test_independent_165hz_and_60hz_scheduling();
     test_fractional_viewport_quads();
     test_hdr_pass_overlay_exclusion_and_feedback();
-    printf("xstans:compositor-core-unit: per-CRTC pacing, fractional viewports, HDR pass & feedback passed\n");
+    test_mixed_dpi_input_scaling();
+    printf("xstans:compositor-core-unit: per-CRTC pacing, fractional viewports, mixed-DPI input & HDR pass passed\n");
     return 0;
 }

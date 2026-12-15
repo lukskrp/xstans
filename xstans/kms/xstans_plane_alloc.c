@@ -77,16 +77,45 @@ node_dst_rect_in_output(const xstans_scene_node_t *node,
 }
 
 static bool
-plane_can_display_node(const xstans_plane_t *plane,
+plane_has_explicit_format_modifier(const xstans_plane_t *plane,
+                                   uint32_t fourcc, uint64_t modifier)
+{
+    if (!plane || fourcc == 0)
+        return false;
+    for (size_t i = 0; i < plane->num_formats; i++) {
+        if (plane->formats[i].fourcc == fourcc &&
+            plane->formats[i].modifier == modifier)
+            return true;
+    }
+    return false;
+}
+
+static bool
+plane_can_display_node(const xstans_gpu_t *gpu,
+                       const xstans_plane_t *plane,
                        uint32_t pipe_index,
                        const xstans_scene_node_t *node,
                        const xstans_output_t *out,
                        const xstans_buffer_t *buf)
 {
-    if (!plane || !buf)
+    if (!gpu || !plane || !buf)
         return false;
     if ((plane->possible_crtcs & (1u << pipe_index)) == 0u)
         return false;
+
+    /* Cross-GPU PRIME safety (Phase 11 Wave 11B): never scan out a foreign-GPU
+     * buffer directly onto this GPU's hardware plane unless the buffer is linear
+     * and the plane explicitly advertises (fourcc, LINEAR) in IN_FORMATS.
+     * Tiled cross-GPU buffers (e.g. NVIDIA dGPU -> Intel/AMD iGPU) route cleanly
+     * through Glamor DMA-BUF import + GPU composite. */
+    if (buf->origin_gpu_id != XSTANS_GPU_ID_ANY &&
+        buf->origin_gpu_id != gpu->gpu_id) {
+        if (buf->modifier != XSTANS_FORMAT_MOD_LINEAR)
+            return false;
+        if (!plane_has_explicit_format_modifier(plane, buf->fourcc, XSTANS_FORMAT_MOD_LINEAR))
+            return false;
+    }
+
     if (!xstans_plane_supports_format(plane, buf->fourcc, buf->modifier))
         return false;
 
@@ -136,7 +165,7 @@ claim_free_plane(const xstans_gpu_t *gpu,
         const xstans_plane_t *p = &gpu->planes[i];
         if (p->type != type)
             continue;
-        if (!plane_can_display_node(p, pipe_index, node, out, buf))
+        if (!plane_can_display_node(gpu, p, pipe_index, node, out, buf))
             continue;
         plane_claimed[i] = true;
         if (out_plane_idx)

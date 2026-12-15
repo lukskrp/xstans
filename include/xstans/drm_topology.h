@@ -25,7 +25,18 @@
 #define XSTANS_MAX_OUTPUTS       32u
 
 /* Matches DRM_FORMAT_MOD_INVALID without pulling <drm_fourcc.h> into pure-C17 headers */
-#define XSTANS_FORMAT_MOD_INVALID 0x00ffffffffffffffULL
+#define XSTANS_FORMAT_MOD_LINEAR             0ULL
+#define XSTANS_FORMAT_MOD_INVALID            0x00ffffffffffffffULL
+#define XSTANS_FORMAT_MOD_VENDOR_NVIDIA      0x03ULL
+#define XSTANS_FORMAT_MOD_NVIDIA_16BX2_BLOCK 0x0300000000000010ULL
+
+static inline bool
+xstans_modifier_is_vendor_tiled(uint64_t modifier)
+{
+    return modifier != XSTANS_FORMAT_MOD_LINEAR &&
+           modifier != XSTANS_FORMAT_MOD_INVALID &&
+           (modifier >> 56) != 0ULL;
+}
 
 typedef enum {
     XSTANS_PLANE_PRIMARY = 0,
@@ -90,6 +101,9 @@ typedef struct xstans_gpu {
     bool               atomic_capable;
     bool               async_flip_capable;
     bool               addfb2_modifiers;
+    bool               is_secondary_prime;
+    bool               is_nvidia_drm;
+    bool               syncobj_timeline_capable;
     xstans_crtc_t      crtcs[XSTANS_MAX_CRTCS];
     size_t             num_crtcs;
     xstans_connector_t connectors[XSTANS_MAX_CONNECTORS];

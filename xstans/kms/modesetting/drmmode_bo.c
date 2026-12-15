@@ -393,6 +393,16 @@ drmmode_bo_import(drmmode_ptr drmmode, struct gbm_bo *bo,
                                               DRM_MODE_FB_MODIFIERS);
         }
     }
+    /* Never fall back to legacy non-modifier drmModeAddFB() for NVIDIA
+     * block-linear tiled buffers — fail cleanly so GPU composition handles it. */
+    if (bo) {
+        uint64_t bo_mod = gbm_bo_get_modifier(bo);
+        if (bo_mod != DRM_FORMAT_MOD_INVALID &&
+            bo_mod != DRM_FORMAT_MOD_LINEAR &&
+            (bo_mod >> 56) == 0x03ULL /* DRM_FORMAT_MOD_VENDOR_NVIDIA */) {
+            return -EINVAL;
+        }
+    }
 #endif
     return drmModeAddFB(drmmode->fd, width, height,
                         drmmode->scrn->depth, drmmode->kbpp,

@@ -764,6 +764,10 @@ xstans_kms_present_init(ScreenPtr pScreen, modesettingPtr ms)
     if (!srv || xstans_server_compositor_mode(srv) != XSTANS_COMPOSITOR_MODE_NATIVE)
         return;
 
+    ScrnInfoPtr pScrnCheck = xf86ScreenToScrn(pScreen);
+    if (pScrnCheck && pScrnCheck->is_gpu)
+        return;
+
     if (ms->xstans_present)
         return;
 

@@ -258,6 +258,14 @@ if build_xorg
 
     test('plane-alloc-unit', plane_alloc_unit)
 
+    nvidia_kms_policy_unit = executable('nvidia-kms-policy-unit',
+         'nvidia-kms-policy-unit.c',
+         include_directories: xstans_public_inc,
+         link_with: [xstans_kms_edid, xstans_core_ctx],
+    )
+
+    test('nvidia-kms-policy', nvidia_kms_policy_unit)
+
     color_unit = executable('color-unit',
          'color-unit.c',
          include_directories: xstans_public_inc,

@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #define XSTANS_BUFFER_MAX_PLANES 4u
+#define XSTANS_GPU_ID_ANY        UINT32_MAX
 
 typedef struct xstans_buffer xstans_buffer_t;
 
@@ -55,6 +56,7 @@ struct xstans_buffer {
     uint32_t                 fourcc;
     uint64_t                 modifier;
     uint32_t                 kms_fb_id;
+    uint32_t                 origin_gpu_id; /* XSTANS_GPU_ID_ANY if unknown/same-GPU */
     int                      drm_fd;
     bool                     owns_kms_fb;
     uint32_t                 num_planes;

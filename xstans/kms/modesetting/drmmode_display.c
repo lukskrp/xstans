@@ -5365,7 +5365,8 @@ drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
     uint32_t gpu_id = (uint32_t) pScrn->scrnIndex;
 
     char gpu_name[64];
-    snprintf(gpu_name, sizeof(gpu_name), "drm-gpu-%u", gpu_id);
+    snprintf(gpu_name, sizeof(gpu_name), "%s-%u",
+             pScrn->is_gpu ? "drm-prime-gpu" : "drm-gpu", gpu_id);
     xstans_gpu_t *gpu = xstans_server_register_gpu(srv, gpu_id, gpu_name, drmmode->fd);
     if (gpu) {
         uint64_t mod_cap = 0;
@@ -5373,6 +5374,22 @@ drmmode_sync_xstans_topology(ScrnInfoPtr pScrn, drmmode_ptr drmmode)
         gpu->async_flip_capable = (drmmode->can_async_flip != FALSE);
         gpu->addfb2_modifiers =
             (drmGetCap(drmmode->fd, DRM_CAP_ADDFB2_MODIFIERS, &mod_cap) == 0 && mod_cap != 0);
+        gpu->is_secondary_prime = (pScrn->is_gpu != FALSE);
+        {
+            drmVersionPtr ver = drmGetVersion(drmmode->fd);
+            gpu->is_nvidia_drm = (ver && ver->name && strstr(ver->name, "nvidia-drm") != NULL);
+            if (ver)
+                drmFreeVersion(ver);
+        }
+#ifdef DRM_CAP_SYNCOBJ_TIMELINE
+        {
+            uint64_t tl_cap = 0;
+            gpu->syncobj_timeline_capable =
+                (drmGetCap(drmmode->fd, DRM_CAP_SYNCOBJ_TIMELINE, &tl_cap) == 0 && tl_cap != 0);
+        }
+#else
+        gpu->syncobj_timeline_capable = false;
+#endif
         gpu->num_crtcs = 0;
         gpu->num_connectors = 0;
         gpu->num_planes = 0;

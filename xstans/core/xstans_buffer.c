@@ -32,6 +32,7 @@ xstans_buffer_create(uint64_t id,
     buf->height = height;
     buf->fourcc = fourcc;
     buf->modifier = modifier;
+    buf->origin_gpu_id = XSTANS_GPU_ID_ANY;
     buf->drm_fd = -1;
     buf->owns_kms_fb = false;
     buf->acquire_fence_fd = -1;

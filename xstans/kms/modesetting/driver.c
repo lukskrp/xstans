@@ -1560,6 +1560,29 @@ PreInit(ScrnInfoPtr pScrn, int flags)
     if (ret == 0 && value != 0)
         ms->kms_has_modifiers = TRUE;
 
+    {
+        drmVersionPtr ver = drmGetVersion(ms->fd);
+        if (ver && ver->name && strstr(ver->name, "nvidia-drm")) {
+            uint64_t syncobj_tl = 0;
+#ifdef DRM_CAP_SYNCOBJ_TIMELINE
+            Bool has_tl = (drmGetCap(ms->fd, DRM_CAP_SYNCOBJ_TIMELINE, &syncobj_tl) == 0 &&
+                           syncobj_tl != 0);
+#else
+            Bool has_tl = FALSE;
+#endif
+            xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                       "xstans-kms: NVIDIA proprietary DRM/KMS + nvidia-gbm explicit-sync mode active "
+                       "(atomic=%s, universal_planes=%s, modifiers=%s, syncobj_timeline=%s, role=%s)\n",
+                       ms->atomic_modeset ? "yes" : "no",
+                       cap_universal_planes ? "yes" : "no",
+                       ms->kms_has_modifiers ? "yes" : "no",
+                       has_tl ? "yes" : "no",
+                       pScrn->is_gpu ? "prime-gpu" : "primary");
+        }
+        if (ver)
+            drmFreeVersion(ver);
+    }
+
     /* Must be called after attempting to enable universal planes */
     if (drmmode_pre_init(pScrn, &ms->drmmode, pScrn->bitsPerPixel / 8) == FALSE) {
         xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "KMS setup failed\n");
@@ -1859,7 +1882,8 @@ modesetCreateScreenResources(ScreenPtr pScreen)
 
     drmmode_uevent_init(pScrn, &ms->drmmode);
     drmmode_sync_xstans_topology(pScrn, &ms->drmmode);
-    xstans_kms_present_init(pScreen, ms);
+    if (!pScrn->is_gpu)
+        xstans_kms_present_init(pScreen, ms);
 
     if (!ms->drmmode.glamor_gbm) {
         pixels = drmmode_bo_get_map(ms->drmmode.front_bo);

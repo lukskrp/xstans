@@ -156,12 +156,19 @@ xstans_plane_supports_format(const xstans_plane_t *plane,
     if (!plane || fourcc == 0)
         return false;
 
+    /* Non-linear vendor-tiled modifiers (e.g. DRM_FORMAT_MOD_NVIDIA_16BX2_BLOCK)
+     * MUST match an explicit IN_FORMATS entry — never match a wildcard INVALID
+     * entry from a plane lacking modifier advertisement. */
+    bool vendor_tiled = xstans_modifier_is_vendor_tiled(modifier);
+
     for (size_t i = 0; i < plane->num_formats; i++) {
         if (plane->formats[i].fourcc != fourcc)
             continue;
-        if (plane->formats[i].modifier == modifier ||
-            modifier == XSTANS_FORMAT_MOD_INVALID ||
-            plane->formats[i].modifier == XSTANS_FORMAT_MOD_INVALID) {
+        if (plane->formats[i].modifier == modifier)
+            return true;
+        if (!vendor_tiled &&
+            (modifier == XSTANS_FORMAT_MOD_INVALID ||
+             plane->formats[i].modifier == XSTANS_FORMAT_MOD_INVALID)) {
             return true;
         }
     }

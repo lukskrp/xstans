@@ -193,15 +193,99 @@ query_extension(xstans_sc_x11_t *x, const char *name,
 }
 
 static bool
+read_be16(FILE *fp, uint16_t *out)
+{
+    uint8_t b[2];
+    if (fread(b, 1, 2, fp) != 2)
+        return false;
+    *out = (uint16_t) (((uint16_t) b[0] << 8) | b[1]);
+    return true;
+}
+
+/* Minimal $XAUTHORITY / ~/.Xauthority MIT-MAGIC-COOKIE-1 reader */
+static bool
+load_xauth_cookie(const char *display_num,
+                  char *proto_out, size_t proto_cap, uint16_t *proto_len,
+                  uint8_t *data_out, size_t data_cap, uint16_t *data_len)
+{
+    *proto_len = 0;
+    *data_len = 0;
+
+    char path_buf[512];
+    const char *auth_path = getenv("XAUTHORITY");
+    if (!auth_path || auth_path[0] == '\0') {
+        const char *home = getenv("HOME");
+        if (!home)
+            return false;
+        snprintf(path_buf, sizeof(path_buf), "%s/.Xauthority", home);
+        auth_path = path_buf;
+    }
+
+    FILE *fp = fopen(auth_path, "rb");
+    if (!fp)
+        return false;
+
+    bool found = false;
+    uint16_t family = 0;
+    while (read_be16(fp, &family)) {
+        uint16_t addr_len = 0, num_len = 0, name_len = 0, dlen = 0;
+        char addr[256], num[64], name[128];
+        uint8_t data[128];
+
+        if (!read_be16(fp, &addr_len) || addr_len >= sizeof(addr) ||
+            fread(addr, 1, addr_len, fp) != addr_len)
+            break;
+        addr[addr_len] = '\0';
+
+        if (!read_be16(fp, &num_len) || num_len >= sizeof(num) ||
+            fread(num, 1, num_len, fp) != num_len)
+            break;
+        num[num_len] = '\0';
+
+        if (!read_be16(fp, &name_len) || name_len >= sizeof(name) ||
+            fread(name, 1, name_len, fp) != name_len)
+            break;
+        name[name_len] = '\0';
+
+        if (!read_be16(fp, &dlen) || dlen > sizeof(data) ||
+            fread(data, 1, dlen, fp) != dlen)
+            break;
+
+        if ((num_len == 0 || strcmp(num, display_num) == 0) &&
+            name_len < proto_cap && dlen <= data_cap) {
+            memcpy(proto_out, name, name_len);
+            proto_out[name_len] = '\0';
+            *proto_len = name_len;
+            memcpy(data_out, data, dlen);
+            *data_len = dlen;
+            found = true;
+            break;
+        }
+    }
+
+    fclose(fp);
+    return found;
+}
+
+static bool
 x11_connect(xstans_sc_x11_t *x)
 {
     memset(x, 0, sizeof(*x));
     x->fd = -1;
 
     const char *disp = getenv("DISPLAY");
-    if (!disp || disp[0] != ':')
+    if (!disp || disp[0] == '\0')
         return false;
-    int dnum = atoi(disp + 1);
+    const char *colon = strrchr(disp, ':');
+    if (!colon)
+        return false;
+
+    char dnum_str[32];
+    size_t di = 0;
+    for (const char *p = colon + 1; *p && *p != '.' && di + 1u < sizeof(dnum_str); p++)
+        dnum_str[di++] = *p;
+    dnum_str[di] = '\0';
+    int dnum = atoi(dnum_str);
 
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0)
@@ -216,6 +300,13 @@ x11_connect(xstans_sc_x11_t *x)
         return false;
     }
 
+    char auth_proto[128] = { 0 };
+    uint8_t auth_data[128] = { 0 };
+    uint16_t auth_proto_len = 0, auth_data_len = 0;
+    (void) load_xauth_cookie(dnum_str,
+                             auth_proto, sizeof(auth_proto), &auth_proto_len,
+                             auth_data, sizeof(auth_data), &auth_data_len);
+
     uint16_t endian = 1;
     struct {
         uint8_t  byteOrder;
@@ -225,11 +316,30 @@ x11_connect(xstans_sc_x11_t *x)
         uint16_t nbytesAuthProto;
         uint16_t nbytesAuthString;
         uint16_t pad1;
-    } prefix = { (*(uint8_t *) &endian) ? 'l' : 'B', 0, 11, 0, 0, 0, 0 };
+    } prefix = {
+        (*(uint8_t *) &endian) ? 'l' : 'B',
+        0, 11, 0,
+        auth_proto_len, auth_data_len, 0
+    };
 
     if (!write_all(fd, &prefix, sizeof(prefix))) {
         close(fd);
         return false;
+    }
+    static const uint8_t zeros[4] = { 0, 0, 0, 0 };
+    if (auth_proto_len > 0) {
+        size_t pad = (4u - (auth_proto_len & 3u)) & 3u;
+        if (!write_all(fd, auth_proto, auth_proto_len) || (pad && !write_all(fd, zeros, pad))) {
+            close(fd);
+            return false;
+        }
+    }
+    if (auth_data_len > 0) {
+        size_t pad = (4u - (auth_data_len & 3u)) & 3u;
+        if (!write_all(fd, auth_data, auth_data_len) || (pad && !write_all(fd, zeros, pad))) {
+            close(fd);
+            return false;
+        }
     }
 
     uint8_t hdr[8];

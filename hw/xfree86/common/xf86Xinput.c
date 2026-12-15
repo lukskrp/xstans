@@ -68,7 +68,7 @@
 #include "Xext/xinput/XIstubs.h"
 #include "xf86Optrec.h"
 #include "mipointer.h"
-#include "../os-support/linux/systemd-logind.h"
+#include "systemd-logind.h"
 #include "seatd-libseat.h"
 
 #include "exevents.h"           /* AddInputDevice */

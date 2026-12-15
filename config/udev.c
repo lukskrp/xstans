@@ -41,7 +41,7 @@
 #include "os.h"
 #include "globals.h"
 
-#include "../hw/xfree86/os-support/linux/systemd-logind.h"
+#include "xstans/kms/platform/linux/systemd-logind.h"
 
 #ifdef HAVE_SYS_SYSMACROS_H
 #include <sys/sysmacros.h>

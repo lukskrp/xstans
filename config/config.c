@@ -35,7 +35,7 @@
 #include "inputstr.h"
 #include "config-backends.h"
 
-#include "../hw/xfree86/os-support/linux/systemd-logind.h"
+#include "xstans/kms/platform/linux/systemd-logind.h"
 #include "../hw/xfree86/common/seatd-libseat.h"
 
 void

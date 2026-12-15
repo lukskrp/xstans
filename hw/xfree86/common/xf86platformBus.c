@@ -43,7 +43,7 @@
 #include "Xext/randr/randrstr_priv.h"
 
 #include "os.h"
-#include "../os-support/linux/systemd-logind.h"
+#include "systemd-logind.h"
 
 #include "xf86_pci_priv.h"
 #include "xf86_priv.h"

@@ -538,6 +538,7 @@ if build_xorg
              libxstans_compat_x11,
              libxstans_render,
              libxstans_kms,
+             libxstans_ddx_shim,
              libxstans_input,
          ] + xstans_cap_build_targets + (get_option('xvfb') ? [libxstans_headless] : []),
     )

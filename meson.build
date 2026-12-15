@@ -649,8 +649,10 @@ if build_xserver
 endif
 
 if build_xorg
+    subdir('hw/xfree86')
+    subdir('xstans')
+else
     subdir('xstans/kms')
-    subdir('xstans/input')
 endif
 subdir('hw')
 subdir('tools')

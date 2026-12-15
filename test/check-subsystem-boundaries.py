@@ -65,8 +65,9 @@ def check_six_subsystem_archives(build_dir: str) -> None:
         "libxstans_core.a",
         "libxstans_compat_x11.a",
         "libxstans_render.a",
-        "hw/xfree86/libxstans_kms.a",
-        "hw/xfree86/libxstans_input.a",
+        "xstans/kms/libxstans_kms.a",
+        "hw/xfree86/libxstans_ddx_shim.a",
+        "xstans/input/libxstans_input.a",
         "hw/vfb/libxstans_headless.a",
         "xstans/cap/libxstans_cap.a",
     ]

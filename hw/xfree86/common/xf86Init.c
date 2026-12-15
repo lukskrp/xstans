@@ -70,7 +70,7 @@
 #include "servermd.h"
 #include "windowstr.h"
 #include "scrnintstr.h"
-#include "../os-support/linux/systemd-logind.h"
+#include "systemd-logind.h"
 #include "seatd-libseat.h"
 
 #include "xf86VGAarbiter_priv.h"

@@ -90,7 +90,7 @@
 #include <X11/extensions/dpmsconst.h>
 #endif
 
-#include "../os-support/linux/systemd-logind.h"
+#include "systemd-logind.h"
 #include "seatd-libseat.h"
 
 

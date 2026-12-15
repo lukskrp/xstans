@@ -27,8 +27,6 @@
 		return; \
 	} else FatalError((a), (b))
 
-typedef void (*PMClose) (void);
-
 void xf86OpenConsole(void);
 void xf86CloseConsole(void);
 
@@ -44,20 +42,8 @@ Bool xf86VTSwitchTo(void);
 void xf86VTRequest(int sig);
 int xf86ProcessArgument(int argc, char **argv, int i);
 void xf86UseMsg(void);
-PMClose xf86OSPMOpen(void);
-void xf86InitVidMem(void);
-
 void xf86OSRingBell(int volume, int pitch, int duration);
 void xf86OSInputThreadInit(void);
-Bool xf86DeallocateGARTMemory(int screenNum, int key);
-int xf86RemoveSIGIOHandler(int fd);
-
-typedef struct {
-    Bool initialised;
-} VidMemInfo, *VidMemInfoPtr;
-
-void xf86OSInitVidMem(VidMemInfoPtr);
-
 #ifdef XSERVER_PLATFORM_BUS
 struct OdevAttributes;
 
@@ -66,14 +52,6 @@ xf86PlatformDeviceProbe(struct OdevAttributes *attribs);
 
 void
 xf86PlatformReprobeDevice(int index, struct OdevAttributes *attribs);
-#endif
-
-#if defined(__sun)
-extern char xf86SolarisFbDev[PATH_MAX];
-
-/* these are only used inside sun-specific os-support */
-void xf86VTAcquire(int);
-void xf86VTRelease(int);
 #endif
 
 #endif /* _XSERVER_XF86_OS_SUPPORT */

@@ -1376,7 +1376,7 @@ xf86ServerIsExiting(void)
 Bool
 xf86ServerIsOnlyDetecting(void)
 {
-    return xf86DoConfigure;
+    return FALSE;
 }
 
 Bool

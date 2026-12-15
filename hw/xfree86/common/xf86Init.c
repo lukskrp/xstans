@@ -105,9 +105,6 @@
 #include <sys/sysmacros.h>
 #endif
 
-Bool xf86DoShowOptions = FALSE;
-
-void (*xf86OSPMClose) (void) = NULL;
 static Bool xorgHWOpenConsole = FALSE;
 
 /* Common pixmap formats */
@@ -285,22 +282,16 @@ InitOutput(int argc, char **argv)
         }
 
         /* Read and parse the config file */
-        if (!xf86DoConfigure && !xf86DoShowOptions) {
-            switch (xf86HandleConfigFile(FALSE)) {
-            case CONFIG_OK:
-                break;
-            case CONFIG_PARSE_ERROR:
-                LogMessageVerb(X_ERROR, 1, "Error parsing the config file\n");
-                return;
-            case CONFIG_NOFILE:
-                autoconfig = TRUE;
-                break;
-            }
+        switch (xf86HandleConfigFile(FALSE)) {
+        case CONFIG_OK:
+            break;
+        case CONFIG_PARSE_ERROR:
+            LogMessageVerb(X_ERROR, 1, "Error parsing the config file\n");
+            return;
+        case CONFIG_NOFILE:
+            autoconfig = TRUE;
+            break;
         }
-
-
-        if (xf86DoShowOptions)
-            DoShowOptions();
 
         dbus_core_init();
         seatd_libseat_init(xf86VTKeepTtyIsSet());
@@ -309,17 +300,12 @@ InitOutput(int argc, char **argv)
         /* Do a general bus probe.  This will be a PCI probe for x86 platforms */
         xf86BusProbe();
 
-        if (xf86DoConfigure)
-            DoConfigure();
-
         if (autoconfig) {
             if (!xf86AutoConfig()) {
                 LogMessageVerb(X_ERROR, 1, "Auto configuration failed\n");
                 return;
             }
         }
-
-        xf86OSPMClose = xf86OSPMOpen();
 
         xf86ExtensionInit();
         xstans_register_builtins();
@@ -523,16 +509,6 @@ InitOutput(int argc, char **argv)
                 xf86OpenConsole();
             }
         }
-
-        /*
-           should we reopen it here? We need to deal with an already opened
-           device. We could leave this to the OS layer. For now we simply
-           close it here
-         */
-        if (xf86OSPMClose)
-            xf86OSPMClose();
-        if ((xf86OSPMClose = xf86OSPMOpen()) != NULL)
-            LogMessageVerb(X_INFO, 3, "APM registered successfully\n");
 
         /* Make sure full I/O access is enabled */
         if (xorgHWAccess)
@@ -786,10 +762,6 @@ ddxGiveUp(enum ExitCode error)
     }
 
     xf86VGAarbiterFini();
-
-    if (xf86OSPMClose)
-        xf86OSPMClose();
-    xf86OSPMClose = NULL;
 
     for (i = 0; i < xf86NumScreens; i++) {
         /*
@@ -1078,23 +1050,6 @@ ddxProcessArgument(int argc, char **argv, int i)
         return 1;
     }
 #endif
-    if (!strcmp(argv[i], "-configure")) {
-        if (getuid() != 0 && geteuid() == 0) {
-            ErrorF("The '-configure' option can only be used by root.\n");
-            exit(1);
-        }
-        xf86DoConfigure = TRUE;
-        xf86AllowMouseOpenFail = TRUE;
-        return 1;
-    }
-    if (!strcmp(argv[i], "-showopts")) {
-        if (getuid() != 0 && geteuid() == 0) {
-            ErrorF("The '-showopts' option can only be used by root.\n");
-            exit(1);
-        }
-        xf86DoShowOptions = TRUE;
-        return 1;
-    }
 #ifdef XSERVER_LIBPCIACCESS
     if (!strcmp(argv[i], "-isolateDevice")) {
         CHECK_FOR_REQUIRED_ARGUMENTS(1);
@@ -1146,10 +1101,6 @@ ddxUseMsg(void)
     if (!PrivsElevated()) {
         ErrorF("-modulepath paths      specify the module search path\n");
         ErrorF("-logfile file          specify a log file name\n");
-        ErrorF("-configure             probe for devices and write an "
-               XCONFIGFILE "\n");
-        ErrorF
-            ("-showopts              print available options for all installed drivers\n");
     }
     ErrorF
         ("-config file           specify a configuration file, relative to the\n");

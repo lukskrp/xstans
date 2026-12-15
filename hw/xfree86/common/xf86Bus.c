@@ -47,7 +47,6 @@
 /* Bus-specific headers */
 
 #include "xf86Bus.h"
-#include "xf86sbusBus_priv.h"
 #include "xf86platformBus_priv.h"
 
 #include "xf86_OSproc.h"
@@ -82,22 +81,15 @@ xf86CallDriverProbe(DriverPtr drv, Bool detect_only)
     bool foundScreen = FALSE;
 
 #ifdef XSERVER_PLATFORM_BUS
-    /* xf86platformBus.c does not support Xorg -configure */
-    if (!xf86DoConfigure && drv->platformProbe != NULL) {
+    if (drv->platformProbe != NULL) {
         foundScreen = xf86platformProbeDev(drv);
     }
 #endif
 
 #ifdef XSERVER_LIBPCIACCESS
     if (!foundScreen && (drv->PciProbe != NULL)) {
-        if (xf86DoConfigure && xf86DoConfigurePass1) {
-            assert(detect_only);
-            foundScreen = xf86PciAddMatchingDev(drv);
-        }
-        else {
-            assert(!detect_only);
-            foundScreen = xf86PciProbeDev(drv);
-        }
+        assert(!detect_only);
+        foundScreen = xf86PciProbeDev(drv);
     }
 #endif
     if (!foundScreen && (drv->Probe != NULL)) {
@@ -258,9 +250,6 @@ xf86BusProbe(void)
 #ifdef XSERVER_LIBPCIACCESS
     xf86PciProbe();
 #endif
-#if (defined(__sparc__) || defined(__sparc)) && !defined(__OpenBSD__)
-    xf86SbusProbe();
-#endif
 #ifdef XSERVER_PLATFORM_BUS
     xf86platformPrimary();
 #endif
@@ -292,8 +281,6 @@ StringToBusType(const char *busID, const char **retID)
     }
     if (!xf86NameCmp(p, "pci") || !xf86NameCmp(p, "agp"))
         ret = BUS_PCI;
-    if (!xf86NameCmp(p, "sbus"))
-        ret = BUS_SBUS;
     if (!xf86NameCmp(p, "platform"))
         ret = BUS_PLATFORM;
     if (!xf86NameCmp(p, "usb"))
@@ -356,8 +343,6 @@ xf86IsEntityPrimary(int entityIndex)
     switch (pEnt->bus.type) {
     case BUS_PCI:
         return pEnt->bus.id.pci == primaryBus.id.pci;
-    case BUS_SBUS:
-        return pEnt->bus.id.sbus.fbNum == primaryBus.id.sbus.fbNum;
     case BUS_PLATFORM:
         return pEnt->bus.id.plat == primaryBus.id.plat;
     default:

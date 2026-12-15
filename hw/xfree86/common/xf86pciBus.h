@@ -32,7 +32,6 @@
 #include "xf86MatchDrivers.h"
 
 void xf86PciProbe(void);
-Bool xf86PciAddMatchingDev(DriverPtr drvp);
 Bool xf86PciProbeDev(DriverPtr drvp);
 void xf86PciIsolateDevice(const char *argument);
 void xf86PciMatchDriver(XF86MatchedDrivers *md);

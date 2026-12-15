@@ -133,10 +133,5 @@ xf86scanpci(void)
 
     success = (pci_system_init() == 0);
 
-    /* choose correct platform/OS specific PCI init routine */
-#if !defined(__linux__)
-    xf86InitVidMem();
-#endif
-
     return success;
 }

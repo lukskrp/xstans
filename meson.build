@@ -415,12 +415,6 @@ if build_res
 endif
 
 
-build_acpi = false
-if get_option('linux_acpi')
-    if host_machine.cpu_family() in ['x86', 'x86_64']
-        build_acpi = true
-    endif
-endif
 
 build_mitshm = false
 if get_option('mitshm') == 'auto'

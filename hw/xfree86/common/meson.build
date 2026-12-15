@@ -1,8 +1,6 @@
 srcs_xorg_common = [
     'console.c',
     'xf86fbBus.c',
-    'xf86noBus.c',
-    'xf86Configure.c',
     'xf86Bus.c',
     'xf86Config.c',
     'xf86Cursor.c',
@@ -12,13 +10,10 @@ srcs_xorg_common = [
     'xf86AutoConfig.c',
     'xf86Option.c',
     'xf86Init.c',
-    'xf86fbman.c',
     'xf86cmap.c',
     'xf86Helper.c',
-    'xf86PM.c',
     'xf86RandR.c',
     'xf86Xinput.c',
-    'xisb.c',
     'xf86Mode.c',
     'xorgHelper.c',
     'xf86Extensions.c',
@@ -36,10 +31,6 @@ endif
 
 if get_option('pciaccess')
     srcs_xorg_common += ['xf86pciBus.c', 'xf86VGAarbiter.c']
-
-    if host_machine.cpu_family() in ['sparc', 'sparc64']
-        srcs_xorg_common += 'xf86sbusBus.c'
-    endif
 endif
 
 srcs_xorg_common += custom_target(

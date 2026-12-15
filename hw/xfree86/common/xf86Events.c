@@ -94,7 +94,6 @@
 #include "seatd-libseat.h"
 
 
-extern void (*xf86OSPMClose) (void);
 
 static void xf86VTSwitch(void);
 
@@ -420,10 +419,6 @@ xf86VTLeave(void)
     if (!xf86VTSwitchAway())
         goto switch_failed;
 
-    if (xf86OSPMClose)
-        xf86OSPMClose();
-    xf86OSPMClose = NULL;
-
     for (i = 0; i < xf86NumScreens; i++) {
         /*
          * zero all access functions to
@@ -477,8 +472,6 @@ xf86VTEnter(void)
     DebugF("xf86VTSwitch: Entering\n");
     if (!xf86VTSwitchTo())
         return;
-
-    xf86OSPMClose = xf86OSPMOpen();
 
     if (xorgHWAccess)
         xf86EnableIO();

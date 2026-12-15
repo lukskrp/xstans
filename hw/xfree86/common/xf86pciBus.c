@@ -436,50 +436,6 @@ xf86CheckPciSlot(const struct pci_device *d)
     (((m).vendor_id == 0) && ((m).device_id == 0) && ((m).subvendor_id == 0))
 
 Bool
-xf86PciAddMatchingDev(DriverPtr drvp)
-{
-    const struct pci_id_match *const devices = drvp->supported_devices;
-    int j;
-    struct pci_device *pPci;
-    struct pci_device_iterator *iter;
-    int numFound = 0;
-
-    iter = pci_id_match_iterator_create(NULL);
-    while ((pPci = pci_device_next(iter)) != NULL) {
-        /* Determine if this device is supported by the driver.  If it is,
-         * add it to the list of devices to configure.
-         */
-        for (j = 0; !END_OF_MATCHES(devices[j]); j++) {
-            if (PCI_ID_COMPARE(devices[j].vendor_id, pPci->vendor_id)
-                && PCI_ID_COMPARE(devices[j].device_id, pPci->device_id)
-                && ((devices[j].device_class_mask & pPci->device_class)
-                    == devices[j].device_class)) {
-                if (xf86CheckPciSlot(pPci)) {
-                    GDevPtr pGDev =
-                        xf86AddBusDeviceToConfigure(drvp->driverName, BUS_PCI,
-                                                    pPci, -1);
-                    if (pGDev != NULL) {
-                        /* After configure pass 1, chipID and chipRev are
-                         * treated as over-rides, so clobber them here.
-                         */
-                        pGDev->chipID = -1;
-                        pGDev->chipRev = -1;
-                    }
-
-                    numFound++;
-                }
-
-                break;
-            }
-        }
-    }
-
-    pci_iterator_destroy(iter);
-
-    return numFound != 0;
-}
-
-Bool
 xf86PciProbeDev(DriverPtr drvp)
 {
     int i, j;
@@ -675,7 +631,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
      * Do this calculation and memory allocation once now to eliminate the
      * need for realloc calls inside the loop.
      */
-    if (!(xf86DoConfigure && xf86DoConfigurePass1)) {
+    {
         unsigned max_entries = numDevs;
 
         iter = pci_slot_match_iterator_create(NULL);
@@ -737,27 +693,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
                         instances[allocatedInstances - 1].chip = id->numChipset;
                     }
 
-                    if (xf86DoConfigure && xf86DoConfigurePass1) {
-                        if (xf86CheckPciSlot(pPci)) {
-                            GDevPtr pGDev =
-                                xf86AddBusDeviceToConfigure(drvp->driverName,
-                                                            BUS_PCI, pPci, -1);
-
-                            if (pGDev) {
-                                /* After configure pass 1, chipID and chipRev
-                                 * are treated as over-rides, so clobber them
-                                 * here.
-                                 */
-                                pGDev->chipID = -1;
-                                pGDev->chipRev = -1;
-                            }
-
-                            numFound++;
-                        }
-                    }
-                    else {
-                        numFound++;
-                    }
+                    numFound++;
 
                     break;
                 }

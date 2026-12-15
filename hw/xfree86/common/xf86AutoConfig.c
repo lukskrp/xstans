@@ -42,9 +42,6 @@
 #include "xf86_OSlib.h"
 #include "xf86platformBus_priv.h"
 #include "xf86pciBus.h"
-#ifdef __sparc__
-#include "xf86sbusBus_priv.h"
-#endif
 
 #ifdef __sun
 #include <sys/visual_io.h>

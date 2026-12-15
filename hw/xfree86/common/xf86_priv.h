@@ -8,8 +8,6 @@
 #include "os/osdep.h"
 #include "xf86.h"
 
-extern Bool xf86DoConfigure;
-extern Bool xf86DoConfigurePass1;
 extern Bool xf86ProbeIgnorePrimary;
 
 /*
@@ -69,8 +67,6 @@ void xf86EnableInputDeviceForVTSwitch(InputInfoPtr pInfo);
 void xf86Wakeup(void *blockData, int err);
 void xf86HandlePMEvents(int fd, void *data);
 
-extern int (*xf86PMGetEventFromOs) (int fd, pmEvent * events, int num);
-extern pmWait (*xf86PMConfirmEventToOs) (int fd, pmEvent event);
 
 /* xf86Helper.c */
 void xf86DeleteDriver(int drvIndex);
@@ -100,8 +96,5 @@ Bool xf86RandRInit(ScreenPtr pScreen);
 /* xf86Extensions.c */
 void xf86ExtensionInit(void);
 
-/* xf86Configure.c */
-void DoConfigure(void) _X_NORETURN;
-void DoShowOptions(void) _X_NORETURN;
 
 #endif /* _XSERVER_XF86_PRIV_H */

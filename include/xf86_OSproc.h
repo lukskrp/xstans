@@ -101,20 +101,6 @@ _XFUNCPROTOBEGIN
 extern Bool xf86EnableIO(void);
 extern void xf86DisableIO(void);
 
-extern void xf86SlowBcopy(unsigned char *, unsigned char *, int);
-extern int xf86OpenSerial(XF86OptionPtr options);
-extern int xf86SetSerial(int fd, XF86OptionPtr options);
-extern int xf86SetSerialSpeed(int fd, int speed);
-extern int xf86ReadSerial(int fd, void *buf, int count);
-extern int xf86WriteSerial(int fd, const void *buf, int count);
-extern int xf86CloseSerial(int fd);
-extern int xf86FlushInput(int fd);
-extern int xf86WaitForInput(int fd, int timeout);
-extern int xf86SetSerialModemState(int fd, int state);
-extern int xf86GetSerialModemState(int fd);
-extern int xf86SerialModemSetBits(int fd, int bits);
-extern int xf86SerialModemClearBits(int fd, int bits);
-extern int xf86LoadKernelModule(const char *pathname);
 
 /* AGP GART interface */
 
@@ -143,8 +129,6 @@ extern Bool xf86GARTCloseScreen(int screenNum);
    module.  These routines are small, and the code if very POSIX-signal (or
    OS-signal) specific, so it seemed better to provide more complex
    wrappers than to wrap each individual function called. */
-extern int xf86InstallSIGIOHandler(int fd, void (*f) (int, void *),
-                                             void *);
 
 _XFUNCPROTOEND
 #endif                          /* _XF86_OSPROC_H */

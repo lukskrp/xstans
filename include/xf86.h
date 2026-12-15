@@ -89,8 +89,6 @@ extern ScrnInfoPtr xf86ConfigPciEntity(ScrnInfoPtr pScrn,
 
 extern int xf86ClaimFbSlot(DriverPtr drvp, int chipset, GDevPtr dev,
                                      Bool active);
-extern int xf86ClaimNoSlot(DriverPtr drvp, int chipset, GDevPtr dev,
-                                     Bool active);
 extern void xf86AddEntityToScreen(ScrnInfoPtr pScrn, int entityIndex);
 extern void xf86SetEntityInstanceForScreen(ScrnInfoPtr pScrn,
                                                      int entityIndex,
@@ -111,10 +109,6 @@ extern void xf86ClearPrimInitDone(int entityIndex);
 extern int xf86AllocateEntityPrivateIndex(void);
 extern DevUnion *xf86GetEntityPrivate(int entityIndex, int privIndex);
 
-/* xf86Configure.c */
-extern GDevPtr xf86AddBusDeviceToConfigure(const char *driver,
-                                                     BusType bus, void *busData,
-                                                     int chipset);
 
 /* xf86Cursor.c */
 

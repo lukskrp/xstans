@@ -104,8 +104,8 @@
 
 ---
 
-## Phase 11 — Production Desktop Lockers, NVIDIA GBM/PRIME & `TulsiOS 1.0` Cutover (`v1.0.0`) *(Next)*
+## Phase 11 — Production Desktop Lockers, NVIDIA GBM/PRIME & `TulsiOS 1.0` Cutover (`v1.0.0`) *(Completed)*
 *Goal: Ship `xstans v1.0.0` as the default production display server for TulsiOS 1.0.*
-- [ ] **Wave 11A:** Patch `kscreenlocker` (SonicDE) and `cinnamon-screensaver` (Ocimum) to drive `XSTANS-LOCK` v1.0 natively for fail-closed session locking.
-- [ ] **Wave 11B:** Standardize proprietary NVIDIA GPUs on `modesetting` + `nvidia-drm.modeset=1` + `nvidia-gbm` + explicit sync (`DRM_SYNCOBJ`) and verify multi-GPU PRIME offload.
-- [ ] **Wave 11C:** Flip `TulsiOS` production defaults (`tulsi.display.server = "xstans"`, `compositorMode = "native"`), tag `xstans v1.0.0`, and publish final `v1.0.0` comparative benchmarks.
+- [x] **Wave 11A — Production Screen Lockers (`c437f4025` / `5a80c2feff421` / `3d8ba63`):** Added multi-monitor `lock_owner_client_id` rendering & `DEAD_LOCKED` fail-closed blanking in `xstans`, wired `cinnamon-screensaver 6.8.1` (with dedicated C embedder `cinnamon-screensaver-bin` so generic `python3` never holds `session.lock`) and `sonicPackages.kscreenlocker 6.8.2` (`kscreenlocker_greet`) onto zero-header `XSTANS-LOCK` v1.0, and published `docs/UPSTREAM_KSCREENLOCKER_XSTANS_LOCK.md`.
+- [x] **Wave 11B — NVIDIA Proprietary GPU Standardization (`f6dd4c9ff` / `3c33aba`):** Hardened strict `DRM_FORMAT_MOD_NVIDIA_*` matching, legacy `drmModeAddFB` refusal, cross-GPU PRIME fallback safety (`origin_gpu_id`), secondary PRIME screen guards (`pScrn->is_gpu`), and `test/nvidia-kms-policy-unit.c` (`31/31` PASS); standardized TulsiOS on `modesetting` + `nvidia-drm.modeset=1`/`fbdev=1` + `nvidia-gbm` + `GlxVendorLibrary "nvidia"` (gating Kepler `legacy_470`).
+- [x] **Wave 11C — `xstans v1.0.0` Release & `TulsiOS 1.0` Cutover:** Cut `xstans v1.0.0`, published `docs/BENCHMARKS_V10.md`, flipped `TulsiOS` defaults (`tulsi.display.server = "xstans"`, `compositorMode = "native"`), added `xlibre-fallback.nix`, and verified the TulsiOS 1.0 KVM matrix.

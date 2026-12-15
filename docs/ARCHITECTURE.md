@@ -159,7 +159,7 @@ xstans_cap_verdict_t xstans_cap_check(xstans_cap_broker_t *broker,
 
 ---
 
-## 5. Deep De-Monolithization Status (`v0.10.0`, Phase 10 Complete)
+## 5. Deep De-Monolithization & Production Status (`v1.0.0`, Phases 0–11 Complete)
 
 All architectural subsystems are owned directly by `xstans/` (`xstans/meson.build` builds `bin/xstans`), with the remaining legacy DDX/RandR12/xorg.conf compatibility layer quarantined in `hw/xfree86/libxstans_ddx_shim.a` and enforced continuously by `test/check-subsystem-boundaries.py` (`xstans:subsystem-boundaries`):
 
@@ -174,7 +174,7 @@ All architectural subsystems are owned directly by `xstans/` (`xstans/meson.buil
 | `hw/xfree86/libxstans_ddx_shim.a` | Quarantined minimal DDX/RandR12/VGA-arbiter/xorg.conf compatibility shim (`≤ 39,500` LOC ceiling enforced in CI; zero DRM/EGL/seat/input/executable code) |
 | `hw/vfb/libxstans_headless.a` | `xstans-headless` CI/testing backend |
 
-### Monolith Coupling Progress (`02176e3c` → `v0.10.0`)
+### Monolith Coupling Progress (`02176e3c` → `v1.0.0`)
 - **Dynamically exported internal symbols (`nm -D xstans/xstans`):** `1,418` (`_X_EXPORT`) → **`0`**.
 - **Mutable global dispatch tables (`ProcVector` / `SwappedProcVector`):** `77` → **`0`** (`CoreProcVector[128]` and `InitialVector[3]` live in `.data.rel.ro`; GLX dispatch uses immutable direct-only C17 opcode switches).
 - **Non-bridge raw `screenInfo` global references (C/H):** `312` (fork baseline) → `99` (Wave 2D) → **`0`** (strictly quarantined to `dix/globals.c`, `include/scrnintstr.h`, and `xstans/core/xstans_server.c`, enforced by CI).

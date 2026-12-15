@@ -2,8 +2,8 @@
 
 **xstans** *(from Latin `exstans` — "to stand out")* is a modular, Linux-first display server hard-forked from [X11Libre/xserver](https://github.com/X11Libre/xserver) (commit `02176e3c`, tagged `fork-point/xlibre-2026-12`).
 
-> **Status: `v0.10.0` shipped — Deep De-Monolithization complete (`xstans/` owns `bin/xstans`, DRM/KMS, EGL, platform/logind & input; Direct-Only GLX/GLXVND; zero raw `screenInfo` coupling; `hw/xfree86/` quarantined & shrunk `−36.2%` while preserving VGA support).**  
-> `xstans` coexists side-by-side with `xlibre-xserver` (`0` file collisions) in [tulsipkgs](https://github.com/lukskrp/tulsipkgs) and [TulsiOS](https://github.com/lukskrp/TulsiOS) via `tulsi.display.server = "xstans"`.
+> **Status: `v1.0.0` Production Release — Default display server (`-compositor native -cap-mode enforce`) for [TulsiOS 1.0](https://github.com/lukskrp/TulsiOS).**  
+> All Phases 0–11 complete (`31/31` dual-backend tests PASS, `0` dynamic symbol exports, `0` raw non-bridge `screenInfo` refs, production fail-closed `XSTANS-LOCK` v1.0 lockers for Ocimum & SonicDE, NVIDIA `modesetting` + `nvidia-gbm` + PRIME standardization, and zero-collision `tulsi.display.server = "xlibre"` fallback).
 
 ---
 
@@ -18,7 +18,7 @@ Modern Linux graphics is caught between two structural extremes:
 
 ---
 
-## Architectural Highlights (`v0.10.0` Shipped)
+## Architectural Highlights (`v1.0.0` Production Release)
 
 1. **Full Git History, Deep De-Monolithization:** Preserves upstream git history (`fork-point/xlibre-2026-12`) while eliminating `1,418 → 0` dynamically exported internal symbols, `77 → 0` mutable `ProcVector` tables, `11 → 0` loadable DDX `.so` modules, `312 → 0` non-bridge `screenInfo` global refs, and `>41%` C/H lines (direct-only GLX/GLXVND, zero `Xnamespace`/`DBE`/Indirect-GLX, `xstans/` directly owning `bin/xstans` + KMS/EGL/platform/input).
 2. **Linux-Only Hardware Stack:** Built-in DRM/KMS `modesetting` + `glamor_egl`, built-in native `libinput`, `libdisplay-info` EDID/DisplayID/HDR/VRR parsing, Atomic KMS + VRR `auto`, explicit-sync pageflip state machine, RGBA16F HDR/WCG color pipeline, and `XSTANS-DISPLAY` v1.0 (`1/120` fractional scaling + HDR metadata).
@@ -40,7 +40,8 @@ Modern Linux graphics is caught between two structural extremes:
 - [`docs/UPSTREAM_SONIC_WIN_POLICY_MODE.md`](docs/UPSTREAM_SONIC_WIN_POLICY_MODE.md) — Standalone zero-dependency upstream hand-off patch and integration guide for `Sonic-DE/sonic-win`.
 - [`docs/UPSTREAM_QT6_XSTANS_SCALING.md`](docs/UPSTREAM_QT6_XSTANS_SCALING.md) — Standalone zero-rebuild Qt 6 `QGenericPlugin` (`xstans-qt6-scale`) guide for live per-monitor fractional scaling via `XSTANS-DISPLAY`.
 - [`docs/BENCHMARKS_V05.md`](docs/BENCHMARKS_V05.md) — Measured `v0.5.0` head-to-head benchmarks against `xlibre-xserver` and TulsiOS KVM VM results.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Completed Phases 0–10 (`v0.10.0`) and the Phase 11 path to `v1.0.0`.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Completed Phases 0–11 (`v1.0.0` Production Release).
+- [`docs/BENCHMARKS_V10.md`](docs/BENCHMARKS_V10.md) — `xstans v1.0.0` head-to-head benchmarks, dual-backend CI matrix, and TulsiOS 1.0 verification.
 - [`docs/XLIBRE_ANALYSIS.md`](docs/XLIBRE_ANALYSIS.md) & [`docs/PRUNING_AUDIT.md`](docs/PRUNING_AUDIT.md) — Fork-point audit and Phase 1 pruning manifest.
 
 ---

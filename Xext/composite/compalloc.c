@@ -50,6 +50,10 @@
 #include "Xext/damage/damageext_priv.h"
 
 #include "compint.h"
+#include "xstans/output.h"
+#include "xstans/scene.h"
+#include "xstans/server.h"
+#include "xstans/surface_proto.h"
 #include "compositeext_intern.h"
 
 static Bool
@@ -79,12 +83,64 @@ compMarkAncestors(WindowPtr pWin)
 }
 
 static void
+comp_notify_xstans_native_damage(WindowPtr pWin, RegionPtr pRegion)
+{
+    xstans_server_t *srv = xstans_server_default();
+    if (!srv || xstans_server_compositor_mode(srv) != XSTANS_COMPOSITOR_MODE_NATIVE)
+        return;
+
+    xstans_scene_t *scene = xstans_server_scene(srv);
+    if (!scene || !pWin)
+        return;
+
+    xstans_rect_t rect = {
+        .x = pWin->drawable.x,
+        .y = pWin->drawable.y,
+        .width = pWin->drawable.width,
+        .height = pWin->drawable.height,
+    };
+    if (pRegion && RegionNotEmpty(pRegion)) {
+        BoxPtr ext = RegionExtents(pRegion);
+        if (ext && ext->x2 > ext->x1 && ext->y2 > ext->y1) {
+            rect.x = ext->x1;
+            rect.y = ext->y1;
+            rect.width = (uint32_t) (ext->x2 - ext->x1);
+            rect.height = (uint32_t) (ext->y2 - ext->y1);
+        }
+    }
+    if (rect.width == 0u || rect.height == 0u)
+        return;
+
+    size_t nout = xstans_server_output_count(srv);
+    if (nout == 0)
+        return;
+    if (nout > XSTANS_MAX_OUTPUTS)
+        nout = XSTANS_MAX_OUTPUTS;
+
+    xstans_output_t outs[XSTANS_MAX_OUTPUTS];
+    size_t filled = 0;
+    for (size_t i = 0; i < nout; i++) {
+        xstans_output_t *o = xstans_server_output_at(srv, i);
+        if (o)
+            outs[filled++] = *o;
+    }
+    if (filled > 0)
+        xstans_scene_add_damage(scene, outs, filled, rect);
+}
+
+static void
 compReportDamage(DamagePtr pDamage, RegionPtr pRegion, void *closure)
 {
     WindowPtr pWin = (WindowPtr) closure;
     ScreenPtr pScreen = pWin->drawable.pScreen;
     CompScreenPtr cs = GetCompScreen(pScreen);
     CompWindowPtr cw = GetCompWindow(pWin);
+
+    if (cw && cw->update == CompositeRedirectManual) {
+        comp_notify_xstans_native_damage(pWin, pRegion);
+        DamageEmpty(pDamage);
+        return;
+    }
 
     if (!cs->pendingScreenUpdate) {
         QueueWorkProc(compScreenUpdate, serverClient, pScreen);
@@ -219,14 +275,19 @@ compRedirectWindow(ClientPtr pClient, WindowPtr pWin, int update)
     }
 
     if (ccw->update == CompositeRedirectManual) {
+        bool native_comp =
+            (xstans_server_compositor_mode(xstans_server_default()) ==
+             XSTANS_COMPOSITOR_MODE_NATIVE);
         if (!anyMarked) {
             anyMarked = compMarkWindows(pWin, &pLayerWin);
         }
-        if (cw->damageRegistered) {
+        if (!native_comp && cw->damageRegistered) {
             DamageUnregister(cw->damage);
             cw->damageRegistered = false;
         }
         cw->update = CompositeRedirectManual;
+        if (native_comp && cw->damage)
+            DamageSetReportAfterOp(cw->damage, TRUE);
     }
     else if (cw->update == CompositeRedirectAutomatic && !cw->damageRegistered) {
         if (!anyMarked) {
@@ -702,9 +763,17 @@ bool compAllocPixmap(WindowPtr pWin)
     cw->oldx = COMP_ORIGIN_INVALID;
     cw->oldy = COMP_ORIGIN_INVALID;
     cw->damageRegistered = false;
-    if (cw->update == CompositeRedirectAutomatic) {
-        DamageRegister(&pWin->drawable, cw->damage);
-        cw->damageRegistered = true;
+    {
+        bool native_comp =
+            (xstans_server_compositor_mode(xstans_server_default()) ==
+             XSTANS_COMPOSITOR_MODE_NATIVE);
+        if (cw->update == CompositeRedirectAutomatic ||
+            (cw->update == CompositeRedirectManual && native_comp)) {
+            DamageRegister(&pWin->drawable, cw->damage);
+            cw->damageRegistered = true;
+            if (cw->update == CompositeRedirectManual)
+                DamageSetReportAfterOp(cw->damage, TRUE);
+        }
     }
     status = TRUE;
 

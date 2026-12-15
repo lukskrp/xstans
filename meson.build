@@ -4,7 +4,7 @@ project('xstans', 'c',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '0.10.0-dev',
+        version: '0.10.0',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-14'

@@ -23,6 +23,7 @@
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -191,11 +192,11 @@ ProcRenderQueryPictFormats(ClientPtr client)
 
     /* that's the user-visible number of roots instead of number of actual
        screens present in the server (eg. for Xinerama or NEXUS). */
-    int numScreens = screenInfo.numRoots;
+    int numScreens = (int) xstans_server_num_roots(xstans_server_default());
 
     ndepth = nformat = nvisual = 0;
     for (unsigned int walkScreenIdx = 0; walkScreenIdx < numScreens; walkScreenIdx++) {
-        ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx];
+        ScreenPtr walkScreen = xstans_server_get_screen(xstans_server_default(), walkScreenIdx);
         for (d = 0; d < walkScreen->numDepths; d++) {
             pDepth = walkScreen->allowedDepths + d;
             ++ndepth;
@@ -228,7 +229,7 @@ ProcRenderQueryPictFormats(ClientPtr client)
         return BadAlloc;
 
     for (unsigned int walkScreenIdx = 0; walkScreenIdx < numScreens; walkScreenIdx++) {
-        ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx];
+        ScreenPtr walkScreen = xstans_server_get_screen(xstans_server_default(), walkScreenIdx);
         PictureScreenPtr ps = GetPictureScreenIfSet(walkScreen);
         if (ps) {
             size_t idx;
@@ -270,7 +271,7 @@ ProcRenderQueryPictFormats(ClientPtr client)
 
     pictScreen = (xPictScreen *) pictForm;
     for (unsigned int walkScreenIdx = 0; walkScreenIdx < numScreens; walkScreenIdx++) {
-        ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx];
+        ScreenPtr walkScreen = xstans_server_get_screen(xstans_server_default(), walkScreenIdx);
         pictDepth = (xPictDepth *) (pictScreen + 1);
         pictScreen->nDepth = 0; /* counting in here */
         for (d = 0; d < walkScreen->numDepths; d++) {
@@ -315,7 +316,7 @@ ProcRenderQueryPictFormats(ClientPtr client)
     pictSubpixel = (CARD32 *) pictScreen;
 
     for (unsigned int walkScreenIdx = 0; walkScreenIdx < numSubpixel; walkScreenIdx++) {
-        ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx];
+        ScreenPtr walkScreen = xstans_server_get_screen(xstans_server_default(), walkScreenIdx);
         PictureScreenPtr ps = GetPictureScreenIfSet(walkScreen);
         if (ps)
             *pictSubpixel = ps->subpixel;
@@ -1226,7 +1227,7 @@ RenderSetBit(unsigned char *line, int x, int bit)
 {
     unsigned char mask;
 
-    if (screenInfo.bitmapBitOrder == LSBFirst)
+    if (xstans_server_bitmap_bit_order(xstans_server_default()) == LSBFirst)
         mask = (1 << (x & 7));
     else
         mask = (0x80 >> (x & 7));

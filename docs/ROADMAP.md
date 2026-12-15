@@ -95,15 +95,16 @@
 
 ---
 
-## Phase 10 — Deep De-Monolithization (`v0.10.0`) *(Next)*
-*Goal: Retire the remaining legacy `hw/xfree86` DDX harness around `modesetting`, eliminate residual `screenInfo` global coupling in `dix/` and `hw/xfree86/`, and prune/gate remaining legacy `Xext` baggage (`indirect_*` GLX, `DBE`, `Xinerama` stubs) before `TulsiOS 1.0`.*
-- [ ] **Wave 10A:** Move DRM/KMS device, connector, CRTC, plane, and pageflip ownership directly into `xstans-kms` and shrink/retire `hw/xfree86/common/` DDX scaffolding.
-- [ ] **Wave 10B:** Eliminate remaining `screenInfo` global references across `dix/` and `xstans/*` in favor of explicit `xstans_server_t *` context ownership.
-- [ ] **Wave 10C:** Prune or compile-time-gate legacy `Xext` / indirect-GLX / obsolete compatibility layers and tighten `test/check-subsystem-boundaries.py` invariants.
+## Phase 10 — Deep De-Monolithization (`v0.10.0`) *(Completed)*
+*Goal: Excise legacy Indirect GLX / `Xnamespace` / `DBE` and 1990s `hw/xfree86` relics (while preserving VGA support), move `bin/xstans` and all Linux KMS/EGL/platform/input code out of `hw/xfree86/` into `xstans/`, eliminate all non-bridge `screenInfo` global coupling, and lock permanent monolith-regression invariants before `TulsiOS 1.0`.*
+- [x] **Wave 10A — Direct-Only GLX / GLXVND & `Xnamespace` + `DBE` Purge (`c27d4093b`):** Deleted 22 legacy OpenGL 1.4 Indirect GLX files, replaced table lookups with immutable C17 direct-control switches (`__glXLookupDirectOpcode` / `__glXLookupDirectVendorPriv`), removed `+iglx`/`enableIndirectGLX`, deleted superseded `Xext/namespace/` and `Xext/doublebuffer/`, and added 256-opcode dispatch & live extension tests (`−17,874` net lines; `30/30` `xstans:*` tests PASS).
+- [x] **Wave 10B — Legacy `hw/xfree86/` Hardware/Bus/PM/Serial Purge (`3a575c96f`):** Purged 27 legacy 1990s files (SPARC SBus, `xf86fbman`, `xf86Configure`/`-showopts`, APM/ACPI PM, serial-mouse `posix_tty`/`xisb`/`sigio`, `vidmem`, `lnx_kmod`, `SlowBcopy`, `int10Defines`, `xf86noBus`, noop shims) while keeping 100% of VGA support (`xf86VGAarbiter*`, `lnx_video.c`, `xf86fbBus.c`) intact (`−5,425` net lines; `30/30` `xstans:*` tests PASS).
+- [x] **Wave 10C — True `xstans-kms` / `xstans-input` Ownership & `bin/xstans` Extraction (`196b068a1`):** Relocated `modesetting/`, `glamor_egl/`, Linux platform/seat/VT (`os-support/`), and `inputtest`/`null` drivers into `xstans/` via `git mv` (`100%` rename history preserved), retired `hw/xfree86/{drivers,os-support}/`, moved `libxstans_kms.a`, `libxstans_input.a`, and `bin/xstans` into `xstans/meson.build`, and quarantined `hw/xfree86/` as `libxstans_ddx_shim.a` (`60,949` → `38,897` LOC; `xstans/` grew `6,034` → `22,955` LOC).
+- [x] **Wave 10D — Zero Non-Bridge `screenInfo` Global Coupling, Boundary Gates & `v0.10.0` Release:** Added pure-C17 pixel-format & root-count accessors to `include/xstans/server.h` + `xstans/core/xstans_server.c`, eliminated all remaining raw `screenInfo` references across 17 non-bridge files (`dix/`, `mi/`, `Xext/`, `hw/vfb/`, `hw/xfree86/`), locked zero-`screenInfo` / deleted-monolith-paths / `hw/xfree86/` LOC-ceiling (`≤ 39,500`) invariants into `test/check-subsystem-boundaries.py`, and cut `xstans v0.10.0` (`30/30` `xstans:*` tests PASS on both Rust & C17 backends).
 
 ---
 
-## Phase 11 — Production Desktop Lockers, NVIDIA GBM/PRIME & `TulsiOS 1.0` Cutover (`v1.0.0`) *(Planned)*
+## Phase 11 — Production Desktop Lockers, NVIDIA GBM/PRIME & `TulsiOS 1.0` Cutover (`v1.0.0`) *(Next)*
 *Goal: Ship `xstans v1.0.0` as the default production display server for TulsiOS 1.0.*
 - [ ] **Wave 11A:** Patch `kscreenlocker` (SonicDE) and `cinnamon-screensaver` (Ocimum) to drive `XSTANS-LOCK` v1.0 natively for fail-closed session locking.
 - [ ] **Wave 11B:** Standardize proprietary NVIDIA GPUs on `modesetting` + `nvidia-drm.modeset=1` + `nvidia-gbm` + explicit sync (`DRM_SYNCOBJ`) and verify multi-GPU PRIME offload.

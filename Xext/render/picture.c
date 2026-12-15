@@ -23,6 +23,7 @@
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 
@@ -450,8 +451,9 @@ PictureInitIndexedFormats(ScreenPtr pScreen)
 Bool
 PictureFinishInit(void)
 {
-    for (unsigned int walkScreenIdx = 0; walkScreenIdx < screenInfo.numScreens; walkScreenIdx++) {
-        ScreenPtr walkScreen = screenInfo.screens[walkScreenIdx];
+    size_t n_screens = xstans_server_num_outputs(xstans_server_default());
+    for (size_t walkScreenIdx = 0; walkScreenIdx < n_screens; walkScreenIdx++) {
+        ScreenPtr walkScreen = xstans_server_get_screen(xstans_server_default(), walkScreenIdx);
         if (!PictureInitIndexedFormats(walkScreen))
             return FALSE;
         (void) AnimCurInit(walkScreen);

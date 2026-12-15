@@ -1603,18 +1603,21 @@ InitOutput(int argc, char **argv)
         if (vfbPixmapDepths[i]) {
             if (NumFormats >= MAXFORMATS)
                 FatalError("MAXFORMATS is too small for this server\n");
-            screenInfo.formats[NumFormats].depth = i;
-            screenInfo.formats[NumFormats].bitsPerPixel = vfbBitsPerPixel(i);
-            screenInfo.formats[NumFormats].scanlinePad = BITMAP_SCANLINE_PAD;
+            xstans_server_set_pixmap_format(xstans_server_default(),
+                                            (size_t) NumFormats,
+                                            (uint8_t) i,
+                                            (uint8_t) vfbBitsPerPixel(i),
+                                            BITMAP_SCANLINE_PAD);
             NumFormats++;
         }
     }
 
-    screenInfo.imageByteOrder = IMAGE_BYTE_ORDER;
-    screenInfo.bitmapScanlineUnit = BITMAP_SCANLINE_UNIT;
-    screenInfo.bitmapScanlinePad = BITMAP_SCANLINE_PAD;
-    screenInfo.bitmapBitOrder = BITMAP_BIT_ORDER;
-    screenInfo.numPixmapFormats = NumFormats;
+    xstans_server_set_byte_order(xstans_server_default(),
+                                 IMAGE_BYTE_ORDER,
+                                 BITMAP_SCANLINE_UNIT,
+                                 BITMAP_SCANLINE_PAD,
+                                 BITMAP_BIT_ORDER);
+    xstans_server_set_num_pixmap_formats(xstans_server_default(), (size_t) NumFormats);
 
     /* initialize screens */
 

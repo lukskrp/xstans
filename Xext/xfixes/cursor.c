@@ -43,6 +43,7 @@
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 
@@ -279,7 +280,7 @@ GetBit(unsigned char *line, int x)
 {
     unsigned char mask;
 
-    if (screenInfo.bitmapBitOrder == LSBFirst)
+    if (xstans_server_bitmap_bit_order(xstans_server_default()) == LSBFirst)
         mask = (1 << (x & 7));
     else
         mask = (0x80 >> (x & 7));

@@ -27,6 +27,7 @@
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 
@@ -239,7 +240,7 @@ RRExtensionInit(void)
 
     if (!dixRegisterPrivateKey(&RRClientPrivateKeyRec, PRIVATE_CLIENT,
                                sizeof(RRClientRec) +
-                               screenInfo.numScreens * sizeof(RRTimesRec)))
+                               xstans_server_num_outputs(xstans_server_default()) * sizeof(RRTimesRec)))
         return;
     if (!AddCallback(&ClientStateCallback, RRClientCallback, 0))
         return;

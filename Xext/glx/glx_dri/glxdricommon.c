@@ -24,6 +24,7 @@
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <ctype.h>
 #include <stdint.h>
@@ -118,10 +119,14 @@ render_type_is_pbuffer_only(unsigned renderType)
 static int
 server_has_depth(int depth)
 {
-    int i;
-    for (i = 0; i < screenInfo.numPixmapFormats; i++)
-        if (screenInfo.formats[i].depth == depth)
+    const xstans_server_t *srv = xstans_server_default();
+    size_t nfmt = xstans_server_num_pixmap_formats(srv);
+    for (size_t i = 0; i < nfmt; i++) {
+        uint8_t fmt_depth = 0;
+        if (xstans_server_get_pixmap_format(srv, i, &fmt_depth, NULL, NULL) &&
+            (int) fmt_depth == depth)
             return 1;
+    }
     return 0;
 }
 

@@ -30,6 +30,7 @@
  * authorization from the copyright holder(s) and author(s).
  */
 #include <xorg-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -525,13 +526,17 @@ InitOutput(int argc, char **argv)
      * Use the previously collected parts to setup screenInfo
      */
 
-    screenInfo.imageByteOrder = xf86Screens[0]->imageByteOrder;
-    screenInfo.bitmapScanlinePad = xf86Screens[0]->bitmapScanlinePad;
-    screenInfo.bitmapScanlineUnit = xf86Screens[0]->bitmapScanlineUnit;
-    screenInfo.bitmapBitOrder = xf86Screens[0]->bitmapBitOrder;
-    screenInfo.numPixmapFormats = numFormats;
+    xstans_server_set_byte_order(xstans_server_default(),
+                                 xf86Screens[0]->imageByteOrder,
+                                 xf86Screens[0]->bitmapScanlineUnit,
+                                 xf86Screens[0]->bitmapScanlinePad,
+                                 xf86Screens[0]->bitmapBitOrder);
+    xstans_server_set_num_pixmap_formats(xstans_server_default(), (size_t) numFormats);
     for (i = 0; i < numFormats; i++)
-        screenInfo.formats[i] = formats[i];
+        xstans_server_set_pixmap_format(xstans_server_default(), (size_t) i,
+                                        formats[i].depth,
+                                        formats[i].bitsPerPixel,
+                                        formats[i].scanlinePad);
 
     /* Make sure the server's VT is active */
 

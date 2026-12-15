@@ -22,6 +22,7 @@ SOFTWARE.
 ******************************************************************/
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -296,9 +297,9 @@ doOpenFont(ClientPtr client, struct open_font_closure *c)
      * Decide at runtime what FontFormat to use.
      */
     Mask FontFormat =
-        ((screenInfo.imageByteOrder == LSBFirst) ?
+        ((xstans_server_image_byte_order(xstans_server_default()) == LSBFirst) ?
          BitmapFormatByteOrderLSB : BitmapFormatByteOrderMSB) |
-        ((screenInfo.bitmapBitOrder == LSBFirst) ?
+        ((xstans_server_bitmap_bit_order(xstans_server_default()) == LSBFirst) ?
          BitmapFormatBitOrderLSB : BitmapFormatBitOrderMSB) |
         BitmapFormatImageRectMin |
         BitmapFormatScanlinePad32 |

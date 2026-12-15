@@ -61,7 +61,7 @@ void dixInitConnectionBlock(void)
 
     {
         int n_outputs = (int)xstans_server_num_outputs(xstans_server_default());
-        screenInfo.numRoots = n_outputs;
+        xstans_server_set_num_roots(xstans_server_default(), (size_t) n_outputs);
         rpcbuf = dixBuildConnectionBlock(n_outputs);
     }
 
@@ -147,16 +147,16 @@ x_rpcbuf_t dixBuildConnectionBlock(int maxscreens)
         /*
          * per-server image and bitmap parameters are defined in Xmd.h
          */
-        .imageByteOrder = screenInfo.imageByteOrder,
+        .imageByteOrder = xstans_server_image_byte_order(xstans_server_default()),
 
-        .bitmapScanlineUnit = screenInfo.bitmapScanlineUnit,
-        .bitmapScanlinePad = screenInfo.bitmapScanlinePad,
+        .bitmapScanlineUnit = xstans_server_bitmap_scanline_unit(xstans_server_default()),
+        .bitmapScanlinePad = xstans_server_bitmap_scanline_pad(xstans_server_default()),
 
-        .bitmapBitOrder = screenInfo.bitmapBitOrder,
+        .bitmapBitOrder = xstans_server_bitmap_bit_order(xstans_server_default()),
         .motionBufferSize = NumMotionEvents(),
         .numRoots = maxscreens,
         .nbytesVendor = strlen(VendorString),
-        .numFormats = screenInfo.numPixmapFormats,
+        .numFormats = (CARD8) xstans_server_num_pixmap_formats(xstans_server_default()),
         .maxRequestSize = MAX_REQUEST_SIZE,
     };
     QueryMinMaxKeyCodes(&setup.minKeyCode, &setup.maxKeyCode);
@@ -164,8 +164,12 @@ x_rpcbuf_t dixBuildConnectionBlock(int maxscreens)
 
     x_rpcbuf_write_string_pad(&rpcbuf, VendorString);
 
-    for (int i = 0; i < screenInfo.numPixmapFormats; i++) {
-        x_rpcbuf_write_xPixmapFormat(&rpcbuf, &(screenInfo.formats[i]));
+    size_t n_formats = xstans_server_num_pixmap_formats(xstans_server_default());
+    for (size_t i = 0; i < n_formats; i++) {
+        PixmapFormatRec fmt = { 0 };
+        xstans_server_get_pixmap_format(xstans_server_default(), i,
+                                        &fmt.depth, &fmt.bitsPerPixel, &fmt.scanlinePad);
+        x_rpcbuf_write_xPixmapFormat(&rpcbuf, &fmt);
     }
 
     DIX_FOR_N_SCREENS(0, maxscreens, {

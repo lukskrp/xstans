@@ -2067,13 +2067,13 @@ ProcPutImage(ClientPtr client)
 
     if (stuff->format == XYBitmap) {
         if ((stuff->depth != 1) ||
-            (stuff->leftPad >= (unsigned int) screenInfo.bitmapScanlinePad))
+            (stuff->leftPad >= (unsigned int) xstans_server_bitmap_scanline_pad(xstans_server_default())))
             return BadMatch;
         length = BitmapBytePad(stuff->width + stuff->leftPad);
     }
     else if (stuff->format == XYPixmap) {
         if ((pDraw->depth != stuff->depth) ||
-            (stuff->leftPad >= (unsigned int) screenInfo.bitmapScanlinePad))
+            (stuff->leftPad >= (unsigned int) xstans_server_bitmap_scanline_pad(xstans_server_default())))
             return BadMatch;
         length = BitmapBytePad(stuff->width + stuff->leftPad);
         length *= stuff->depth;
@@ -3979,10 +3979,14 @@ static int init_screen(ScreenPtr pScreen, int i, Bool gpu)
      * Anyway, this must be called after InitOutput and before the
      * screen init routine is called.
      */
-    for (int format = 0; format < screenInfo.numPixmapFormats; format++) {
-        depth = screenInfo.formats[format].depth;
-        bitsPerPixel = screenInfo.formats[format].bitsPerPixel;
-        scanlinepad = screenInfo.formats[format].scanlinePad;
+    size_t n_formats = xstans_server_num_pixmap_formats(xstans_server_default());
+    for (size_t format = 0; format < n_formats; format++) {
+        uint8_t f_depth = 0, f_bpp = 0, f_pad = 0;
+        xstans_server_get_pixmap_format(xstans_server_default(), format,
+                                        &f_depth, &f_bpp, &f_pad);
+        depth = f_depth;
+        bitsPerPixel = f_bpp;
+        scanlinepad = f_pad;
         j = indexForBitsPerPixel[bitsPerPixel];
         k = indexForScanlinePad[scanlinepad];
         PixmapWidthPaddingInfo[depth].padPixelsLog2 = answer[j][k];

@@ -27,6 +27,7 @@
  * MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.
  */
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include "vndserver_priv.h"
 
@@ -144,7 +145,7 @@ GlxGetClientData(ClientPtr client)
     GlxClientPriv *cl = xglvGetClientPrivate(client);
     if (cl == NULL) {
         cl = calloc(1, sizeof(GlxClientPriv)
-                + screenInfo.numScreens * sizeof(GlxServerVendor *));
+                + xstans_server_num_outputs(xstans_server_default()) * sizeof(GlxServerVendor *));
         if (cl != NULL) {
             cl->vendors = (GlxServerVendor **) (cl + 1);
             DIX_FOR_EACH_SCREEN({

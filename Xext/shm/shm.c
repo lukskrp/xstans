@@ -29,6 +29,7 @@ in this Software without prior written authorization from The Open Group.
 #define SHM
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 #include <sys/types.h>
@@ -541,7 +542,7 @@ ShmPutImage(ClientPtr client, xShmPutImageReq *stuff)
 
     if ((((stuff->format == ZPixmap) && (stuff->srcX == 0)) ||
          ((stuff->format != ZPixmap) &&
-          (stuff->srcX < screenInfo.bitmapScanlinePad) &&
+          (stuff->srcX < xstans_server_bitmap_scanline_pad(xstans_server_default())) &&
           ((stuff->format == XYBitmap) ||
            ((stuff->srcY == 0) &&
             (stuff->srcHeight == stuff->totalHeight))))) &&

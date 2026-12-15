@@ -156,6 +156,134 @@ xstans_server_reset_gpu_screens(xstans_server_t *srv)
     srv->legacy_screens->numGPUScreens = 0;
 }
 
+size_t
+xstans_server_num_roots(const xstans_server_t *srv)
+{
+    if (!srv || !srv->legacy_screens || srv->legacy_screens->numRoots < 0)
+        return 0;
+    return (size_t) srv->legacy_screens->numRoots;
+}
+
+void
+xstans_server_set_num_roots(xstans_server_t *srv, size_t count)
+{
+    if (!srv || !srv->legacy_screens)
+        return;
+    srv->legacy_screens->numRoots = (int) count;
+}
+
+int
+xstans_server_image_byte_order(const xstans_server_t *srv)
+{
+    if (!srv || !srv->legacy_screens)
+        return 0;
+    return srv->legacy_screens->imageByteOrder;
+}
+
+int
+xstans_server_bitmap_bit_order(const xstans_server_t *srv)
+{
+    if (!srv || !srv->legacy_screens)
+        return 0;
+    return srv->legacy_screens->bitmapBitOrder;
+}
+
+int
+xstans_server_bitmap_scanline_unit(const xstans_server_t *srv)
+{
+    if (!srv || !srv->legacy_screens)
+        return 0;
+    return srv->legacy_screens->bitmapScanlineUnit;
+}
+
+int
+xstans_server_bitmap_scanline_pad(const xstans_server_t *srv)
+{
+    if (!srv || !srv->legacy_screens)
+        return 0;
+    return srv->legacy_screens->bitmapScanlinePad;
+}
+
+void
+xstans_server_set_byte_order(xstans_server_t *srv,
+                             int image_byte_order,
+                             int bitmap_scanline_unit,
+                             int bitmap_scanline_pad,
+                             int bitmap_bit_order)
+{
+    if (!srv || !srv->legacy_screens)
+        return;
+    srv->legacy_screens->imageByteOrder = image_byte_order;
+    srv->legacy_screens->bitmapScanlineUnit = bitmap_scanline_unit;
+    srv->legacy_screens->bitmapScanlinePad = bitmap_scanline_pad;
+    srv->legacy_screens->bitmapBitOrder = bitmap_bit_order;
+}
+
+size_t
+xstans_server_num_pixmap_formats(const xstans_server_t *srv)
+{
+    if (!srv || !srv->legacy_screens || srv->legacy_screens->numPixmapFormats < 0)
+        return 0;
+    return (size_t) srv->legacy_screens->numPixmapFormats;
+}
+
+bool
+xstans_server_get_pixmap_format(const xstans_server_t *srv,
+                                size_t idx,
+                                uint8_t *depth,
+                                uint8_t *bpp,
+                                uint8_t *scanline_pad)
+{
+    if (!srv || !srv->legacy_screens)
+        return false;
+    if (idx >= (size_t) srv->legacy_screens->numPixmapFormats || idx >= MAXFORMATS)
+        return false;
+    const PixmapFormatRec *fmt = &srv->legacy_screens->formats[idx];
+    if (depth)
+        *depth = fmt->depth;
+    if (bpp)
+        *bpp = fmt->bitsPerPixel;
+    if (scanline_pad)
+        *scanline_pad = fmt->scanlinePad;
+    return true;
+}
+
+void
+xstans_server_set_pixmap_format(xstans_server_t *srv,
+                                size_t idx,
+                                uint8_t depth,
+                                uint8_t bpp,
+                                uint8_t scanline_pad)
+{
+    if (!srv || !srv->legacy_screens || idx >= MAXFORMATS)
+        return;
+    srv->legacy_screens->formats[idx].depth = depth;
+    srv->legacy_screens->formats[idx].bitsPerPixel = bpp;
+    srv->legacy_screens->formats[idx].scanlinePad = scanline_pad;
+}
+
+void
+xstans_server_set_num_pixmap_formats(xstans_server_t *srv, size_t count)
+{
+    if (!srv || !srv->legacy_screens)
+        return;
+    if (count > MAXFORMATS)
+        count = MAXFORMATS;
+    srv->legacy_screens->numPixmapFormats = (int) count;
+}
+
+uint8_t
+xstans_server_bpp_for_depth(const xstans_server_t *srv, uint8_t depth)
+{
+    if (!srv || !srv->legacy_screens)
+        return 0;
+    for (int i = 0; i < srv->legacy_screens->numPixmapFormats; i++) {
+        if (srv->legacy_screens->formats[i].depth == depth)
+            return srv->legacy_screens->formats[i].bitsPerPixel;
+    }
+    return 0;
+}
+
 int32_t
 xstans_server_desktop_x(const xstans_server_t *srv)
 {

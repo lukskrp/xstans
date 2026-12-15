@@ -28,6 +28,7 @@
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <X11/X.h>
 #include <X11/Xproto.h>
@@ -395,8 +396,12 @@ miSetPixmapDepths(void)
     int d, f;
 
     /* Add any unlisted depths from the pixmap formats */
-    for (f = 0; f < screenInfo.numPixmapFormats; f++) {
-        d = screenInfo.formats[f].depth;
+    int nfmt = (int) xstans_server_num_pixmap_formats(xstans_server_default());
+    for (f = 0; f < nfmt; f++) {
+        uint8_t fmt_depth = 0;
+        xstans_server_get_pixmap_format(xstans_server_default(), (size_t) f,
+                                        &fmt_depth, NULL, NULL);
+        d = fmt_depth;
         if (!miVisualTypesSet(d)) {
             if (!miSetVisualTypes(d, 0, 0, -1))
                 return FALSE;
@@ -440,9 +445,13 @@ miInitVisuals(VisualPtr * visualp, DepthPtr * depthp, int *nvisualp,
 
     /* none specified, we'll guess from pixmap formats */
     if (!miVisuals) {
-        for (f = 0; f < screenInfo.numPixmapFormats; f++) {
-            int d = screenInfo.formats[f].depth;
-            int b = screenInfo.formats[f].bitsPerPixel;
+        int nfmt2 = (int) xstans_server_num_pixmap_formats(xstans_server_default());
+        for (f = 0; f < nfmt2; f++) {
+            uint8_t fmt_d = 0, fmt_b = 0;
+            xstans_server_get_pixmap_format(xstans_server_default(), (size_t) f,
+                                            &fmt_d, &fmt_b, NULL);
+            int d = fmt_d;
+            int b = fmt_b;
             int vtype = ((sizes & (1 << (b - 1))) ? miGetDefaultVisualMask(d) : 0);
             if (!miSetVisualTypes(d, vtype, bitsPerRGB, -1))
                 return FALSE;

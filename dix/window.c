@@ -593,7 +593,7 @@ MakeRootTile(WindowPtr pWin)
     ValidateGC((DrawablePtr) pWin->background.pixmap, pGC);
 
     const unsigned char *from
-        = (screenInfo.bitmapBitOrder == LSBFirst) ? _back_lsb : _back_msb;
+        = (xstans_server_bitmap_bit_order(xstans_server_default()) == LSBFirst) ? _back_lsb : _back_msb;
     to = back;
 
     size_t len = BitmapBytePad(sizeof(long));
@@ -635,9 +635,8 @@ CreateRootWindow(ScreenPtr pScreen)
     pWin->drawable.type = DRAWABLE_WINDOW;
 
     pWin->drawable.depth = pScreen->rootDepth;
-    for (format = screenInfo.formats;
-         format->depth != pScreen->rootDepth; format++);
-    pWin->drawable.bitsPerPixel = format->bitsPerPixel;
+    (void) format;
+    pWin->drawable.bitsPerPixel = xstans_server_bpp_for_depth(xstans_server_default(), pScreen->rootDepth);
 
     pWin->drawable.serialNumber = NEXT_SERIAL_NUMBER;
 
@@ -881,8 +880,8 @@ dixCreateWindow(Window wid, WindowPtr pParent, int x, int y, unsigned w,
     if (depth == pParent->drawable.depth)
         pWin->drawable.bitsPerPixel = pParent->drawable.bitsPerPixel;
     else {
-        for (format = screenInfo.formats; format->depth != depth; format++);
-        pWin->drawable.bitsPerPixel = format->bitsPerPixel;
+        (void) format;
+        pWin->drawable.bitsPerPixel = xstans_server_bpp_for_depth(xstans_server_default(), depth);
     }
     if (class == InputOnly)
         pWin->drawable.type = (short) UNDRAWABLE_WINDOW;

@@ -38,6 +38,32 @@ void                 xstans_server_set_num_gpu_outputs(xstans_server_t *srv, siz
 void                 xstans_server_reset_screens(xstans_server_t *srv);
 void                 xstans_server_reset_gpu_screens(xstans_server_t *srv);
 
+/* Display-wide root count, byte order, and pixmap format accessors (Wave 10D). */
+size_t               xstans_server_num_roots(const xstans_server_t *srv);
+void                 xstans_server_set_num_roots(xstans_server_t *srv, size_t count);
+int                  xstans_server_image_byte_order(const xstans_server_t *srv);
+int                  xstans_server_bitmap_bit_order(const xstans_server_t *srv);
+int                  xstans_server_bitmap_scanline_unit(const xstans_server_t *srv);
+int                  xstans_server_bitmap_scanline_pad(const xstans_server_t *srv);
+void                 xstans_server_set_byte_order(xstans_server_t *srv,
+                                                  int image_byte_order,
+                                                  int bitmap_scanline_unit,
+                                                  int bitmap_scanline_pad,
+                                                  int bitmap_bit_order);
+size_t               xstans_server_num_pixmap_formats(const xstans_server_t *srv);
+bool                 xstans_server_get_pixmap_format(const xstans_server_t *srv,
+                                                     size_t idx,
+                                                     uint8_t *depth,
+                                                     uint8_t *bpp,
+                                                     uint8_t *scanline_pad);
+void                 xstans_server_set_pixmap_format(xstans_server_t *srv,
+                                                     size_t idx,
+                                                     uint8_t depth,
+                                                     uint8_t bpp,
+                                                     uint8_t scanline_pad);
+void                 xstans_server_set_num_pixmap_formats(xstans_server_t *srv, size_t count);
+uint8_t              xstans_server_bpp_for_depth(const xstans_server_t *srv, uint8_t depth);
+
 /* Virtual desktop bounding box accessors. */
 int32_t              xstans_server_desktop_x(const xstans_server_t *srv);
 int32_t              xstans_server_desktop_y(const xstans_server_t *srv);

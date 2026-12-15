@@ -47,6 +47,7 @@ in this Software without prior written authorization from The Open Group.
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include <stdbool.h>
 #include <X11/X.h>
@@ -536,7 +537,7 @@ miPointerSetScreen(DeviceIntPtr pDev, int screen_no, int x, int y)
     if (!pPointer)
         return;
 
-    pScreen = screenInfo.screens[screen_no];
+    pScreen = xstans_server_get_screen(xstans_server_default(), (size_t) screen_no);
     mieqSwitchScreen(pDev, pScreen, FALSE);
     NewCurrentScreen(pDev, pScreen, x, y);
 

@@ -23,6 +23,7 @@
  */
 
 #include <dix-config.h>
+#include "xstans/server.h"
 
 #include "dix/screenint_priv.h"
 #include "include/mipict.h"
@@ -343,7 +344,7 @@ AllocateGlyph(xGlyphInfo * gi, int fdepth)
     int size;
     int head_size;
 
-    head_size = sizeof(GlyphRec) + screenInfo.numScreens * sizeof(PicturePtr);
+    head_size = sizeof(GlyphRec) + xstans_server_num_outputs(xstans_server_default()) * sizeof(PicturePtr);
     size = (head_size + dixPrivatesSize(PRIVATE_GLYPH));
     GlyphPtr glyph = calloc(1, size);
     if (!glyph)

@@ -63,7 +63,6 @@ extern HWEventQueuePtr checkForInput[2];
 extern Bool party_like_its_1989;
 
 /* needed by libglx and libglamor (server modules) */
-extern Bool enableIndirectGLX;
 
 /* whether font server connections are allowed in the font path */
 extern bool enableFontServerConnections;

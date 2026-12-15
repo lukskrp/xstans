@@ -46,8 +46,6 @@
 #include "unpack.h"
 #include "glxutil.h"
 #include "glxext.h"
-#include "indirect_table.h"
-#include "indirect_util.h"
 #include "glxvndabi.h"
 
 /*
@@ -461,9 +459,8 @@ xorgGlxGetDispatchAddress(CARD8 minorOpcode, CARD32 vendorCode)
         minorOpcode != X_GLXVendorPrivateWithReply)
         return NULL;
 
-    /* we only support some vendor private requests */
-    if (!__glXGetProtocolDecodeFunction(&VendorPriv_dispatch_info, vendorCode,
-                                        FALSE))
+    /* Direct-only GLX vendor-private control dispatch (Phase 10 Wave 10A). */
+    if (!__glXLookupDirectVendorPriv(vendorCode))
         return NULL;
 
     return xorgGlxThunkRequest;
@@ -691,21 +688,59 @@ void *__glGetProcAddress(const char *proc)
     return ret ? ret : (void *) NoopDDA;
 }
 
+__GLXdispatchDirectProcPtr
+__glXLookupDirectOpcode(CARD8 opcode)
+{
+    switch (opcode) {
+    case X_GLXCreateContext:           return __glXDisp_CreateContext;
+    case X_GLXDestroyContext:          return __glXDisp_DestroyContext;
+    case X_GLXMakeCurrent:             return __glXDisp_MakeCurrent;
+    case X_GLXIsDirect:                return __glXDisp_IsDirect;
+    case X_GLXQueryVersion:            return __glXDisp_QueryVersion;
+    case X_GLXWaitGL:                  return __glXDisp_WaitGL;
+    case X_GLXWaitX:                   return __glXDisp_WaitX;
+    case X_GLXSwapBuffers:             return __glXDisp_SwapBuffers;
+    case X_GLXCreateGLXPixmap:         return __glXDisp_CreateGLXPixmap;
+    case X_GLXGetVisualConfigs:        return __glXDisp_GetVisualConfigs;
+    case X_GLXDestroyGLXPixmap:        return __glXDisp_DestroyGLXPixmap;
+    case X_GLXVendorPrivate:           return __glXDisp_VendorPrivate;
+    case X_GLXVendorPrivateWithReply:  return __glXDisp_VendorPrivateWithReply;
+    case X_GLXQueryExtensionsString:   return __glXDisp_QueryExtensionsString;
+    case X_GLXQueryServerString:       return __glXDisp_QueryServerString;
+    case X_GLXClientInfo:              return __glXDisp_ClientInfo;
+    case X_GLXGetFBConfigs:            return __glXDisp_GetFBConfigs;
+    case X_GLXCreatePixmap:            return __glXDisp_CreatePixmap;
+    case X_GLXDestroyPixmap:           return __glXDisp_DestroyPixmap;
+    case X_GLXCreateNewContext:        return __glXDisp_CreateNewContext;
+    case X_GLXQueryContext:            return __glXDisp_QueryContext;
+    case X_GLXMakeContextCurrent:      return __glXDisp_MakeContextCurrent;
+    case X_GLXCreatePbuffer:           return __glXDisp_CreatePbuffer;
+    case X_GLXDestroyPbuffer:          return __glXDisp_DestroyPbuffer;
+    case X_GLXGetDrawableAttributes:   return __glXDisp_GetDrawableAttributes;
+    case X_GLXChangeDrawableAttributes:return __glXDisp_ChangeDrawableAttributes;
+    case X_GLXCreateWindow:            return __glXDisp_CreateWindow;
+    case X_GLXDestroyWindow:           return __glXDisp_DestroyWindow;
+    case X_GLXSetClientInfoARB:        return __glXDisp_SetClientInfoARB;
+    case X_GLXCreateContextAttribsARB: return __glXDisp_CreateContextAttribsARB;
+    case X_GLXSetClientInfo2ARB:       return __glXDisp_SetClientInfo2ARB;
+    default:                           return NULL;
+    }
+}
+
 /*
-** Top level dispatcher; all commands are executed from here down.
+** Top level dispatcher; direct-only GLX control commands (Phase 10 Wave 10A).
+** Legacy indirect OpenGL 1.4 wire rendering opcodes return BadRequest.
 */
 static int
 __glXDispatch(ClientPtr client)
 {
     REQUEST(xGLXSingleReq);
     CARD8 opcode;
-    __GLXdispatchSingleProcPtr proc;
+    __GLXdispatchDirectProcPtr proc;
     __GLXclientState *cl;
-    int retval = BadRequest;
 
     opcode = stuff->glxCode;
     cl = glxGetClient(client);
-
 
     if (!cl->client)
         cl->client = client;
@@ -719,13 +754,9 @@ __glXDispatch(ClientPtr client)
         return Success;
     }
 
-    /*
-     ** Use the opcode to index into the procedure table.
-     */
-    proc = __glXGetProtocolDecodeFunction(&Single_dispatch_info, opcode,
-                                          client->swapped);
-    if (proc != NULL)
-        retval = (*proc) (cl, (GLbyte *) stuff);
+    proc = __glXLookupDirectOpcode(opcode);
+    if (proc == NULL)
+        return BadRequest;
 
-    return retval;
+    return (*proc) (cl, (GLbyte *) stuff);
 }

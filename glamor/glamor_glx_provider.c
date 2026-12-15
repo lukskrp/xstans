@@ -381,9 +381,6 @@ egl_screen_probe(ScreenPtr pScreen)
     glamor_screen_private *glamor_screen;
     __GLXscreen *base;
 
-    if (enableIndirectGLX)
-        return NULL; /* not implemented */
-
     glamor_screen = glamor_get_screen_private(pScreen);
     if (!glamor_screen)
         return NULL;

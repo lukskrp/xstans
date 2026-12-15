@@ -648,7 +648,6 @@ typedef enum {
     FLAG_AUTO_ADD_GPU,
     FLAG_AUTO_BIND_GPU,
     FLAG_MAX_CLIENTS,
-    FLAG_IGLX,
     FLAG_DEBUG,
     FLAG_SINGLE_DRIVER,
     FLAG_FONTSERVER,
@@ -707,8 +706,6 @@ static OptionInfoRec FlagOptions[] = {
      {0}, FALSE},
     {FLAG_MAX_CLIENTS, "MaxClients", OPTV_INTEGER,
      {0}, FALSE },
-    {FLAG_IGLX, "IndirectGLX", OPTV_BOOLEAN,
-     {0}, FALSE},
     {FLAG_DEBUG, "Debug", OPTV_STRING,
      {0}, FALSE},
     {FLAG_SINGLE_DRIVER, "SingleDriver", OPTV_BOOLEAN,
@@ -883,12 +880,6 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
         }
     }
 
-    if (xf86Info.iglxFrom != X_CMDLINE) {
-        if (xf86GetOptValBool(FlagOptions, FLAG_IGLX, &value)) {
-            enableIndirectGLX = value;
-            xf86Info.iglxFrom = X_CONFIG;
-        }
-    }
 #endif
 
     if (xf86FontserverFrom != X_CMDLINE) {

@@ -76,7 +76,6 @@ typedef struct {
     Bool vidModeAllowNonLocal;  /* allow non-local VidMode
                                  * connections */
     Bool pmFlag;
-    MessageType iglxFrom;
     MessageType fontserverFrom;
     XF86_GlxVisuals glxVisuals;
     MessageType glxVisualsFrom;

@@ -266,6 +266,46 @@ xstans_dispatch_table_test(void)
     assert(dixDispatchRequest(&client) == BadRequest);
 }
 
+#ifdef GLXEXT
+/* Extern declarations avoid pulling private GLX headers into dix unit tests. */
+extern void *__glXLookupDirectOpcode(CARD8 opcode);
+extern void *__glXLookupDirectVendorPriv(CARD32 vendorCode);
+#endif
+
+static void
+xstans_glx_direct_only_dispatch_test(void)
+{
+#ifdef GLXEXT
+    /* Legacy Indirect GLX opcodes must resolve to NULL (BadRequest). */
+    assert(__glXLookupDirectOpcode(0) == NULL);
+    assert(__glXLookupDirectOpcode(1) == NULL);   /* X_GLXRender */
+    assert(__glXLookupDirectOpcode(2) == NULL);   /* X_GLXRenderLarge */
+    assert(__glXLookupDirectOpcode(10) == NULL);  /* X_GLXCopyContext */
+    assert(__glXLookupDirectOpcode(12) == NULL);  /* X_GLXUseXFont */
+    for (unsigned op = 36; op <= 255; op++)
+        assert(__glXLookupDirectOpcode((CARD8) op) == NULL);
+
+    /* Direct GLX / GLXVND control opcodes must resolve non-NULL. */
+    static const CARD8 direct_ops[] = {
+        3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18, 19, 20,
+        21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+    };
+    for (size_t i = 0; i < sizeof(direct_ops); i++)
+        assert(__glXLookupDirectOpcode(direct_ops[i]) != NULL);
+
+    /* Direct VendorPrivate control codes resolve non-NULL; indirect codes NULL. */
+    static const CARD32 direct_vops[] = {
+        1024, 1330, 1331, 5154, 65537, 65540, 65541, 65542, 65543, 65544, 65545, 65546,
+    };
+    for (size_t i = 0; i < sizeof(direct_vops) / sizeof(direct_vops[0]); i++)
+        assert(__glXLookupDirectVendorPriv(direct_vops[i]) != NULL);
+
+    assert(__glXLookupDirectVendorPriv(4117) == NULL);   /* BindTexture indirect */
+    assert(__glXLookupDirectVendorPriv(65536) == NULL);  /* SwapIntervalSGI indirect */
+    assert(__glXLookupDirectVendorPriv(99999) == NULL);
+#endif
+}
+
 const testfunc_t*
 misc_test(void)
 {
@@ -275,6 +315,7 @@ misc_test(void)
         dix_request_size_checks,
         bswap_test,
         xstans_dispatch_table_test,
+        xstans_glx_direct_only_dispatch_test,
         NULL,
     };
     return testfuncs;

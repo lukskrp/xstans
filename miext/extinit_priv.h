@@ -17,7 +17,6 @@ void DRI2ExtensionInit(void);
 /* required by: the 470 and 390 nvidia DDX drivers */
 extern Bool noDamageExtension;
 
-extern Bool noDbeExtension;
 extern Bool noDPMSExtension;
 extern Bool noGlxExtension;
 extern Bool noMITShmExtension;
@@ -30,16 +29,13 @@ extern Bool noSELinuxExtension;
 extern Bool noShapeExtension;
 extern Bool noTestExtensions;
 extern Bool noXFixesExtension;
-extern Bool noNamespaceExtension;
 
 
 extern Bool noPseudoramiXExtension;
 
-extern char *namespaceConfigFile;
 
 void CompositeExtensionInit(void);
 void DamageExtensionInit(void);
-void DbeExtensionInit(void);
 void DPMSExtensionInit(void);
 void GEExtensionInit(void);
 void GlxExtensionInit(void);
@@ -66,7 +62,6 @@ void XvMCExtensionInit(void);
 void dri3_extension_init(void);
 void PseudoramiXExtensionInit(void);
 void present_extension_init(void);
-void NamespaceExtensionInit(void);
 void XstansDisplayExtensionInit(void);
 void XstansCapExtensionInit(void);
 void XstansSurfaceExtensionInit(void);

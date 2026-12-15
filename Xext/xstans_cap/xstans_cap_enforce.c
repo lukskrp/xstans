@@ -771,12 +771,6 @@ XstansCapExtensionInit(void)
     if (!broker)
         return;
 
-#ifdef CONFIG_NAMESPACE
-    /* Defer to legacy Xnamespace if explicitly requested via -namespace <conf> */
-    if (!noNamespaceExtension)
-        return;
-#endif
-
     if (xstans_cap_broker_mode(broker) == XSTANS_CAP_MODE_DISABLED)
         return;
 

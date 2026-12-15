@@ -119,9 +119,6 @@ static const ExtensionModule staticExtensions[] = {
 #ifdef XCSECURITY
     {SecurityExtensionInit, "SECURITY", &noSecurityExtension},
 #endif
-#ifdef CONFIG_NAMESPACE
-    {NamespaceExtensionInit, "NAMESPACE", &noNamespaceExtension},
-#endif
     /* must be before Render to layer DisplayCursor correctly */
     {XFixesExtensionInit, "XFIXES", &noXFixesExtension},
     {RenderExtensionInit, "RENDER", &noRenderExtension},
@@ -136,7 +133,6 @@ static const ExtensionModule staticExtensions[] = {
     {ScreenSaverExtensionInit, "MIT-SCREEN-SAVER", &noScreenSaverExtension},
 #endif
 #ifdef DBE
-    {DbeExtensionInit, "DOUBLE-BUFFER", &noDbeExtension},
 #endif
 #ifdef XRECORD
     {RecordExtensionInit, "RECORD", &noTestExtensions},

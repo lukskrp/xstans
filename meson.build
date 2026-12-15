@@ -4,7 +4,7 @@ project('xstans', 'c',
             'c_std=gnu17',
             'warning_level=1',
         ],
-        version: '0.9.0',
+        version: '0.10.0-dev',
         meson_version: '>= 0.61.0',
 )
 release_date = '2026-12-14'
@@ -414,7 +414,6 @@ if build_res
     build_hashtable = true
 endif
 
-build_namespace = get_option('namespace')
 
 build_acpi = false
 if get_option('linux_acpi')
@@ -556,9 +555,6 @@ if build_xserver
     if build_glamor
         subdir('glamor')
     endif
-    if build_namespace
-        subdir('Xext/namespace')
-    endif
 
     # Subsystem 1: xstans-core (C17 context handles, DIX, OS event loop & sockets)
     libxstans_core = static_library(
@@ -583,7 +579,6 @@ if build_xserver
     xstans_compat_x11_parts = [
         libxserver_composite,
         libxserver_damageext,
-        libxserver_dbe,
         libxserver_randr,
         libxserver_render,
         libxserver_present,
@@ -609,9 +604,6 @@ if build_xserver
         libxserver_xstans_input,
         libxserver_xstans_lock,
     ]
-    if build_namespace
-        xstans_compat_x11_parts += libxserver_namespace
-    endif
     if build_glx
         xstans_compat_x11_parts += [libxserver_glx, libglxvnd]
     endif

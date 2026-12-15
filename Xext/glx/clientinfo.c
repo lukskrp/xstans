@@ -25,7 +25,7 @@
 #include "include/misc.h"
 
 #include "glxserver.h"
-#include "indirect_dispatch.h"
+#include "glxext.h"
 #include "unpack.h"
 
 static int

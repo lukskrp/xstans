@@ -138,7 +138,6 @@ __stdcall unsigned long GetTickCount(void);
 
 Bool CoreDump;
 
-Bool enableIndirectGLX = FALSE;
 bool enableFontServerConnections = false;
 
 
@@ -290,16 +289,11 @@ UseMsg(void)
     ErrorF("+fontserverconnections Allow font server connections in the font path\n");
     ErrorF("-fontserverconnections Prohibit font server connections in the font path (default)\n");
     ErrorF("-help                  prints message with these options\n");
-    ErrorF("+iglx                  Allow creating indirect GLX contexts\n");
-    ErrorF("-iglx                  Prohibit creating indirect GLX contexts (default)\n");
     ErrorF("-cap-policy <file>     Load xstans-cap policy file (default /etc/xstans/cap-policy.conf)\n");
     ErrorF("-cap-mode <mode>       Override xstans-cap mode: enforce | permissive | disabled\n");
     ErrorF("-cap-delegate <sock>   Unix socket path for async XSTANS_CAP_ASK delegation\n");
     ErrorF("-compositor <mode>     Compositor ownership mode: external (default) | native\n");
     ErrorF("-I                     ignore all remaining arguments\n");
-#ifdef CONFIG_NAMESPACE
-    ErrorF("-namespace <conf>      Enable NAMESPACE extension with given config file\n");
-#endif /* CONFIG_NAMESPACE */
     LockServerUseMsg();
     ErrorF("-maxclients n          set maximum number of clients (power of two)\n");
     ErrorF("-nolisten string       don't listen on protocol\n");
@@ -553,10 +547,6 @@ ProcessCommandLine(int argc, char *argv[])
             enableFontServerConnections = true;
         else if (strcmp(argv[i], "-fontserverconnections") == 0)
             enableFontServerConnections = false;
-        else if (strcmp(argv[i], "+iglx") == 0)
-            enableIndirectGLX = TRUE;
-        else if (strcmp(argv[i], "-iglx") == 0)
-            enableIndirectGLX = FALSE;
         else if ((skip = XkbProcessArguments(argc, argv, i)) != 0) {
             if (skip > 0)
                 i += skip - 1;
@@ -707,16 +697,6 @@ ProcessCommandLine(int argc, char *argv[])
                 UseMsg();
             }
         }
-#ifdef CONFIG_NAMESPACE
-        else if (strcmp(argv[i], "-namespace") == 0) {
-            if (++i < argc) {
-                namespaceConfigFile = argv[i];
-                noNamespaceExtension = FALSE;
-            }
-            else
-                UseMsg();
-        }
-#endif
         else if (strcmp(argv[i], "-cap-policy") == 0) {
             if (++i < argc) {
                 xstans_server_set_cap_policy_path(xstans_server_default(), argv[i]);

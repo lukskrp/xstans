@@ -1,25 +1,10 @@
 srcs_glx = [
-    'indirect_dispatch.c',
-    'indirect_reqsize.c',
-    'indirect_size_get.c',
-    'indirect_table.c',
     'clientinfo.c',
     'createcontext.c',
     'extension_string.c',
-    'indirect_util.c',
-    'indirect_program.c',
-    'indirect_texture_compression.c',
     'glxcmds.c',
     'glxext.c',
     'glxscreens.c',
-    'render2.c',
-    'renderpix.c',
-    'rensize.c',
-    'single2.c',
-    'singlepix.c',
-    'singlesize.c',
-    'swap_interval.c',
-    'xfont.c',
 ]
 
 if build_glx_dri

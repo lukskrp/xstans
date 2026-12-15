@@ -1122,10 +1122,6 @@ ddxProcessArgument(int argc, char **argv, int i)
         xf86FontserverFrom = X_CMDLINE;
         return 0;
     }
-    if (!strcmp(argv[i], "-iglx") || !strcmp(argv[i], "+iglx")) {
-        xf86Info.iglxFrom = X_CMDLINE;
-        return 0;
-    }
     if (!strcmp(argv[i], "-noautoBindGPU")) {
         xf86AutoBindGPUDisabled = TRUE;
         return 1;

@@ -505,6 +505,22 @@ if build_xorg
              depends: [xstans_screencast],
              suite: 'xstans',
         )
+
+        glx_direct_only_unit = executable('glx-direct-only-unit',
+             'glx-direct-only-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('glx-direct-only',
+             simple_xinit,
+             args: [
+                 glx_direct_only_unit,
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'native',
+             ],
+             suite: 'xstans',
+        )
     endif
 
     python3_prog = find_program('python3')

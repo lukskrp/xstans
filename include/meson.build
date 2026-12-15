@@ -241,16 +241,15 @@ conf_data.set('SCREENSAVER', build_screensaver ? '1' : false)
 conf_data.set('SHAPE', '1')
 conf_data.set('XACE', '1')
 conf_data.set('XCMISC', '1')
-conf_data.set('CONFIG_NAMESPACE', build_namespace ? '1' : false)
 conf_data.set('XFIXES', '1')
 conf_data.set('XINPUT', '1')
 conf_data.set('XRECORD', '1')
 conf_data.set('XSYNC', '1')
 conf_data.set('XTEST', '1')
 # needed by several extensions
-build_registry_resource = (build_res or build_namespace)
+build_registry_resource = build_res
 conf_data.set('X_REGISTRY_RESOURCE', build_registry_resource ? '1' : false)
-build_registry_request = build_namespace
+build_registry_request = false
 conf_data.set('X_REGISTRY_REQUEST', build_registry_request ? '1' : false)
 
 conf_data.set('HAVE_SHA1_IN_' + sha1.to_upper(), '1', description: 'Use @0@ SHA1 functions'.format(sha1))

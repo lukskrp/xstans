@@ -51,9 +51,6 @@
 #include <windowstr.h>
 #include "glxutil.h"
 #include "glxext.h"
-#include "indirect_dispatch.h"
-#include "indirect_table.h"
-#include "indirect_util.h"
 #include "protocol-versions.h"
 #include "glxvndabi.h"
 #include "xace.h"
@@ -313,23 +310,9 @@ DoCreateContext(__GLXclientState * cl, GLXContextID gcId,
      ** Allocate memory for the new context
      */
     if (!isDirect) {
-        /* Only allow creating indirect GLX contexts if allowed by
-         * server command line.  Indirect GLX is of limited use (since
-         * it's only GL 1.4), it's slower than direct contexts, and
-         * it's a massive attack surface for buffer overflow type
-         * errors.
-         */
-        if (!enableIndirectGLX) {
-            client->errorValue = isDirect;
-            return BadValue;
-        }
-
-        /* Without any attributes, the only error that the driver should be
-         * able to generate is BadAlloc.  As result, just drop the error
-         * returned from the driver on the floor.
-         */
-        glxc = pGlxScreen->createContext(pGlxScreen, config, shareglxc,
-                                         0, NULL, &err);
+        /* xstans is direct-only GLX (Phase 10 Wave 10A); reject indirect contexts. */
+        client->errorValue = isDirect;
+        return BadValue;
     }
     else
         glxc = __glXdirectContextCreate(pGlxScreen, config, shareglxc);
@@ -805,82 +788,6 @@ __glXDisp_WaitX(__GLXclientState * cl, GLbyte * pc)
     if (glxc && glxc->drawPriv && glxc->drawPriv->waitX)
         (*glxc->drawPriv->waitX) (glxc->drawPriv);
 
-    return Success;
-}
-
-int
-__glXDisp_CopyContext(__GLXclientState * cl, GLbyte * pc)
-{
-    ClientPtr client = cl->client;
-    xGLXCopyContextReq *req = (xGLXCopyContextReq *) pc;
-    GLXContextID source;
-    GLXContextID dest;
-    GLXContextTag tag;
-    unsigned long mask;
-    __GLXcontext *src, *dst;
-    int error;
-
-    source = req->source;
-    dest = req->dest;
-    tag = req->contextTag;
-    mask = req->mask;
-    if (!validGlxContext(cl->client, source, DixReadAccess, &src, &error))
-        return error;
-    if (!validGlxContext(cl->client, dest, DixWriteAccess, &dst, &error))
-        return error;
-
-    /*
-     ** They must be in the same address space, and same screen.
-     ** NOTE: no support for direct rendering contexts here.
-     */
-    if (src->isDirect || dst->isDirect || (src->pGlxScreen != dst->pGlxScreen)) {
-        client->errorValue = source;
-        return BadMatch;
-    }
-
-    /*
-     ** The destination context must not be current for any client.
-     */
-    if (dst->currentClient) {
-        client->errorValue = dest;
-        return BadAccess;
-    }
-
-    if (tag) {
-        __GLXcontext *tagcx = __glXLookupContextByTag(cl, tag);
-
-        if (!tagcx) {
-            return __glXError(GLXBadContextTag);
-        }
-        if (tagcx != src) {
-            /*
-             ** This would be caused by a faulty implementation of the client
-             ** library.
-             */
-            return BadMatch;
-        }
-        /*
-         ** In this case, glXCopyContext is in both GL and X streams, in terms
-         ** of sequentiality.
-         */
-        if (__glXForceCurrent(cl, tag, &error)) {
-            /*
-             ** Do whatever is needed to make sure that all preceding requests
-             ** in both streams are completed before the copy is executed.
-             */
-            glFinish();
-        }
-        else {
-            return error;
-        }
-    }
-    /*
-     ** Issue copy.  The only reason for failure is a bad mask.
-     */
-    if (!(*dst->copy) (dst, src, mask)) {
-        client->errorValue = mask;
-        return BadValue;
-    }
     return Success;
 }
 
@@ -1912,363 +1819,39 @@ ResetLargeCommandStatus(__GLXcontext *cx)
     cx->largeCmdRequestsTotal = 0;
 }
 
-/*
-** Execute all the drawing commands in a request.
-*/
-int
-__glXDisp_Render(__GLXclientState * cl, GLbyte * pc)
+__GLXdispatchDirectProcPtr
+__glXLookupDirectVendorPriv(CARD32 vendorCode)
 {
-    xGLXRenderReq *req;
-    ClientPtr client = cl->client;
-    int left, cmdlen, error;
-    int commandsDone;
-    CARD16 opcode;
-    __GLXrenderHeader *hdr;
-    __GLXcontext *glxc;
-
-    REQUEST_AT_LEAST_SIZE(xGLXRenderReq);
-
-    req = (xGLXRenderReq *) pc;
-    if (client->swapped) {
-        swaps(&req->length);
-        swapl(&req->contextTag);
-    }
-
-    glxc = __glXForceCurrent(cl, req->contextTag, &error);
-    if (!glxc) {
-        return error;
-    }
-
-    commandsDone = 0;
-    pc += sizeof(xGLXRenderReq);
-    left = (req->length << 2) - sizeof(xGLXRenderReq);
-    while (left > 0) {
-        __GLXrenderSizeData entry;
-        int extra = 0;
-        __GLXdispatchRenderProcPtr proc;
-        int err;
-
-        if (left < sizeof(__GLXrenderHeader))
-            return BadLength;
-
-        /*
-         ** Verify that the header length and the overall length agree.
-         ** Also, each command must be word aligned.
-         */
-        hdr = (__GLXrenderHeader *) pc;
-        if (client->swapped) {
-            swaps(&hdr->length);
-            swaps(&hdr->opcode);
-        }
-        cmdlen = hdr->length;
-        opcode = hdr->opcode;
-
-        if (left < cmdlen)
-            return BadLength;
-
-        /*
-         ** Check for core opcodes and grab entry data.
-         */
-        err = __glXGetProtocolSizeData(&Render_dispatch_info, opcode, &entry);
-        proc = (__GLXdispatchRenderProcPtr)
-            __glXGetProtocolDecodeFunction(&Render_dispatch_info,
-                                           opcode, client->swapped);
-
-        if ((err < 0) || (proc == NULL)) {
-            client->errorValue = commandsDone;
-            return __glXError(GLXBadRenderRequest);
-        }
-
-        if (cmdlen < entry.bytes) {
-            return BadLength;
-        }
-
-        if (entry.varsize) {
-            /* variable size command */
-            extra = (*entry.varsize) (pc + __GLX_RENDER_HDR_SIZE,
-                                      client->swapped,
-                                      left - __GLX_RENDER_HDR_SIZE);
-            if (extra < 0) {
-                return BadLength;
-            }
-        }
-
-        if (cmdlen != safe_pad(safe_add(entry.bytes, extra))) {
-            return BadLength;
-        }
-
-        /*
-         ** Skip over the header and execute the command.  We allow the
-         ** caller to trash the command memory.  This is useful especially
-         ** for things that require double alignment - they can just shift
-         ** the data towards lower memory (trashing the header) by 4 bytes
-         ** and achieve the required alignment.
-         */
-        (*proc) (pc + __GLX_RENDER_HDR_SIZE);
-        pc += cmdlen;
-        left -= cmdlen;
-        commandsDone++;
-    }
-    return Success;
-}
-
-/*
-** Execute a large rendering request (one that spans multiple X requests).
-*/
-int
-__glXDisp_RenderLarge(__GLXclientState * cl, GLbyte * pc)
-{
-    xGLXRenderLargeReq *req;
-    ClientPtr client = cl->client;
-    size_t dataBytes;
-    __GLXrenderLargeHeader *hdr;
-    __GLXcontext *glxc;
-    int error;
-    CARD16 opcode;
-
-    REQUEST_AT_LEAST_SIZE(xGLXRenderLargeReq);
-
-    req = (xGLXRenderLargeReq *) pc;
-    if (client->swapped) {
-        swaps(&req->length);
-        swapl(&req->contextTag);
-        swapl(&req->dataBytes);
-        swaps(&req->requestNumber);
-        swaps(&req->requestTotal);
-    }
-
-    glxc = __glXForceCurrent(cl, req->contextTag, &error);
-    if (!glxc) {
-        return error;
-    }
-    if (safe_pad(req->dataBytes) < 0)
-        return BadLength;
-    dataBytes = req->dataBytes;
-
-    /*
-     ** Check the request length.
-     */
-    if ((req->length << 2) != safe_pad(dataBytes) + sizeof(xGLXRenderLargeReq)) {
-        client->errorValue = req->length;
-        /* Reset in case this isn't 1st request. */
-        ResetLargeCommandStatus(glxc);
-        return BadLength;
-    }
-    pc += sizeof(xGLXRenderLargeReq);
-
-    if (glxc->largeCmdRequestsSoFar == 0) {
-        __GLXrenderSizeData entry;
-        int extra = 0;
-        int left = (req->length << 2) - sizeof(xGLXRenderLargeReq);
-        int cmdlen;
-        int err;
-
-        /*
-         ** This is the first request of a multi request command.
-         ** Make enough space in the buffer, then copy the entire request.
-         */
-        if (req->requestNumber != 1) {
-            client->errorValue = req->requestNumber;
-            return __glXError(GLXBadLargeRequest);
-        }
-
-        if (dataBytes < __GLX_RENDER_LARGE_HDR_SIZE)
-            return BadLength;
-
-        hdr = (__GLXrenderLargeHeader *) pc;
-        if (client->swapped) {
-            swapl(&hdr->length);
-            swapl(&hdr->opcode);
-        }
-        opcode = hdr->opcode;
-        if ((cmdlen = safe_pad(hdr->length)) < 0)
-            return BadLength;
-
-        /*
-         ** Check for core opcodes and grab entry data.
-         */
-        err = __glXGetProtocolSizeData(&Render_dispatch_info, opcode, &entry);
-        if (err < 0) {
-            client->errorValue = opcode;
-            return __glXError(GLXBadLargeRequest);
-        }
-
-        if (entry.varsize) {
-            /*
-             ** If it's a variable-size command (a command whose length must
-             ** be computed from its parameters), all the parameters needed
-             ** will be in the 1st request, so it's okay to do this.
-             **
-             ** The varsize() handlers dereference the fixed-size command
-             ** header at fixed offsets without bounds-checking their reqlen
-             ** argument, so the fixed header (entry.bytes, plus the extra 4
-             ** bytes of the larger RenderLarge header) must actually be
-             ** present in this first request.  Without this check a short
-             ** first request (e.g. dataBytes == __GLX_RENDER_LARGE_HDR_SIZE)
-             ** lets varsize() read past the end of the request buffer.
-             ** The non-large __glXDisp_Render path performs the equivalent
-             ** "cmdlen < entry.bytes" check before calling varsize().
-             */
-            if (left < entry.bytes + 4) {
-                return BadLength;
-            }
-            extra = (*entry.varsize) (pc + __GLX_RENDER_LARGE_HDR_SIZE,
-                                      client->swapped,
-                                      left - __GLX_RENDER_LARGE_HDR_SIZE);
-            if (extra < 0) {
-                return BadLength;
-            }
-        }
-
-        /* the +4 is safe because we know entry.bytes is small */
-        if (cmdlen != safe_pad(safe_add(entry.bytes + 4, extra))) {
-            return BadLength;
-        }
-
-        if (dataBytes > cmdlen)
-            return BadLength;
-
-        /*
-         ** Make enough space in the buffer, then copy the entire request.
-         */
-        if (glxc->largeCmdBufSize < cmdlen) {
-	    GLbyte *newbuf = glxc->largeCmdBuf;
-
-	    if (!(newbuf = realloc(newbuf, cmdlen)))
-		return BadAlloc;
-
-	    glxc->largeCmdBuf = newbuf;
-            glxc->largeCmdBufSize = cmdlen;
-        }
-        memcpy(glxc->largeCmdBuf, pc, dataBytes);
-
-        glxc->largeCmdBytesSoFar = dataBytes;
-        glxc->largeCmdBytesTotal = cmdlen;
-        glxc->largeCmdRequestsSoFar = 1;
-        glxc->largeCmdRequestsTotal = req->requestTotal;
-        return Success;
-
-    }
-    else {
-        /*
-         ** We are receiving subsequent (i.e. not the first) requests of a
-         ** multi request command.
-         */
-        int bytesSoFar; /* including this packet */
-
-        /*
-         ** Check the request number and the total request count.
-         */
-        if (req->requestNumber != glxc->largeCmdRequestsSoFar + 1) {
-            client->errorValue = req->requestNumber;
-            ResetLargeCommandStatus(glxc);
-            return __glXError(GLXBadLargeRequest);
-        }
-        if (req->requestTotal != glxc->largeCmdRequestsTotal) {
-            client->errorValue = req->requestTotal;
-            ResetLargeCommandStatus(glxc);
-            return __glXError(GLXBadLargeRequest);
-        }
-
-        /*
-         ** Check that we didn't get too much data.
-         */
-        if ((bytesSoFar = safe_add(glxc->largeCmdBytesSoFar, dataBytes)) < 0) {
-            client->errorValue = dataBytes;
-            ResetLargeCommandStatus(glxc);
-            return __glXError(GLXBadLargeRequest);
-        }
-
-        if (bytesSoFar > glxc->largeCmdBytesTotal) {
-            client->errorValue = dataBytes;
-            ResetLargeCommandStatus(glxc);
-            return __glXError(GLXBadLargeRequest);
-        }
-
-        memcpy(glxc->largeCmdBuf + glxc->largeCmdBytesSoFar, pc, dataBytes);
-        glxc->largeCmdBytesSoFar += dataBytes;
-        glxc->largeCmdRequestsSoFar++;
-
-        if (req->requestNumber == glxc->largeCmdRequestsTotal) {
-            __GLXdispatchRenderProcPtr proc;
-
-            /*
-             ** This is the last request; it must have enough bytes to complete
-             ** the command.
-             */
-            /* NOTE: the pad macro below is needed because the client library
-             ** pads the total byte count, but not the per-request byte counts.
-             ** The Protocol Encoding says the total byte count should not be
-             ** padded, so a proposal will be made to the ARB to relax the
-             ** padding constraint on the total byte count, thus preserving
-             ** backward compatibility.  Meanwhile, the padding done below
-             ** fixes a bug that did not allow large commands of odd sizes to
-             ** be accepted by the server.
-             */
-            if (safe_pad(glxc->largeCmdBytesSoFar) != glxc->largeCmdBytesTotal) {
-                client->errorValue = dataBytes;
-                ResetLargeCommandStatus(glxc);
-                return __glXError(GLXBadLargeRequest);
-            }
-            hdr = (__GLXrenderLargeHeader *) glxc->largeCmdBuf;
-            /*
-             ** The opcode and length field in the header had already been
-             ** swapped when the first request was received.
-             **
-             ** Use the opcode to index into the procedure table.
-             */
-            opcode = hdr->opcode;
-
-            proc = (__GLXdispatchRenderProcPtr)
-                __glXGetProtocolDecodeFunction(&Render_dispatch_info, opcode,
-                                               client->swapped);
-            if (proc == NULL) {
-                client->errorValue = opcode;
-                return __glXError(GLXBadLargeRequest);
-            }
-
-            /*
-             ** Skip over the header and execute the command.
-             */
-            (*proc) (glxc->largeCmdBuf + __GLX_RENDER_LARGE_HDR_SIZE);
-
-            /*
-             ** Reset for the next RenderLarge series.
-             */
-            ResetLargeCommandStatus(glxc);
-        }
-        else {
-            /*
-             ** This is neither the first nor the last request.
-             */
-        }
-        return Success;
+    switch (vendorCode) {
+    case X_GLXvop_QueryContextInfoEXT:            return __glXDisp_QueryContextInfoEXT;
+    case X_GLXvop_BindTexImageEXT:                return __glXDisp_BindTexImageEXT;
+    case X_GLXvop_ReleaseTexImageEXT:             return __glXDisp_ReleaseTexImageEXT;
+    case X_GLXvop_CopySubBufferMESA:              return __glXDisp_CopySubBufferMESA;
+    case X_GLXvop_MakeCurrentReadSGI:             return __glXDisp_MakeCurrentReadSGI;
+    case X_GLXvop_GetFBConfigsSGIX:               return __glXDisp_GetFBConfigsSGIX;
+    case X_GLXvop_CreateContextWithConfigSGIX:    return __glXDisp_CreateContextWithConfigSGIX;
+    case X_GLXvop_CreateGLXPixmapWithConfigSGIX:  return __glXDisp_CreateGLXPixmapWithConfigSGIX;
+    case X_GLXvop_CreateGLXPbufferSGIX:           return __glXDisp_CreateGLXPbufferSGIX;
+    case X_GLXvop_DestroyGLXPbufferSGIX:          return __glXDisp_DestroyGLXPbufferSGIX;
+    case X_GLXvop_ChangeDrawableAttributesSGIX:   return __glXDisp_ChangeDrawableAttributesSGIX;
+    case X_GLXvop_GetDrawableAttributesSGIX:      return __glXDisp_GetDrawableAttributesSGIX;
+    default:                                      return NULL;
     }
 }
-
-/************************************************************************/
-
-/*
-** No support is provided for the vendor-private requests other than
-** allocating the entry points in the dispatch table.
-*/
 
 int
 __glXDisp_VendorPrivate(__GLXclientState * cl, GLbyte * pc)
 {
     ClientPtr client = cl->client;
     xGLXVendorPrivateReq *req = (xGLXVendorPrivateReq *) pc;
-    GLint vendorcode = req->vendorCode;
-    __GLXdispatchVendorPrivProcPtr proc;
+    CARD32 vendorcode = req->vendorCode;
+    __GLXdispatchDirectProcPtr proc;
 
     REQUEST_AT_LEAST_SIZE(xGLXVendorPrivateReq);
 
-    proc = (__GLXdispatchVendorPrivProcPtr)
-        __glXGetProtocolDecodeFunction(&VendorPriv_dispatch_info,
-                                       vendorcode, 0);
-    if (proc != NULL) {
+    proc = __glXLookupDirectVendorPriv(vendorcode);
+    if (proc != NULL)
         return (*proc) (cl, (GLbyte *) req);
-    }
 
     cl->client->errorValue = req->vendorCode;
     return __glXError(GLXUnsupportedPrivateRequest);
@@ -2279,17 +1862,14 @@ __glXDisp_VendorPrivateWithReply(__GLXclientState * cl, GLbyte * pc)
 {
     ClientPtr client = cl->client;
     xGLXVendorPrivateReq *req = (xGLXVendorPrivateReq *) pc;
-    GLint vendorcode = req->vendorCode;
-    __GLXdispatchVendorPrivProcPtr proc;
+    CARD32 vendorcode = req->vendorCode;
+    __GLXdispatchDirectProcPtr proc;
 
     REQUEST_AT_LEAST_SIZE(xGLXVendorPrivateReq);
 
-    proc = (__GLXdispatchVendorPrivProcPtr)
-        __glXGetProtocolDecodeFunction(&VendorPriv_dispatch_info,
-                                       vendorcode, 0);
-    if (proc != NULL) {
+    proc = __glXLookupDirectVendorPriv(vendorcode);
+    if (proc != NULL)
         return (*proc) (cl, (GLbyte *) req);
-    }
 
     cl->client->errorValue = vendorcode;
     return __glXError(GLXUnsupportedPrivateRequest);

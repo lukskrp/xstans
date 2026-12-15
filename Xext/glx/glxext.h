@@ -62,7 +62,62 @@ extern void __glXClearErrorOccured(void);
 extern GLboolean __glXErrorOccured(void);
 
 extern const char GLServerVersion[];
-extern int DoGetString(__GLXclientState * cl, GLbyte * pc, GLboolean need_swap);
+
+typedef int (*__GLXdispatchDirectProcPtr)(__GLXclientState * cl, GLbyte * pc);
+
+/* Direct-only GLX control dispatch entry points (Phase 10 Wave 10A). */
+extern int __glXDisp_CreateContext(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_DestroyContext(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_MakeCurrent(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_IsDirect(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_QueryVersion(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_WaitGL(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_WaitX(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_SwapBuffers(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreateGLXPixmap(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_GetVisualConfigs(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_DestroyGLXPixmap(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_VendorPrivate(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_VendorPrivateWithReply(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_QueryExtensionsString(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_QueryServerString(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_ClientInfo(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_GetFBConfigs(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreatePixmap(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_DestroyPixmap(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreateNewContext(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_QueryContext(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_MakeContextCurrent(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreatePbuffer(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_DestroyPbuffer(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_GetDrawableAttributes(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_ChangeDrawableAttributes(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreateWindow(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_DestroyWindow(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_SetClientInfoARB(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreateContextAttribsARB(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_SetClientInfo2ARB(__GLXclientState * cl, GLbyte * pc);
+
+/* Direct-only GLX VendorPrivate control entry points */
+extern int __glXDisp_QueryContextInfoEXT(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_BindTexImageEXT(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_ReleaseTexImageEXT(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CopySubBufferMESA(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_MakeCurrentReadSGI(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_GetFBConfigsSGIX(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreateContextWithConfigSGIX(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreateGLXPixmapWithConfigSGIX(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_CreateGLXPbufferSGIX(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_DestroyGLXPbufferSGIX(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_ChangeDrawableAttributesSGIX(__GLXclientState * cl, GLbyte * pc);
+extern int __glXDisp_GetDrawableAttributesSGIX(__GLXclientState * cl, GLbyte * pc);
+
+#ifndef X_GLXvop_CopySubBufferMESA
+#define X_GLXvop_CopySubBufferMESA 5154
+#endif
+
+extern __GLXdispatchDirectProcPtr __glXLookupDirectOpcode(CARD8 opcode);
+extern __GLXdispatchDirectProcPtr __glXLookupDirectVendorPriv(CARD32 vendorCode);
 
 extern int
 xorgGlxMakeCurrent(ClientPtr client, GLXContextTag tag, XID drawId, XID readId,

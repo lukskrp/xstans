@@ -1,0 +1,4 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.xstans
+Interfaces=org.freedesktop.impl.portal.ScreenCast;
+UseIn=xstans;cinnamon;ocimum;dwm;KDE;SonicDE;

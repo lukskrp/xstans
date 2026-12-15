@@ -13,7 +13,7 @@
       packages = forAllSystems (pkgs: rec {
         xstans = pkgs.stdenv.mkDerivation {
           pname = "xstans";
-          version = "0.9.0-dev";
+          version = "0.9.0";
 
           src = self;
 
@@ -61,6 +61,7 @@
             libxshmfence
             mesa-gl-headers
             openssl
+            pipewire
             pixman
             python3
             systemdLibs
@@ -151,6 +152,7 @@
             libxshmfence
             mesa-gl-headers
             openssl
+            pipewire
             pixman
             systemdLibs
             udev

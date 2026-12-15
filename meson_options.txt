@@ -103,4 +103,8 @@ option('xf86-input-null', type: 'boolean', value: true,
 option('cap_rust', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
        description: 'Build xstans-cap capability broker via Rust staticlib (C17 stub fallback when false)')
 
+# xstans zero-copy PipeWire / xdg-desktop-portal screencast bridge (Phase 9 Wave 9D)
+option('screencast', type: 'combo', choices: ['true', 'false', 'auto'], value: 'auto',
+       description: 'Build xstans-screencast with libpipewire-0.3 & sd-bus portal daemon support')
+
 

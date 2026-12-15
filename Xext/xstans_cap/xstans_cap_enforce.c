@@ -15,6 +15,8 @@
 #include <X11/extensions/XI2proto.h>
 #include <X11/extensions/XKB.h>
 #include <X11/extensions/recordproto.h>
+#include <X11/extensions/composite.h>
+#include <X11/extensions/dri3proto.h>
 #include <X11/extensions/shmproto.h>
 #include <X11/extensions/xtestproto.h>
 
@@ -317,6 +319,16 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
             }
             break;
         case EXTENSION_MAJOR_COMPOSITE:
+            if (client->minorOp == X_CompositeNameWindowPixmap) {
+                if (xstans_lock_is_active() && !xstans_lock_client_allowed(client)) {
+                    param->status = BadAccess;
+                    return;
+                }
+                if (xstans_cap_client_has_cap(client, "window.manage", 0))
+                    return;
+                param->status = xstans_cap_enforce_client(client, "display.capture", 0);
+                return;
+            }
             param->status = xstans_cap_enforce_client(client, "window.manage", 0);
             return;
         case EXTENSION_MAJOR_RANDR:
@@ -354,13 +366,28 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
     if (client->majorOp == X_SendEvent && param->access_mode == DixSendAccess)
         return;
 
-    /* Pixel capture on foreign windows/pixmaps */
+    /* Pixel & DMA-BUF capture on foreign windows/pixmaps (fail-closed during XSTANS-LOCK) */
     if (client->majorOp == X_GetImage ||
-        (client->majorOp == EXTENSION_MAJOR_SHM && client->minorOp == X_ShmGetImage)) {
+        (client->majorOp == EXTENSION_MAJOR_SHM && client->minorOp == X_ShmGetImage) ||
+        (client->majorOp == EXTENSION_MAJOR_DRI3 &&
+         (client->minorOp == X_DRI3BufferFromPixmap ||
+          client->minorOp == xDRI3BuffersFromPixmap))) {
         if (xstans_lock_is_active() && !xstans_lock_client_allowed(client)) {
             param->status = BadAccess;
             return;
         }
+        param->status = xstans_cap_enforce_client(client, "display.capture", (uint64_t) param->id);
+        return;
+    }
+
+    if (client->majorOp == EXTENSION_MAJOR_COMPOSITE &&
+        client->minorOp == X_CompositeNameWindowPixmap) {
+        if (xstans_lock_is_active() && !xstans_lock_client_allowed(client)) {
+            param->status = BadAccess;
+            return;
+        }
+        if (xstans_cap_client_has_cap(client, "window.manage", 0))
+            return;
         param->status = xstans_cap_enforce_client(client, "display.capture", (uint64_t) param->id);
         return;
     }

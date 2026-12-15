@@ -470,6 +470,41 @@ if build_xorg
              ],
              suite: 'xstans',
         )
+
+        screencast_unit = executable('screencast-unit',
+             'screencast-unit.c',
+             include_directories: xstans_public_inc,
+        )
+
+        test('screencast-unit',
+             simple_xinit,
+             args: [
+                 screencast_unit,
+                 xstans_screencast,
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'native',
+                 '-cap-policy',
+                 join_paths(meson.current_source_dir(), 'screencast-allow-policy.conf'),
+             ],
+             depends: [xstans_screencast],
+             suite: 'xstans',
+        )
+
+        test('screencast-deny',
+             simple_xinit,
+             args: [
+                 screencast_unit,
+                 xstans_screencast,
+                 '--expect-denied',
+                 '--',
+                 xvfb_server,
+                 '-compositor', 'native',
+                 '-cap-mode', 'enforce',
+             ],
+             depends: [xstans_screencast],
+             suite: 'xstans',
+        )
     endif
 
     python3_prog = find_program('python3')

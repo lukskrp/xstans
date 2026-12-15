@@ -2,7 +2,7 @@
 
 **xstans** *(from Latin `exstans` — "to stand out")* is a modular, Linux-first display server hard-forked from [X11Libre/xserver](https://github.com/X11Libre/xserver) (commit `02176e3c`, tagged `fork-point/xlibre-2026-12`).
 
-> **Status: `v0.8.0` shipped — Modern Native Input (`XSTANS-INPUT` v1.0 gestures/tablets/scoped pointer lock), Fail-Closed Session Lock (`XSTANS-LOCK` v1.0), and Multi-Desktop Native Policy Mode (`dwm`, `SonicDE`/`sonic-win`, `Ocimum`/`muffin`) verified live in KVM.**  
+> **Status: `v0.9.0` shipped — Zero-Copy Explicit-Sync `PresentPixmap` → `xstans_buffer_t`, Multi-Plane Atomic KMS + Auto-HDR/VRR Direct Scanout, Mixed-DPI Input & Pixman SW Fallback, Zero-Rebuild Qt 6 Fractional Scaling, and Least-Privilege `PipeWire` / `xdg-desktop-portal` Screencast (`xstans-screencast`).**  
 > `xstans` coexists side-by-side with `xlibre-xserver` (`0` file collisions) in [tulsipkgs](https://github.com/lukskrp/tulsipkgs) and [TulsiOS](https://github.com/lukskrp/TulsiOS) via `tulsi.display.server = "xstans"`.
 
 ---
@@ -18,12 +18,13 @@ Modern Linux graphics is caught between two structural extremes:
 
 ---
 
-## Architectural Highlights (`v0.8.0` Shipped)
+## Architectural Highlights (`v0.9.0` Shipped)
 
 1. **Full Git History, Clean ABI Break:** Preserves upstream git history (`fork-point/xlibre-2026-12`) while eliminating `1,418 → 0` dynamically exported internal symbols, `77 → 0` mutable `ProcVector` tables, `11 → 0` loadable DDX `.so` modules, and `−36.9%` C/H lines.
 2. **Linux-Only Hardware Stack:** Built-in DRM/KMS `modesetting` + `glamor_egl`, built-in native `libinput`, `libdisplay-info` EDID/DisplayID/HDR/VRR parsing, Atomic KMS + VRR `auto`, explicit-sync pageflip state machine, RGBA16F HDR/WCG color pipeline, and `XSTANS-DISPLAY` v1.0 (`1/120` fractional scaling + HDR metadata).
 3. **Default-Isolated Opt-In Capability Bus (`xstans-cap` ABI v3):** `std`-only offline Rust `staticlib` (with pure-C17 fallback `-Dcap_rust=false`) enforcing kernel-verified `SO_PEERCRED` + `cgroup v2` + `/proc/<pid>/exe` identity across `window.manage`, `display.configure`, `display.introspect`, `display.capture`, `input.hotkey`, `input.inject`, `selection.bridge`, and `session.lock`, with single-step owner `ShareObject` and non-blocking `AF_UNIX` `XSTANS_CAP_ASK` delegation (`7/7` cross-process attacks blocked vs. `0/7` on `xlibre-xserver` at `<1 µs` p50 overhead).
-4. **Side-by-Side Coexistence & Tooling:** Zero-collision `bin/xstans`, `bin/xstans-headless`, `bin/xstans-ctl`, `bin/xstans-starah-bridge`, public C17 headers (`include/xstans/*.h`), `xstans.pc`, and reproducible benchmark harness `tools/bench-compare.py`.
+4. **Native Scene Compositor & Modern Desktop Stack:** Zero-copy `PresentPixmap` → `xstans_buffer_t` explicit-sync pipeline (`EGL_ANDROID_native_fence_sync` + `SYNC_IOC_MERGE`), multi-plane Atomic KMS direct scanout + kernel 32-byte `HDR_OUTPUT_METADATA` + `VRR_ENABLED` + CRTC `OUT_FENCE_PTR`, mixed-DPI input scaling & Pixman software compositor fallback, `XSTANS-INPUT` v1.0 + `XSTANS-LOCK` v1.0, and `bin/xstans-screencast` (`org.freedesktop.impl.portal.ScreenCast` v4 + `libpipewire-0.3` zero-copy DMA-BUF).
+5. **Side-by-Side Coexistence & Tooling:** Zero-collision `bin/xstans`, `bin/xstans-headless`, `bin/xstans-ctl`, `bin/xstans-screencast`, `bin/xstans-starah-bridge`, `share/xdg-desktop-portal/portals/xstans.portal`, public C17 headers (`include/xstans/*.h`), `xstans.pc`, and reproducible benchmark harnesses (`tools/bench-compare.py`, `tools/bench-v07.py`).
 
 ---
 
@@ -37,8 +38,9 @@ Modern Linux graphics is caught between two structural extremes:
 - [`docs/BENCHMARKS_V07.md`](docs/BENCHMARKS_V07.md) — Measured `v0.7.0` `-compositor external` vs. `-compositor native` benchmarks and TulsiOS `dwm` KVM evaluation.
 - [`docs/BENCHMARKS_V08.md`](docs/BENCHMARKS_V08.md) — Phase 8 (`v0.8.0`) multi-desktop native-mode evaluation (`dwm`, `SonicDE`, `Ocimum`), input/lock latency & security verification.
 - [`docs/UPSTREAM_SONIC_WIN_POLICY_MODE.md`](docs/UPSTREAM_SONIC_WIN_POLICY_MODE.md) — Standalone zero-dependency upstream hand-off patch and integration guide for `Sonic-DE/sonic-win`.
+- [`docs/UPSTREAM_QT6_XSTANS_SCALING.md`](docs/UPSTREAM_QT6_XSTANS_SCALING.md) — Standalone zero-rebuild Qt 6 `QGenericPlugin` (`xstans-qt6-scale`) guide for live per-monitor fractional scaling via `XSTANS-DISPLAY`.
 - [`docs/BENCHMARKS_V05.md`](docs/BENCHMARKS_V05.md) — Measured `v0.5.0` head-to-head benchmarks against `xlibre-xserver` and TulsiOS KVM VM results.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Completed Phases 0–8 (`v0.8.0`) and future trajectory.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — Completed Phases 0–9 (`v0.9.0`) and the Phase 10–11 path to `v1.0.0`.
 - [`docs/XLIBRE_ANALYSIS.md`](docs/XLIBRE_ANALYSIS.md) & [`docs/PRUNING_AUDIT.md`](docs/PRUNING_AUDIT.md) — Fork-point audit and Phase 1 pruning manifest.
 
 ---

@@ -1003,6 +1003,7 @@ dixCreateWindow(Window wid, WindowPtr pParent, int x, int y, unsigned w,
             xstans_scene_node_t *node =
                 xstans_scene_add_node(scene, parent_node, XSTANS_SCENE_NODE_SURFACE, (uint32_t) wid);
             if (node) {
+                xstans_scene_node_set_owner_client(node, client ? (uint32_t) client->index : 0u);
                 xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
                                                pWin->drawable.width, pWin->drawable.height);
                 xstans_scene_node_set_visible(node, false);

@@ -32,6 +32,7 @@ struct xstans_scene_node {
     uint64_t                 node_id;
     xstans_scene_node_kind_t kind;
     uint32_t                 x11_window_id;  /* 0 if non-X11 */
+    uint32_t                 owner_client_id;/* owning X11 client index (0 if unset) */
     xstans_surface_t        *surface;        /* non-owning; cleared on detach */
     int32_t                  logical_x;
     int32_t                  logical_y;
@@ -66,6 +67,7 @@ typedef struct xstans_scene {
     size_t                       num_output_states;
     bool                         session_locked;
     uint32_t                     lock_window_id;
+    uint32_t                     lock_owner_client_id;
 } xstans_scene_t;
 
 void                 xstans_scene_init(xstans_scene_t *scene);
@@ -96,6 +98,8 @@ void                 xstans_scene_node_set_clip(xstans_scene_node_t *node,
                                                 xstans_rect_t clip);
 void                 xstans_scene_node_attach_surface(xstans_scene_node_t *node,
                                                       xstans_surface_t *surface);
+void                 xstans_scene_node_set_owner_client(xstans_scene_node_t *node,
+                                                        uint32_t owner_client_id);
 
 void                 xstans_scene_add_damage(xstans_scene_t *scene,
                                              const xstans_output_t *outputs,
@@ -118,3 +122,7 @@ size_t               xstans_scene_collect_visible_for_output(const xstans_scene_
 void                 xstans_scene_set_session_lock(xstans_scene_t *scene,
                                                    bool locked,
                                                    uint32_t lock_window_id);
+void                 xstans_scene_set_session_lock_owner(xstans_scene_t *scene,
+                                                         bool locked,
+                                                         uint32_t lock_window_id,
+                                                         uint32_t lock_owner_client_id);

@@ -158,7 +158,7 @@ lock_owner_free_cb(void *value, XID id)
 
         xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
         if (scene)
-            xstans_scene_set_session_lock(scene, true, 0u);
+            xstans_scene_set_session_lock_owner(scene, true, 0u, 0u);
         damage_all_outputs();
         broadcast_lock_state(m, XSTANS_LOCK_REASON_LOCKER_CRASHED);
     }
@@ -288,13 +288,17 @@ ProcXstansLockAcquire(ClientPtr client)
     /* Immediately release any active gaming pointer lock */
     xstans_input_release_for_session_lock();
 
-    /* Elevate lock window into authoritative lock layer & suppress all others */
+    /* Elevate lock window and all sibling surfaces owned by the lock client into
+     * the authoritative lock layer while suppressing all other clients. */
     xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
     if (scene) {
-        xstans_scene_set_session_lock(scene, true, stuff->window);
+        uint32_t owner_cid = (uint32_t) client->index;
+        xstans_scene_set_session_lock_owner(scene, true, stuff->window, owner_cid);
         xstans_scene_node_t *node = xstans_scene_find_by_window(scene, stuff->window);
-        if (node)
+        if (node) {
+            xstans_scene_node_set_owner_client(node, owner_cid);
             node->kind = XSTANS_SCENE_NODE_LOCK;
+        }
     }
     damage_all_outputs();
     broadcast_lock_state(m, recovering ? XSTANS_LOCK_REASON_RECOVERED
@@ -333,10 +337,8 @@ ProcXstansLockUnlock(ClientPtr client)
 
     xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
     if (scene) {
-        xstans_scene_node_t *node = old_win ? xstans_scene_find_by_window(scene, old_win) : NULL;
-        if (node && node->kind == XSTANS_SCENE_NODE_LOCK)
-            node->kind = XSTANS_SCENE_NODE_SURFACE;
-        xstans_scene_set_session_lock(scene, false, 0u);
+        (void) old_win;
+        xstans_scene_set_session_lock_owner(scene, false, 0u, 0u);
     }
     damage_all_outputs();
     broadcast_lock_state(m, XSTANS_LOCK_REASON_UNLOCKED);

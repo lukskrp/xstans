@@ -13,7 +13,7 @@
       packages = forAllSystems (pkgs: rec {
         xstans = pkgs.stdenv.mkDerivation {
           pname = "xstans";
-          version = "0.10.0";
+          version = "1.0.0-rc1";
 
           src = self;
 
@@ -78,7 +78,6 @@
             "-Dgbm=true"
             "-Ddrm=true"
             "-Ddri3=true"
-            "-Dnamespace=true"
             "-Dcap_rust=true"
             "-Dxorg_compat_symlink=false"
             "-Dsystemd_logind=true"

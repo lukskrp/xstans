@@ -306,9 +306,15 @@ main(int argc, char **argv)
         uint8_t cop = 0, cev = 0;
         assert(query_extension(cfd, XSTANS_LOCK_EXT_NAME, &cop, &cev));
         uint32_t lwin = crid + 1u;
+        uint32_t lwin2 = crid + 2u;
         create_window(cfd, lwin, croot);
+        create_window(cfd, lwin2, croot);
         xXstansLockAcquireReq acq = xstans_lock_req_acquire(cop, lwin, 0);
         write_all(cfd, &acq, sizeof(acq));
+        assert(sync_and_get_error(cfd) == 0);
+        /* Same-client multi-monitor re-acquire must succeed without losing lock */
+        xXstansLockAcquireReq acq2 = xstans_lock_req_acquire(cop, lwin2, 0);
+        write_all(cfd, &acq2, sizeof(acq2));
         assert(sync_and_get_error(cfd) == 0);
         for (;;)
             pause();
@@ -316,6 +322,12 @@ main(int argc, char **argv)
 
     uint8_t ev_type = (uint8_t) (ev_base + XstansLockStateChanged);
     xXstansLockStateChangedEvent ev;
+    assert(wait_for_lock_event(fd, ev_type, &ev));
+    assert(ev.lock_state == XSTANS_LOCK_STATE_LOCKED);
+    assert(ev.reason == XSTANS_LOCK_REASON_ACQUIRED);
+    assert(ev.owner_pid == (uint32_t) child1);
+    assert(ev.lock_window != 0u);
+    /* Second multi-monitor acquire event from same lock owner */
     assert(wait_for_lock_event(fd, ev_type, &ev));
     assert(ev.lock_state == XSTANS_LOCK_STATE_LOCKED);
     assert(ev.reason == XSTANS_LOCK_REASON_ACQUIRED);

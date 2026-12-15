@@ -326,18 +326,39 @@ xstans_scene_clear_output_damage(xstans_scene_t *scene, size_t output_idx)
            sizeof(scene->output_state[output_idx].damage_rect));
 }
 
+void
+xstans_scene_node_set_owner_client(xstans_scene_node_t *node,
+                                   uint32_t owner_client_id)
+{
+    if (!node)
+        return;
+    node->owner_client_id = owner_client_id;
+}
+
 static bool
 node_is_renderable(const xstans_scene_t *scene, const xstans_scene_node_t *n)
 {
     if (!n || !n->visible)
         return false;
     if (scene && scene->session_locked) {
-        if (n->kind == XSTANS_SCENE_NODE_LOCK)
-            return true;
         if (n->kind == XSTANS_SCENE_NODE_CURSOR)
+            return true;
+        /* DEAD_LOCKED: both lock_window_id and lock_owner_client_id are 0 -> blank all outputs */
+        if (scene->lock_window_id == 0u && scene->lock_owner_client_id == 0u)
+            return false;
+        if (n->kind == XSTANS_SCENE_NODE_LOCK)
             return true;
         if (scene->lock_window_id != 0u && n->x11_window_id == scene->lock_window_id)
             return true;
+        /* Multi-monitor lock owners (e.g. kscreenlocker_greet per-output views) */
+        if (scene->lock_owner_client_id != 0u &&
+            (n->kind == XSTANS_SCENE_NODE_SURFACE ||
+             n->kind == XSTANS_SCENE_NODE_SOLID_RECT)) {
+            if (n->owner_client_id == scene->lock_owner_client_id)
+                return true;
+            if (n->surface && n->surface->owner_client_id == scene->lock_owner_client_id)
+                return true;
+        }
         return false;
     }
     return (n->kind == XSTANS_SCENE_NODE_SURFACE ||
@@ -347,12 +368,30 @@ node_is_renderable(const xstans_scene_t *scene, const xstans_scene_node_t *n)
 }
 
 void
-xstans_scene_set_session_lock(xstans_scene_t *scene, bool locked, uint32_t lock_window_id)
+xstans_scene_set_session_lock_owner(xstans_scene_t *scene,
+                                    bool locked,
+                                    uint32_t lock_window_id,
+                                    uint32_t lock_owner_client_id)
 {
     if (!scene)
         return;
     scene->session_locked = locked;
     scene->lock_window_id = locked ? lock_window_id : 0u;
+    scene->lock_owner_client_id = locked ? lock_owner_client_id : 0u;
+
+    /* On unlock or DEAD_LOCKED, demote any lingering LOCK nodes back to SURFACE */
+    if (!locked || (lock_window_id == 0u && lock_owner_client_id == 0u)) {
+        for (xstans_scene_node_t *n = scene->all_nodes; n != NULL; n = n->all_next) {
+            if (n->kind == XSTANS_SCENE_NODE_LOCK)
+                n->kind = XSTANS_SCENE_NODE_SURFACE;
+        }
+    }
+}
+
+void
+xstans_scene_set_session_lock(xstans_scene_t *scene, bool locked, uint32_t lock_window_id)
+{
+    xstans_scene_set_session_lock_owner(scene, locked, lock_window_id, 0u);
 }
 
 void

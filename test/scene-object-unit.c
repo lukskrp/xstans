@@ -432,6 +432,91 @@ test_client_buffer_direct_scanout_and_plane_alloc(void)
     xstans_buffer_unref(gpu_fb);
 }
 
+static void
+test_session_lock_multi_monitor_owner_and_dead_locked(void)
+{
+    xstans_scene_t scene;
+    xstans_scene_init(&scene);
+
+    xstans_output_t outs[2];
+    memset(outs, 0, sizeof(outs));
+    outs[0].id = 1;
+    outs[0].connected = true;
+    outs[0].logical_x = 0;
+    outs[0].logical_y = 0;
+    outs[0].logical_width = 1920;
+    outs[0].logical_height = 1080;
+
+    outs[1].id = 2;
+    outs[1].connected = true;
+    outs[1].logical_x = 1920;
+    outs[1].logical_y = 0;
+    outs[1].logical_width = 1920;
+    outs[1].logical_height = 1080;
+
+    /* Regular desktop apps on both monitors (client 10) */
+    xstans_scene_node_t *app0 =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x1001u);
+    xstans_scene_node_set_owner_client(app0, 10u);
+    xstans_scene_node_set_geometry(app0, 100, 100, 800, 600);
+    xstans_scene_node_set_z_order(app0, 1);
+    xstans_scene_node_set_visible(app0, true);
+
+    xstans_scene_node_t *app1 =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x1002u);
+    xstans_scene_node_set_owner_client(app1, 10u);
+    xstans_scene_node_set_geometry(app1, 2020, 100, 800, 600);
+    xstans_scene_node_set_z_order(app1, 1);
+    xstans_scene_node_set_visible(app1, true);
+
+    /* Multi-monitor locker (client 42): primary view on out0 + secondary view on out1 */
+    xstans_scene_node_t *lock0 =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_LOCK, 0x5001u);
+    xstans_scene_node_set_owner_client(lock0, 42u);
+    xstans_scene_node_set_geometry(lock0, 0, 0, 1920, 1080);
+    xstans_scene_node_set_z_order(lock0, 100);
+    xstans_scene_node_set_visible(lock0, true);
+
+    xstans_surface_t lock1_surf;
+    xstans_surface_init(&lock1_surf, 5002u, 42u);
+    xstans_scene_node_t *lock1 =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x5002u);
+    xstans_scene_node_attach_surface(lock1, &lock1_surf);
+    xstans_scene_node_set_geometry(lock1, 1920, 0, 1920, 1080);
+    xstans_scene_node_set_z_order(lock1, 100);
+    xstans_scene_node_set_visible(lock1, true);
+
+    /* Lock acquired by client 42: BOTH lock views visible, BOTH apps hidden */
+    xstans_scene_set_session_lock_owner(&scene, true, 0x5001u, 42u);
+    xstans_scene_update_visibility(&scene, outs, 2);
+
+    xstans_scene_node_t *vis[8];
+    assert(xstans_scene_collect_visible_for_output(&scene, 0, vis, 8) == 1u);
+    assert(vis[0] == lock0);
+    assert(xstans_scene_collect_visible_for_output(&scene, 1, vis, 8) == 1u);
+    assert(vis[0] == lock1);
+
+    /* Fail-closed DEAD_LOCKED: zero windows visible on either monitor */
+    xstans_scene_set_session_lock_owner(&scene, true, 0u, 0u);
+    xstans_scene_update_visibility(&scene, outs, 2);
+    assert(xstans_scene_collect_visible_for_output(&scene, 0, vis, 8) == 0u);
+    assert(xstans_scene_collect_visible_for_output(&scene, 1, vis, 8) == 0u);
+    assert(lock0->kind == XSTANS_SCENE_NODE_SURFACE);
+
+    /* Unlock: apps return on both monitors */
+    xstans_scene_set_session_lock_owner(&scene, false, 0u, 0u);
+    xstans_scene_node_set_visible(lock0, false);
+    xstans_scene_node_set_visible(lock1, false);
+    xstans_scene_update_visibility(&scene, outs, 2);
+    assert(xstans_scene_collect_visible_for_output(&scene, 0, vis, 8) == 1u);
+    assert(vis[0] == app0);
+    assert(xstans_scene_collect_visible_for_output(&scene, 1, vis, 8) == 1u);
+    assert(vis[0] == app1);
+
+    xstans_surface_fini(&lock1_surf);
+    xstans_scene_fini(&scene);
+}
+
 int
 main(void)
 {
@@ -440,6 +525,7 @@ main(void)
     test_scene_graph_multi_output_occlusion_and_scanout();
     test_buffer_explicit_sync_fences_and_release();
     test_client_buffer_direct_scanout_and_plane_alloc();
-    printf("xstans:scene-object-unit: buffer/surface/scene-graph/explicit-sync & scanout passed\n");
+    test_session_lock_multi_monitor_owner_and_dead_locked();
+    printf("xstans:scene-object-unit: buffer/surface/scene-graph/explicit-sync/lock & scanout passed\n");
     return 0;
 }

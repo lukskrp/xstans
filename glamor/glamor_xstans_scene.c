@@ -25,6 +25,7 @@
 #include "propertyst.h"
 #include "windowstr.h"
 #include "glamor.h"
+#include "glamor_egl.h"
 #include "glamor_priv.h"
 #include "glamor_color.h"
 #include "glamor_xstans_scene.h"
@@ -120,9 +121,19 @@ compile_stage(GLenum stage, const char *src)
 static GLuint
 compile_passthrough_program(bool is_gles)
 {
+    bool legacy_gl = !is_gles && (epoxy_gl_version() < 33);
     const char *vs_src = is_gles
         ? "#version 300 es\n"
           "precision highp float;\n"
+          "in vec2 a_pos;\n"
+          "in vec2 a_texcoord;\n"
+          "out vec2 v_texcoord;\n"
+          "void main() {\n"
+          "    v_texcoord = a_texcoord;\n"
+          "    gl_Position = vec4(a_pos, 0.0, 1.0);\n"
+          "}\n"
+        : legacy_gl
+        ? "#version 140\n"
           "in vec2 a_pos;\n"
           "in vec2 a_texcoord;\n"
           "out vec2 v_texcoord;\n"
@@ -142,6 +153,16 @@ compile_passthrough_program(bool is_gles)
     const char *fs_src = is_gles
         ? "#version 300 es\n"
           "precision highp float;\n"
+          "in vec2 v_texcoord;\n"
+          "out vec4 frag_color;\n"
+          "uniform sampler2D u_tex;\n"
+          "uniform float u_alpha;\n"
+          "void main() {\n"
+          "    vec4 c = texture(u_tex, v_texcoord);\n"
+          "    frag_color = vec4(c.rgb * u_alpha, c.a * u_alpha);\n"
+          "}\n"
+        : legacy_gl
+        ? "#version 140\n"
           "in vec2 v_texcoord;\n"
           "out vec4 frag_color;\n"
           "uniform sampler2D u_tex;\n"
@@ -340,16 +361,54 @@ ensure_scanout_slot(glamor_xstans_scene_ctx_t *ctx,
     if (!bo)
         return false;
 
-    uint32_t handles[4] = { gbm_bo_get_handle(bo).u32, 0, 0, 0 };
-    uint32_t pitches[4] = { gbm_bo_get_stride(bo), 0, 0, 0 };
-    uint32_t offsets[4] = { gbm_bo_get_offset(bo, 0), 0, 0, 0 };
+    uint32_t handles[4] = { 0, 0, 0, 0 };
+    uint32_t pitches[4] = { 0, 0, 0, 0 };
+    uint32_t offsets[4] = { 0, 0, 0, 0 };
+    uint64_t modifiers[4] = { 0, 0, 0, 0 };
     uint32_t fb_id = 0;
+    int add_rc = -1;
 
-    if (drmModeAddFB2(ctx->drm_fd, width, height, gbm_fmt,
-                      handles, pitches, offsets, &fb_id, 0) != 0) {
+#ifdef GBM_BO_WITH_MODIFIERS
+    uint64_t mod = gbm_bo_get_modifier(bo);
+    int nplanes = gbm_bo_get_plane_count(bo);
+    if (nplanes < 1)
+        nplanes = 1;
+    if (nplanes > 4)
+        nplanes = 4;
+    for (int p = 0; p < nplanes; p++) {
+        handles[p] = gbm_bo_get_handle_for_plane(bo, p).u32;
+        pitches[p] = gbm_bo_get_stride_for_plane(bo, p);
+        offsets[p] = gbm_bo_get_offset(bo, p);
+        modifiers[p] = mod;
+    }
+    if (mod != DRM_FORMAT_MOD_INVALID) {
+        add_rc = drmModeAddFB2WithModifiers(ctx->drm_fd, width, height, gbm_fmt,
+                                            handles, pitches, offsets, modifiers,
+                                            &fb_id, DRM_MODE_FB_MODIFIERS);
+    }
+#else
+    handles[0] = gbm_bo_get_handle(bo).u32;
+    pitches[0] = gbm_bo_get_stride(bo);
+    offsets[0] = gbm_bo_get_offset(bo, 0);
+    (void) modifiers;
+#endif
+
+    if (add_rc != 0) {
+        if (handles[0] == 0) {
+            handles[0] = gbm_bo_get_handle(bo).u32;
+            pitches[0] = gbm_bo_get_stride(bo);
+            offsets[0] = gbm_bo_get_offset(bo, 0);
+        }
+        add_rc = drmModeAddFB2(ctx->drm_fd, width, height, gbm_fmt,
+                               handles, pitches, offsets, &fb_id, 0);
+    }
+    if (add_rc != 0) {
         if (target_fourcc != XSTANS_FORMAT_XRGB8888 ||
             drmModeAddFB(ctx->drm_fd, width, height, 24, 32,
                          pitches[0], handles[0], &fb_id) != 0) {
+            LogMessage(X_ERROR,
+                       "glamor_xstans_scene: failed to register scanout FB (%ux%u fourcc=0x%x)\n",
+                       width, height, gbm_fmt);
             gbm_bo_destroy(bo);
             return false;
         }
@@ -357,6 +416,8 @@ ensure_scanout_slot(glamor_xstans_scene_ctx_t *ctx,
 
     EGLImageKHR img = import_gbm_bo_to_egl(bo);
     if (img == EGL_NO_IMAGE_KHR) {
+        LogMessage(X_ERROR,
+                   "glamor_xstans_scene: failed to import scanout GBM BO into EGLImage\n");
         drmModeRmFB(ctx->drm_fd, fb_id);
         gbm_bo_destroy(bo);
         return false;
@@ -436,11 +497,15 @@ build_quad_vertices(float out[16],
                     float u0, float v0, float u1, float v1,
                     xstans_transform_t transform)
 {
-    /* Map X11 top-left pixel coordinates into OpenGL NDC [-1, 1] */
+    /* Map X11 top-left pixel coordinates into top-down FBO NDC [-1, 1].
+     * A GBM scanout BO imported as an EGLImage FBO has row 0 (top of the
+     * physical display) at OpenGL FBO y = 0 (NDC y = -1) and row fb_h - 1
+     * (bottom of display) at NDC y = +1, matching Glamor pixmap textures
+     * where v = 0 is the top scanline of the X11 drawable. */
     float x0 = (2.0f * (float) dst_x / (float) fb_w) - 1.0f;
     float x1 = (2.0f * (float) (dst_x + (int32_t) dst_w) / (float) fb_w) - 1.0f;
-    float y0 = 1.0f - (2.0f * (float) dst_y / (float) fb_h);
-    float y1 = 1.0f - (2.0f * (float) (dst_y + (int32_t) dst_h) / (float) fb_h);
+    float y0 = (2.0f * (float) dst_y / (float) fb_h) - 1.0f;
+    float y1 = (2.0f * (float) (dst_y + (int32_t) dst_h) / (float) fb_h) - 1.0f;
 
     /* Corner UV order: TL, TR, BL, BR */
     float uv[4][2] = {
@@ -723,12 +788,12 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
 
     glamor_make_current(glamor_priv);
 
-    /* Abort cleanly on GPU graphics reset so modesetting quarantines the CRTC */
-    if (epoxy_has_gl_extension("GL_ARB_robustness") ||
-        epoxy_has_gl_extension("GL_EXT_robustness")) {
-        if (glGetGraphicsResetStatus() != GL_NO_ERROR)
-            return false;
-    }
+    /* Abort cleanly on GPU graphics reset so modesetting quarantines the CRTC.
+     * Uses glamor_egl_check_reset_status() so GL < 4.5 / GL_ARB_robustness
+     * drivers (e.g. AMD r600g OpenGL 4.3, Intel crocus OpenGL 3.3/4.2) never
+     * call an unresolved core-4.5 glGetGraphicsResetStatus() entrypoint. */
+    if (glamor_egl_check_reset_status(ctx->screen) != GL_NO_ERROR)
+        return false;
 
     crtc_render_target_t *rt = &ctx->crtcs[crtc_idx];
     scanout_slot_t *slot = &rt->slots[rt->next_slot];
@@ -864,8 +929,8 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
                 int bh = (int) ((float) (boxes[bi].y2 - boxes[bi].y1) * sy_scale + 0.5f);
                 if (bw <= 0 || bh <= 0)
                     continue;
-                int gl_y = (int) pass->physical_height - (by + bh);
-                glScissor(bx, gl_y, bw, bh);
+                /* Top-down FBO coordinates: row 0 is OpenGL y = 0. */
+                glScissor(bx, by, bw, bh);
                 draw_textured_quad(ctx, sh, tex,
                                    q->needs_linear_filter,
                                    use_blend,
@@ -895,7 +960,7 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
             build_quad_vertices(full_verts, 0, 0,
                                 pass->physical_width, pass->physical_height,
                                 pass->physical_width, pass->physical_height,
-                                0.0f, 1.0f, 1.0f, 0.0f,
+                                0.0f, 0.0f, 1.0f, 1.0f,
                                 XSTANS_TRANSFORM_NORMAL);
             draw_textured_quad(ctx, resolve_sh, rt->linear_tex,
                                false, false, 1.0f,

@@ -237,12 +237,17 @@ glamor_egl_check_reset_status(ScreenPtr screen)
     if (!glamor_egl || glamor_egl->display == EGL_NO_DISPLAY)
         return GL_NO_ERROR;
 
-    if (epoxy_gl_version() < 45 &&
-        !epoxy_has_gl_extension("GL_KHR_robustness") &&
-        !epoxy_has_gl_extension("GL_EXT_robustness"))
+    GLenum status = GL_NO_ERROR;
+    if (epoxy_gl_version() >= 45 ||
+        epoxy_has_gl_extension("GL_KHR_robustness")) {
+        status = glGetGraphicsResetStatus();
+    } else if (epoxy_has_gl_extension("GL_ARB_robustness")) {
+        status = glGetGraphicsResetStatusARB();
+    } else if (epoxy_has_gl_extension("GL_EXT_robustness")) {
+        status = glGetGraphicsResetStatusEXT();
+    } else {
         return GL_NO_ERROR;
-
-    GLenum status = glGetGraphicsResetStatus();
+    }
     if (status != GL_NO_ERROR) {
         const char *reason = "UNKNOWN";
         if (status == GL_GUILTY_CONTEXT_RESET)
@@ -3232,7 +3237,7 @@ glamor_egl_check_renderer(glamor_egl_priv_t* glamor_egl, int platform,
         is_nvidia = FALSE;
     }
 
-    if (!glamor_egl_conf->force_glamor) {
+    if (!glamor_egl_conf->force_glamor && !getenv("XSTANS_ALLOW_SOFTWARE_GLAMOR")) {
         if (!renderer) {
             GLAMOR_LOG_STR(screen_idx, X_ERROR,
                            "glGetString() returned NULL, your GL is broken\n");

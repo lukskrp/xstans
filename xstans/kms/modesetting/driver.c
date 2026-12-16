@@ -62,6 +62,8 @@
 #include "xf86RandR12.h"
 #include "miscstruct.h"
 #include "dixstruct.h"
+#include "xstans/server.h"
+#include "xstans/surface_proto.h"
 #include <xorg-config.h>
 #ifdef XSERVER_PLATFORM_BUS
 #include "xf86platformBus_priv.h"
@@ -1536,8 +1538,21 @@ PreInit(ScrnInfoPtr pScrn, int flags)
         cap_universal_planes = !drmSetClientCap(ms->fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
     }
 
+    /* Under -compositor native, xstans_kms_present owns double-buffered CRTC
+     * scanout and pageflipping directly. Keeping legacy modesetting TearFree
+     * active would fight xstans_kms_present for KMS flips and flash the empty
+     * manual-redirected root front_bo onto the display. */
+    xstans_server_t *xstans_srv = xstans_server_default();
+    Bool xstans_native_comp =
+        (xstans_srv &&
+         xstans_server_compositor_mode(xstans_srv) == XSTANS_COMPOSITOR_MODE_NATIVE);
+
     /* TearFree requires glamor and, if PageFlip is enabled, universal planes */
-    if (xf86ReturnOptValBool(ms->drmmode.Options, OPTION_TEARFREE, TRUE)) {
+    if (xstans_native_comp) {
+        ms->drmmode.tearfree_enable = FALSE;
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                   "TearFree: superseded by xstans native scene compositor\n");
+    } else if (xf86ReturnOptValBool(ms->drmmode.Options, OPTION_TEARFREE, TRUE)) {
         if (pScrn->is_gpu) {
             xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
                        "TearFree cannot synchronize PRIME; use 'PRIME Synchronization' instead\n");

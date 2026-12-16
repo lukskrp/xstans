@@ -25,6 +25,17 @@ color_vertex_shader_src(bool is_gles)
             "    gl_Position = vec4(a_pos, 0.0, 1.0);\n"
             "}\n";
     }
+    if (epoxy_gl_version() < 33) {
+        return
+            "#version 140\n"
+            "in vec2 a_pos;\n"
+            "in vec2 a_texcoord;\n"
+            "out vec2 v_texcoord;\n"
+            "void main() {\n"
+            "    v_texcoord = a_texcoord;\n"
+            "    gl_Position = vec4(a_pos, 0.0, 1.0);\n"
+            "}\n";
+    }
     return
         "#version 330 core\n"
         "in vec2 a_pos;\n"

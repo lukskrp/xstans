@@ -33,7 +33,7 @@
 #include "xstans/server.h"
 
 #define GLAMOR_XSTANS_SHADER_CACHE_SIZE 32u
-#define GLAMOR_XSTANS_RING_SLOTS        2u
+#define GLAMOR_XSTANS_RING_SLOTS        3u
 
 typedef struct {
     bool                 in_use;
@@ -49,6 +49,7 @@ typedef struct {
     GLint                attr_texcoord;
     GLint                uni_tex;
     GLint                uni_alpha;
+    GLint                uni_opaque;
 } shader_cache_entry_t;
 
 typedef struct {
@@ -65,6 +66,8 @@ typedef struct {
 typedef struct {
     scanout_slot_t slots[GLAMOR_XSTANS_RING_SLOTS];
     size_t         next_slot;
+    uint32_t       active_fb_id;
+    uint32_t       pending_fb_id;
     GLuint         linear_fbo;
     GLuint         linear_tex;
     uint32_t       linear_width;
@@ -77,8 +80,11 @@ struct glamor_xstans_scene_ctx {
     int                   drm_fd;
     bool                  is_gles;
     bool                  has_rgba16f;
+    bool                  has_samplers;
     GLuint                vao;
     GLuint                vbo;
+    GLuint                sampler_nearest;
+    GLuint                sampler_linear;
     shader_cache_entry_t  shaders[GLAMOR_XSTANS_SHADER_CACHE_SIZE];
     crtc_render_target_t  crtcs[XSTANS_MAX_CRTCS];
 };
@@ -157,9 +163,11 @@ compile_passthrough_program(bool is_gles)
           "out vec4 frag_color;\n"
           "uniform sampler2D u_tex;\n"
           "uniform float u_alpha;\n"
+          "uniform float u_opaque;\n"
           "void main() {\n"
           "    vec4 c = texture(u_tex, v_texcoord);\n"
-          "    frag_color = vec4(c.rgb * u_alpha, c.a * u_alpha);\n"
+          "    float a = mix(c.a, 1.0, u_opaque) * u_alpha;\n"
+          "    frag_color = vec4(c.rgb * u_alpha, a);\n"
           "}\n"
         : legacy_gl
         ? "#version 140\n"
@@ -167,18 +175,22 @@ compile_passthrough_program(bool is_gles)
           "out vec4 frag_color;\n"
           "uniform sampler2D u_tex;\n"
           "uniform float u_alpha;\n"
+          "uniform float u_opaque;\n"
           "void main() {\n"
           "    vec4 c = texture(u_tex, v_texcoord);\n"
-          "    frag_color = vec4(c.rgb * u_alpha, c.a * u_alpha);\n"
+          "    float a = mix(c.a, 1.0, u_opaque) * u_alpha;\n"
+          "    frag_color = vec4(c.rgb * u_alpha, a);\n"
           "}\n"
         : "#version 330 core\n"
           "in vec2 v_texcoord;\n"
           "out vec4 frag_color;\n"
           "uniform sampler2D u_tex;\n"
           "uniform float u_alpha;\n"
+          "uniform float u_opaque;\n"
           "void main() {\n"
           "    vec4 c = texture(u_tex, v_texcoord);\n"
-          "    frag_color = vec4(c.rgb * u_alpha, c.a * u_alpha);\n"
+          "    float a = mix(c.a, 1.0, u_opaque) * u_alpha;\n"
+          "    frag_color = vec4(c.rgb * u_alpha, a);\n"
           "}\n";
 
     GLuint vs = compile_stage(GL_VERTEX_SHADER, vs_src);
@@ -263,6 +275,7 @@ get_cached_shader(glamor_xstans_scene_ctx_t *ctx,
     free_slot->attr_texcoord = glGetAttribLocation(prog, "a_texcoord");
     free_slot->uni_tex = glGetUniformLocation(prog, "u_tex");
     free_slot->uni_alpha = glGetUniformLocation(prog, "u_alpha");
+    free_slot->uni_opaque = glGetUniformLocation(prog, "u_opaque");
     return free_slot;
 }
 
@@ -546,6 +559,7 @@ draw_textured_quad(glamor_xstans_scene_ctx_t *ctx,
                    GLuint tex,
                    bool linear_filter,
                    bool alpha_blend,
+                   bool opaque_source,
                    float alpha,
                    const xstans_color_state_t *src_color,
                    const xstans_color_state_t *dst_color,
@@ -557,17 +571,30 @@ draw_textured_quad(glamor_xstans_scene_ctx_t *ctx,
     glUseProgram(sh->program);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tex);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                    linear_filter ? GL_LINEAR : GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
-                    linear_filter ? GL_LINEAR : GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    GLint saved_min = GL_NEAREST, saved_mag = GL_NEAREST;
+    GLint saved_wrap_s = GL_CLAMP_TO_EDGE, saved_wrap_t = GL_CLAMP_TO_EDGE;
+    if (ctx->has_samplers) {
+        glBindSampler(0, linear_filter ? ctx->sampler_linear : ctx->sampler_nearest);
+    } else {
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &saved_min);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &saved_mag);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, &saved_wrap_s);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, &saved_wrap_t);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                        linear_filter ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+                        linear_filter ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
 
     if (sh->uni_tex >= 0)
         glUniform1i(sh->uni_tex, 0);
     if (sh->uni_alpha >= 0)
         glUniform1f(sh->uni_alpha, alpha);
+    if (sh->uni_opaque >= 0)
+        glUniform1f(sh->uni_opaque, opaque_source ? 1.0f : 0.0f);
     if (!sh->is_passthrough)
         glamor_color_apply_uniforms(sh->program, src_color, dst_color);
 
@@ -600,6 +627,13 @@ draw_textured_quad(glamor_xstans_scene_ctx_t *ctx,
         glDisableVertexAttribArray((GLuint) sh->attr_pos);
     if (sh->attr_texcoord >= 0)
         glDisableVertexAttribArray((GLuint) sh->attr_texcoord);
+
+    if (!ctx->has_samplers) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, saved_min);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, saved_mag);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, saved_wrap_s);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, saved_wrap_t);
+    }
 }
 
 static GLuint
@@ -679,16 +713,20 @@ lookup_window_texture(ScreenPtr screen, uint32_t x11_win_id)
 
     WindowPtr pWin = NULL;
     if (dixLookupWindow(&pWin, (XID) x11_win_id, serverClient, DixReadAccess) != Success ||
-        !pWin || pWin->drawable.class == InputOnly) {
+        !pWin || pWin->drawable.class == InputOnly ||
+        pWin->parent != screen->root ||
+        pWin->redirectDraw == RedirectDrawNone) {
         return 0;
     }
 
+    PixmapPtr screen_pix = (*screen->GetScreenPixmap)(screen);
     PixmapPtr pix = (*screen->GetWindowPixmap)(pWin);
-    if (!pix)
+    if (!pix || pix == screen_pix)
         return 0;
 
     glamor_pixmap_private *priv = glamor_get_pixmap_private(pix);
-    if (!priv || !priv->fbo || priv->gl_fbo == GLAMOR_FBO_UNATTACHED)
+    if (!priv || !priv->fbo || priv->gl_fbo == GLAMOR_FBO_UNATTACHED ||
+        glamor_pixmap_priv_is_large(priv))
         return 0;
 
     return priv->fbo->tex;
@@ -734,6 +772,31 @@ glamor_xstans_scene_create(ScreenPtr screen, struct gbm_device *gbm, int drm_fd)
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint) prev_vbo);
     glBindVertexArray((GLuint) prev_vao);
 
+    ctx->has_samplers = (!ctx->is_gles &&
+                         (epoxy_gl_version() >= 33 ||
+                          epoxy_has_gl_extension("GL_ARB_sampler_objects"))) ||
+                        (ctx->is_gles && epoxy_gl_version() >= 30);
+    if (ctx->has_samplers) {
+        GLuint samplers[2] = { 0, 0 };
+        glGenSamplers(2, samplers);
+        ctx->sampler_nearest = samplers[0];
+        ctx->sampler_linear = samplers[1];
+        if (ctx->sampler_nearest) {
+            glSamplerParameteri(ctx->sampler_nearest, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glSamplerParameteri(ctx->sampler_nearest, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glSamplerParameteri(ctx->sampler_nearest, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glSamplerParameteri(ctx->sampler_nearest, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        if (ctx->sampler_linear) {
+            glSamplerParameteri(ctx->sampler_linear, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glSamplerParameteri(ctx->sampler_linear, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glSamplerParameteri(ctx->sampler_linear, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glSamplerParameteri(ctx->sampler_linear, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        if (!ctx->sampler_nearest || !ctx->sampler_linear)
+            ctx->has_samplers = false;
+    }
+
     return ctx;
 }
 
@@ -762,6 +825,10 @@ glamor_xstans_scene_destroy(glamor_xstans_scene_ctx_t *ctx)
             glDeleteProgram(ctx->shaders[i].program);
     }
 
+    if (ctx->sampler_nearest)
+        glDeleteSamplers(1, &ctx->sampler_nearest);
+    if (ctx->sampler_linear)
+        glDeleteSamplers(1, &ctx->sampler_linear);
     if (ctx->vbo)
         glDeleteBuffers(1, &ctx->vbo);
     if (ctx->vao)
@@ -796,7 +863,19 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
         return false;
 
     crtc_render_target_t *rt = &ctx->crtcs[crtc_idx];
-    scanout_slot_t *slot = &rt->slots[rt->next_slot];
+    /* Pick a scanout slot that is neither currently scanning out nor queued
+     * for a pending KMS pageflip so we never draw into a live display buffer. */
+    size_t chosen_idx = rt->next_slot % GLAMOR_XSTANS_RING_SLOTS;
+    for (size_t attempt = 0; attempt < GLAMOR_XSTANS_RING_SLOTS; attempt++) {
+        size_t idx = (rt->next_slot + attempt) % GLAMOR_XSTANS_RING_SLOTS;
+        uint32_t candidate_fb = rt->slots[idx].fb_id;
+        if (candidate_fb == 0 ||
+            (candidate_fb != rt->active_fb_id && candidate_fb != rt->pending_fb_id)) {
+            chosen_idx = idx;
+            break;
+        }
+    }
+    scanout_slot_t *slot = &rt->slots[chosen_idx];
 
     if (!ensure_scanout_slot(ctx, slot, pass->physical_width,
                              pass->physical_height, pass->scanout_fourcc)) {
@@ -807,18 +886,41 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
                       ensure_linear_fbo(ctx, rt, pass->physical_width,
                                         pass->physical_height);
 
-    /* Save Glamor GL state before rendering scene pass */
+    /* Save ALL Glamor GL state before rendering scene pass */
     GLint prev_fbo = 0, prev_prog = 0, prev_vao = 0, prev_vbo = 0;
+    GLint prev_active_tex = GL_TEXTURE0, prev_tex0 = 0, prev_sampler0 = 0;
     GLint prev_viewport[4] = { 0, 0, 0, 0 };
+    GLint prev_scissor_box[4] = { 0, 0, 0, 0 };
+    GLint prev_blend_src_rgb = GL_ONE, prev_blend_dst_rgb = GL_ZERO;
+    GLint prev_blend_src_a = GL_ONE, prev_blend_dst_a = GL_ZERO;
+    GLboolean prev_color_mask[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
     GLboolean prev_blend = glIsEnabled(GL_BLEND);
     GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
+    GLboolean prev_depth = glIsEnabled(GL_DEPTH_TEST);
+    GLboolean prev_stencil = glIsEnabled(GL_STENCIL_TEST);
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fbo);
     glGetIntegerv(GL_CURRENT_PROGRAM, &prev_prog);
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prev_vao);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prev_vbo);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &prev_active_tex);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev_tex0);
+    if (ctx->has_samplers)
+        glGetIntegerv(GL_SAMPLER_BINDING, &prev_sampler0);
     glGetIntegerv(GL_VIEWPORT, prev_viewport);
+    glGetIntegerv(GL_SCISSOR_BOX, prev_scissor_box);
+    glGetIntegerv(GL_BLEND_SRC_RGB, &prev_blend_src_rgb);
+    glGetIntegerv(GL_BLEND_DST_RGB, &prev_blend_dst_rgb);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &prev_blend_src_a);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &prev_blend_dst_a);
+    glGetBooleanv(GL_COLOR_WRITEMASK, prev_color_mask);
 
     glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glViewport(0, 0, (GLsizei) pass->physical_width, (GLsizei) pass->physical_height);
 
     GLuint target_fbo = use_linear ? rt->linear_fbo : slot->fbo;
@@ -844,7 +946,7 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
                                 pass->physical_width, pass->physical_height,
                                 0.0f, 0.0f, 1.0f, 1.0f,
                                 XSTANS_TRANSFORM_NORMAL);
-            draw_textured_quad(ctx, root_sh, root_tex, true, false, 1.0f,
+            draw_textured_quad(ctx, root_sh, root_tex, true, false, true, 1.0f,
                                &srgb, use_linear ? &linear_space : &pass->output_color,
                                root_verts);
         }
@@ -906,34 +1008,48 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
 
         float alpha = (float) q->alpha_u16 / 65535.0f;
         WindowPtr pWin = NULL;
-        bool has_win = (dixLookupWindow(&pWin, (XID) q->node->x11_window_id,
+        bool has_win = (q->node->x11_window_id != 0 &&
+                        dixLookupWindow(&pWin, (XID) q->node->x11_window_id,
                                         serverClient, DixReadAccess) == Success &&
                         pWin != NULL);
-        bool use_blend = (q->alpha_u16 < 0xFFFFu) ||
-                         (has_win ? (pWin->drawable.depth == 32) : q->has_alpha_blend);
+        if (has_win && (pWin->drawable.class == InputOnly ||
+                        pWin->parent != ctx->screen->root)) {
+            continue;
+        }
+        bool has_src_alpha = has_win ? (pWin->drawable.depth == 32) : q->has_alpha_blend;
+        bool opaque_source = !has_src_alpha;
+        bool use_blend = (q->alpha_u16 < 0xFFFFu) || has_src_alpha;
         if (has_win && pWin->optional && pWin->optional->boundingShape) {
             RegionPtr shape = pWin->optional->boundingShape;
             int nboxes = RegionNumRects(shape);
             BoxPtr boxes = RegionRects(shape);
             if (nboxes <= 0)
                 continue;
+            int win_bw = (int) wBorderWidth(pWin);
             float sx_scale = (q->node->logical_width > 0)
                 ? ((float) q->dst_width / (float) q->node->logical_width) : 1.0f;
             float sy_scale = (q->node->logical_height > 0)
                 ? ((float) q->dst_height / (float) q->node->logical_height) : 1.0f;
             glEnable(GL_SCISSOR_TEST);
             for (int bi = 0; bi < nboxes; bi++) {
-                int bx = q->dst_x + (int) ((float) boxes[bi].x1 * sx_scale);
-                int by = q->dst_y + (int) ((float) boxes[bi].y1 * sy_scale);
-                int bw = (int) ((float) (boxes[bi].x2 - boxes[bi].x1) * sx_scale + 0.5f);
-                int bh = (int) ((float) (boxes[bi].y2 - boxes[bi].y1) * sy_scale + 0.5f);
+                int bx1 = q->dst_x + (int) ((float) (win_bw + boxes[bi].x1) * sx_scale);
+                int by1 = q->dst_y + (int) ((float) (win_bw + boxes[bi].y1) * sy_scale);
+                int bx2 = q->dst_x + (int) ((float) (win_bw + boxes[bi].x2) * sx_scale + 0.5f);
+                int by2 = q->dst_y + (int) ((float) (win_bw + boxes[bi].y2) * sy_scale + 0.5f);
+                if (bx1 < 0) bx1 = 0;
+                if (by1 < 0) by1 = 0;
+                if (bx2 > (int) pass->physical_width) bx2 = (int) pass->physical_width;
+                if (by2 > (int) pass->physical_height) by2 = (int) pass->physical_height;
+                int bw = bx2 - bx1;
+                int bh = by2 - by1;
                 if (bw <= 0 || bh <= 0)
                     continue;
                 /* Top-down FBO coordinates: row 0 is OpenGL y = 0. */
-                glScissor(bx, by, bw, bh);
+                glScissor(bx1, by1, bw, bh);
                 draw_textured_quad(ctx, sh, tex,
                                    q->needs_linear_filter,
                                    use_blend,
+                                   opaque_source,
                                    alpha,
                                    &q->src_color, dst_cs,
                                    verts);
@@ -943,6 +1059,7 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
             draw_textured_quad(ctx, sh, tex,
                                q->needs_linear_filter,
                                use_blend,
+                               opaque_source,
                                alpha,
                                &q->src_color, dst_cs,
                                verts);
@@ -963,7 +1080,7 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
                                 0.0f, 0.0f, 1.0f, 1.0f,
                                 XSTANS_TRANSFORM_NORMAL);
             draw_textured_quad(ctx, resolve_sh, rt->linear_tex,
-                               false, false, 1.0f,
+                               false, false, true, 1.0f,
                                &linear_space, &pass->output_color,
                                full_verts);
         }
@@ -971,8 +1088,10 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
 
     if (num_sampled > 0) {
         int rel_fd = glamor_egl_flush_fence_fd_direct(ctx->screen);
-        if (rel_fd < 0)
-            glFlush();
+        /* Wait for scanout BO rendering to complete before handing to KMS
+         * drmModePageFlip (which has no IN_FENCE_FD on non-atomic drivers
+         * such as radeon or software-glamor virtio-gpu). */
+        glFinish();
         for (size_t s = 0; s < num_sampled; s++) {
             if (rel_fd >= 0) {
                 int dup_fd = dup(rel_fd);
@@ -985,28 +1104,84 @@ glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
         if (rel_fd >= 0)
             close(rel_fd);
     } else {
-        glFlush();
+        /* Guarantee all scanout BO tiles are rasterized and visible to KMS
+         * before drmModePageFlip scans out slot->bo. */
+        glFinish();
     }
 
-    /* Restore Glamor GL state */
+    /* Restore ALL Glamor GL state */
+    glActiveTexture(GL_TEXTURE0);
+    if (ctx->has_samplers)
+        glBindSampler(0, (GLuint) prev_sampler0);
+    glBindTexture(GL_TEXTURE_2D, (GLuint) prev_tex0);
+    glActiveTexture((GLenum) prev_active_tex);
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint) prev_fbo);
     glUseProgram((GLuint) prev_prog);
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint) prev_vbo);
     glBindVertexArray((GLuint) prev_vao);
     glViewport(prev_viewport[0], prev_viewport[1],
                prev_viewport[2], prev_viewport[3]);
+    glScissor(prev_scissor_box[0], prev_scissor_box[1],
+              prev_scissor_box[2], prev_scissor_box[3]);
+    glBlendFuncSeparate((GLenum) prev_blend_src_rgb, (GLenum) prev_blend_dst_rgb,
+                        (GLenum) prev_blend_src_a, (GLenum) prev_blend_dst_a);
+    glColorMask(prev_color_mask[0], prev_color_mask[1],
+                prev_color_mask[2], prev_color_mask[3]);
     if (prev_blend)
         glEnable(GL_BLEND);
     else
         glDisable(GL_BLEND);
     if (prev_scissor)
         glEnable(GL_SCISSOR_TEST);
+    else
+        glDisable(GL_SCISSOR_TEST);
+    if (prev_cull)
+        glEnable(GL_CULL_FACE);
+    if (prev_depth)
+        glEnable(GL_DEPTH_TEST);
+    if (prev_stencil)
+        glEnable(GL_STENCIL_TEST);
 
-    rt->next_slot = (rt->next_slot + 1u) % GLAMOR_XSTANS_RING_SLOTS;
+    rt->next_slot = (chosen_idx + 1u) % GLAMOR_XSTANS_RING_SLOTS;
 
     if (out_fb_id)
         *out_fb_id = slot->fb_id;
     if (out_bo)
         *out_bo = slot->bo;
     return true;
+}
+
+void
+glamor_xstans_scene_note_flip_submitted(glamor_xstans_scene_ctx_t *ctx,
+                                        size_t crtc_idx,
+                                        uint32_t fb_id)
+{
+    if (!ctx || crtc_idx >= XSTANS_MAX_CRTCS || fb_id == 0)
+        return;
+    ctx->crtcs[crtc_idx].pending_fb_id = fb_id;
+}
+
+void
+glamor_xstans_scene_note_flip_completed(glamor_xstans_scene_ctx_t *ctx,
+                                        size_t crtc_idx,
+                                        uint32_t fb_id)
+{
+    if (!ctx || crtc_idx >= XSTANS_MAX_CRTCS || fb_id == 0)
+        return;
+    crtc_render_target_t *rt = &ctx->crtcs[crtc_idx];
+    rt->active_fb_id = fb_id;
+    if (rt->pending_fb_id == fb_id)
+        rt->pending_fb_id = 0;
+}
+
+void
+glamor_xstans_scene_note_flip_aborted(glamor_xstans_scene_ctx_t *ctx,
+                                      size_t crtc_idx,
+                                      uint32_t fb_id)
+{
+    if (!ctx || crtc_idx >= XSTANS_MAX_CRTCS || fb_id == 0)
+        return;
+    crtc_render_target_t *rt = &ctx->crtcs[crtc_idx];
+    if (rt->pending_fb_id == fb_id)
+        rt->pending_fb_id = 0;
 }

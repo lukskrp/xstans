@@ -44,6 +44,9 @@
 
 static bool g_cap_hooks_registered = false;
 
+static bool client_owns_keyboard_focus(ClientPtr client);
+static bool client_owns_pointer_sprite(ClientPtr client);
+
 static bool
 is_root_window(WindowPtr pWin)
 {
@@ -288,6 +291,8 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
             param->status = xstans_cap_enforce_client(client, "display.capture", 0);
             return;
         case X_QueryPointer:
+            if (client_owns_keyboard_focus(client) || client_owns_pointer_sprite(client))
+                return;
             param->status = xstans_cap_enforce_client(client, "display.introspect", 0);
             return;
         case X_ChangeWindowAttributes:
@@ -315,6 +320,10 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
         case EXTENSION_MAJOR_XINPUT:
             if (client->minorOp == X_XISelectEvents) {
                 /* Raw keyboard/pointer events are gated in XACE_RECEIVE_ACCESS */
+                return;
+            }
+            if (client->minorOp == X_XIQueryPointer &&
+                (client_owns_keyboard_focus(client) || client_owns_pointer_sprite(client))) {
                 return;
             }
             break;
@@ -543,6 +552,37 @@ client_owns_keyboard_focus(ClientPtr client)
     return xstans_cap_same_principal(client, dixClientForWindow(focus_win));
 }
 
+static bool
+client_owns_pointer_sprite(ClientPtr client)
+{
+    if (!inputInfo.pointer || !inputInfo.pointer->spriteInfo ||
+        !inputInfo.pointer->spriteInfo->sprite)
+        return false;
+    WindowPtr spr_win = inputInfo.pointer->spriteInfo->sprite->win;
+    if (!spr_win || is_root_window(spr_win))
+        return false;
+    return xstans_cap_same_principal(client, dixClientForWindow(spr_win));
+}
+
+static bool
+client_can_query_pointer_window(ClientPtr client, XID win_id)
+{
+    if (!client || win_id == None)
+        return false;
+    WindowPtr pWin = NULL;
+    if (dixLookupWindow(&pWin, win_id, serverClient, DixGetAttrAccess) != Success || !pWin)
+        return false;
+    /* A client querying pointer coordinates relative to its own window is
+     * required by GTK3/Qt/Xlib (e.g., gdk_x11_device_xi2_query_state). */
+    if (xstans_cap_same_principal(client, dixClientForWindow(pWin)))
+        return true;
+    /* Allow root-window pointer queries only while this client holds keyboard
+     * focus or currently contains the pointer sprite (blocks background spies). */
+    if (is_root_window(pWin))
+        return client_owns_keyboard_focus(client) || client_owns_pointer_sprite(client);
+    return false;
+}
+
 static void
 cap_hook_selection_access(CallbackListPtr *pcbl, void *unused, void *calldata)
 {
@@ -607,6 +647,11 @@ cap_hook_device_access(CallbackListPtr *pcbl, void *unused, void *calldata)
     case X_QueryPointer:
         if (xstans_cap_client_has_cap(client, "window.manage", 0))
             return;
+        if (client->requestBuffer) {
+            const xResourceReq *req = (const xResourceReq *) client->requestBuffer;
+            if (client_can_query_pointer_window(client, req->id))
+                return;
+        }
         param->status = xstans_cap_enforce_client(client, "display.introspect", 0);
         return;
 
@@ -663,6 +708,9 @@ cap_hook_device_access(CallbackListPtr *pcbl, void *unused, void *calldata)
         case X_ListInputDevices:
         case X_XIQueryVersion:
         case X_XIQueryDevice:
+        case X_XIChangeCursor:
+        case X_XISetClientPointer:
+        case X_XIGetFocus:
         case X_XISelectEvents:
         case X_XIGetSelectedEvents:
         case X_XIGetClientPointer:
@@ -675,6 +723,12 @@ cap_hook_device_access(CallbackListPtr *pcbl, void *unused, void *calldata)
         case X_XIQueryPointer:
             if (xstans_cap_client_has_cap(client, "window.manage", 0))
                 return;
+            if (client->requestBuffer) {
+                const xXIQueryPointerReq *req =
+                    (const xXIQueryPointerReq *) client->requestBuffer;
+                if (client_can_query_pointer_window(client, req->win))
+                    return;
+            }
             param->status = xstans_cap_enforce_client(client, "display.introspect", 0);
             return;
         case X_XIWarpPointer:

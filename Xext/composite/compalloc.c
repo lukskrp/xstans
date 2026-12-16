@@ -93,11 +93,12 @@ comp_notify_xstans_native_damage(WindowPtr pWin, RegionPtr pRegion)
     if (!scene || !pWin)
         return;
 
+    int bw = (int) wBorderWidth(pWin);
     xstans_rect_t rect = {
-        .x = pWin->drawable.x,
-        .y = pWin->drawable.y,
-        .width = pWin->drawable.width,
-        .height = pWin->drawable.height,
+        .x = (int32_t) pWin->drawable.x - bw,
+        .y = (int32_t) pWin->drawable.y - bw,
+        .width = (uint32_t) pWin->drawable.width + (uint32_t) (2 * bw),
+        .height = (uint32_t) pWin->drawable.height + (uint32_t) (2 * bw),
     };
     if (pRegion && RegionNotEmpty(pRegion)) {
         BoxPtr ext = RegionExtents(pRegion);

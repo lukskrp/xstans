@@ -209,6 +209,36 @@ xstans_scene_remove_by_window(xstans_scene_t *scene, uint32_t x11_window_id)
     return xstans_scene_remove_node(scene, node);
 }
 
+bool
+xstans_scene_reparent_node(xstans_scene_t *scene,
+                           xstans_scene_node_t *node,
+                           xstans_scene_node_t *new_parent)
+{
+    if (!scene || !node || node == scene->root)
+        return false;
+
+    xstans_scene_node_t *target = new_parent ? new_parent : scene->root;
+    if (target == node)
+        return false;
+
+    /* Reject cycles where target is a descendant of node */
+    for (xstans_scene_node_t *anc = target; anc != NULL; anc = anc->parent) {
+        if (anc == node)
+            return false;
+    }
+
+    if (node->parent == target)
+        return true;
+
+    detach_from_parent(node);
+    node->parent = target;
+    if (target) {
+        node->next_sibling = target->first_child;
+        target->first_child = node;
+    }
+    return true;
+}
+
 xstans_scene_node_t *
 xstans_scene_find_by_id(xstans_scene_t *scene, uint64_t node_id)
 {

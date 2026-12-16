@@ -80,6 +80,8 @@ typedef struct {
     xstans_kms_present_t     *pres;
     size_t                    crtc_idx;
     uint32_t                  crtc_bit;
+    uint32_t                  gpu_scanout_fb;
+    bool                      transient_busy;
     xstans_gpu_plan_t         plan;
     xstans_compositor_pass_t  pass;
     bool                      has_pass;
@@ -492,6 +494,12 @@ ms_xstans_flip_handler(uint64_t msc, uint64_t usec, void *data)
         pres->prev_scanout_bundles[req->crtc_idx] = req->scanout_bundle;
         memset(&req->scanout_bundle, 0, sizeof(req->scanout_bundle));
 
+#ifdef GLAMOR
+        if (pres->glamor_scene && req->gpu_scanout_fb != 0)
+            glamor_xstans_scene_note_flip_completed(pres->glamor_scene,
+                                                    req->crtc_idx,
+                                                    req->gpu_scanout_fb);
+#endif
         xstans_flip_complete_crtc(&pres->flip_slots[req->crtc_idx], req->crtc_bit);
         uint64_t presented_ns = usec ? (usec * 1000ull) : monotonic_now_ns();
         xstans_compositor_on_crtc_presented(&pres->comp,
@@ -517,9 +525,19 @@ ms_xstans_flip_abort(void *data)
 
     xstans_kms_present_t *pres = req->pres;
     if (pres && req->crtc_idx < XSTANS_MAX_CRTCS) {
-        xstans_flip_quarantine(&pres->flip_slots[req->crtc_idx]);
+#ifdef GLAMOR
+        if (pres->glamor_scene && req->gpu_scanout_fb != 0)
+            glamor_xstans_scene_note_flip_aborted(pres->glamor_scene,
+                                                  req->crtc_idx,
+                                                  req->gpu_scanout_fb);
+#endif
         xstans_compositor_abort_flip(&pres->comp, req->crtc_idx);
-        pres->quarantined[req->crtc_idx] = true;
+        if (!req->transient_busy) {
+            xstans_flip_quarantine(&pres->flip_slots[req->crtc_idx]);
+            pres->quarantined[req->crtc_idx] = true;
+        } else {
+            xstans_flip_recover(&pres->flip_slots[req->crtc_idx]);
+        }
     }
     free(req);
 }
@@ -1040,8 +1058,17 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
         }
         if (pres->gpu_fb_bufs[c])
             pres->gpu_fb_bufs[c]->kms_fb_id = ms->drmmode.fb_id;
-        inputs[num_inputs].direct_scanout_node =
+        xstans_scene_node_t *ds_node =
             (oi < scene->num_output_states) ? scene->output_state[oi].direct_scanout_node : NULL;
+        if (ds_node && ds_node->x11_window_id != 0 && serverClient) {
+            WindowPtr ds_win = NULL;
+            if (dixLookupWindow(&ds_win, (XID) ds_node->x11_window_id,
+                                serverClient, DixReadAccess) == Success &&
+                ds_win && ds_win->optional && ds_win->optional->boundingShape) {
+                ds_node = NULL;
+            }
+        }
+        inputs[num_inputs].direct_scanout_node = ds_node;
         inputs[num_inputs].gpu_composite_buffer = pres->gpu_fb_bufs[c];
         out_index_for_input[num_inputs] = oi;
         crtc_index_for_input[num_inputs] = c;
@@ -1108,6 +1135,7 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
                     scanout_fb != 0) {
                     fb_id = scanout_fb;
                     gpu_scanout_fb = scanout_fb;
+                    freq->gpu_scanout_fb = scanout_fb;
                     rendered_native = true;
                 } else {
                     xstans_flip_quarantine(&pres->flip_slots[c]);
@@ -1189,16 +1217,29 @@ xstans_kms_present_block_handler(ScreenPtr pScreen,
             }
         }
 
-        if (rc != 0) {
+        if (rc == 0) {
+#ifdef GLAMOR
+            if (pres->glamor_scene && gpu_scanout_fb != 0)
+                glamor_xstans_scene_note_flip_submitted(pres->glamor_scene,
+                                                        c, gpu_scanout_fb);
+#endif
+            xstans_scene_clear_output_damage(scene, oi);
+        } else if (rc == -EBUSY || (rc < 0 && errno == EBUSY)) {
+            /* Transient KMS backpressure (common on non-atomic drivers such as
+             * radeon when a previous vblank has not completed yet): do NOT
+             * quarantine Glamor and do NOT drop scene damage — retry shortly. */
+            freq->transient_busy = true;
+            ms_drm_abort_seq(pScrn, qseq);
+            AdjustWaitForDelay(timeout, 4);
+        } else {
             ms_drm_abort_seq(pScrn, qseq);
             /* If pageflip is unavailable on a software KMS driver (e.g. bochs),
              * still advance compositor presentation feedback so clients never stall. */
             xstans_compositor_on_crtc_presented(&pres->comp, c, now_ns,
                                                 &plan,
                                                 had_pass ? &fallback_pass : NULL);
+            xstans_scene_clear_output_damage(scene, oi);
         }
-
-        xstans_scene_clear_output_damage(scene, oi);
     }
 }
 

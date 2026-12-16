@@ -452,6 +452,8 @@ xstans_color_build_glsl_fragment(const xstans_color_state_t *src,
         "uniform float u_src_max_nits;\n"
         "uniform float u_dst_max_nits;\n"
         "uniform float u_ref_white_nits;\n"
+        "uniform float u_alpha;\n"
+        "uniform float u_opaque;\n"
         "\n"
         "vec3 decode_srgb(vec3 c) {\n"
         "    vec3 lo = c / 12.92;\n"
@@ -521,7 +523,8 @@ xstans_color_build_glsl_fragment(const xstans_color_state_t *src,
         "    rgb = %s;\n"
         "    rgb = max(u_gamut_matrix * rgb, vec3(0.0));\n"
         "    %s\n"
-        "    frag_color = vec4(%s, texel.a);\n"
+        "    float out_a = mix(texel.a, 1.0, u_opaque) * u_alpha;\n"
+        "    frag_color = vec4((%s) * u_alpha, out_a);\n"
         "}\n",
         is_gles ? "#version 300 es" : "#version 330 core",
         is_gles ? "precision highp float;" : "",

@@ -124,8 +124,11 @@ lookup_quad_pixmap(ScreenPtr screen,
         dixLookupWindow(&pWin, (XID) q->node->x11_window_id,
                         serverClient, DixReadAccess) == Success &&
         pWin != NULL) {
-        if (pWin->drawable.class == InputOnly)
+        if (pWin->drawable.class == InputOnly ||
+            pWin->parent != screen->root ||
+            pWin->redirectDraw == RedirectDrawNone) {
             return NULL;
+        }
         if (out_win)
             *out_win = pWin;
     }
@@ -305,9 +308,10 @@ xstans_sw_scene_render_pass(xstans_sw_scene_ctx_t *ctx,
                 ? ((double) q->dst_width / (double) q->node->logical_width) : 1.0;
             double sy_scale = (q->node->logical_height > 0)
                 ? ((double) q->dst_height / (double) q->node->logical_height) : 1.0;
+            double win_bw = (double) wBorderWidth(pWin);
             for (int bi = 0; bi < nboxes; bi++) {
-                int32_t bx = dx + (int32_t) ((double) boxes[bi].x1 * sx_scale);
-                int32_t by = dy + (int32_t) ((double) boxes[bi].y1 * sy_scale);
+                int32_t bx = dx + (int32_t) ((win_bw + (double) boxes[bi].x1) * sx_scale);
+                int32_t by = dy + (int32_t) ((win_bw + (double) boxes[bi].y1) * sy_scale);
                 uint32_t bw = (uint32_t) ((double) (boxes[bi].x2 - boxes[bi].x1) * sx_scale + 0.5);
                 uint32_t bh = (uint32_t) ((double) (boxes[bi].y2 - boxes[bi].y1) * sy_scale + 0.5);
                 if (bw > 0 && bh > 0)

@@ -81,6 +81,9 @@ bool                 xstans_scene_remove_node(xstans_scene_t *scene,
                                               xstans_scene_node_t *node);
 bool                 xstans_scene_remove_by_window(xstans_scene_t *scene,
                                                    uint32_t x11_window_id);
+bool                 xstans_scene_reparent_node(xstans_scene_t *scene,
+                                                xstans_scene_node_t *node,
+                                                xstans_scene_node_t *new_parent);
 
 xstans_scene_node_t *xstans_scene_find_by_id(xstans_scene_t *scene, uint64_t node_id);
 xstans_scene_node_t *xstans_scene_find_by_window(xstans_scene_t *scene,

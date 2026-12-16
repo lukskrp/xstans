@@ -190,12 +190,19 @@ xstans_surface_can_zero_copy_present(WindowPtr pWin,
     if (!pWin || !pixmap || !is_full_update || x_off != 0 || y_off != 0)
         return false;
 
+    ScreenPtr screen = pWin->drawable.pScreen;
+    if (!screen || pWin->parent != screen->root ||
+        pWin->redirectDraw == RedirectDrawNone ||
+        (pWin->optional && pWin->optional->boundingShape)) {
+        return false;
+    }
+
     if (pixmap->drawable.width != pWin->drawable.width ||
         pixmap->drawable.height != pWin->drawable.height) {
         return false;
     }
 
-    return screen_has_dri3_export(pWin->drawable.pScreen);
+    return screen_has_dri3_export(screen);
 }
 
 bool
@@ -332,7 +339,11 @@ xstans_surface_attach_present_pixmap(WindowPtr pWin,
         buf->owns_kms_fb = true;
     }
 
+    bool is_toplevel = (pWin->parent == screen->root &&
+                        pWin->redirectDraw != RedirectDrawNone);
+    bool is_shaped = (pWin->optional && pWin->optional->boundingShape != NULL);
     bool zero_copy = is_dmabuf && is_full_update &&
+                     is_toplevel && !is_shaped &&
                      x_off == 0 && y_off == 0 &&
                      width == pWin->drawable.width &&
                      height == pWin->drawable.height;
@@ -386,8 +397,11 @@ xstans_surface_attach_present_pixmap(WindowPtr pWin,
                                 pWin->drawable.x, pWin->drawable.y,
                                 pWin->drawable.width, pWin->drawable.height,
                                 width, height);
-    if ((pWin->drawable.depth == 24 || pWin->drawable.depth == 30) &&
-        !surf->committed.has_opaque_rect && !surf->pending.has_opaque_rect) {
+    if (is_shaped) {
+        xstans_rect_t empty = { 0, 0, 0, 0 };
+        xstans_surface_set_opaque_rect(surf, false, empty);
+    } else if ((pWin->drawable.depth == 24 || pWin->drawable.depth == 30) &&
+               !surf->committed.has_opaque_rect && !surf->pending.has_opaque_rect) {
         xstans_rect_t full = { 0, 0, pWin->drawable.width, pWin->drawable.height };
         xstans_surface_set_opaque_rect(surf, true, full);
     }
@@ -395,18 +409,31 @@ xstans_surface_attach_present_pixmap(WindowPtr pWin,
     xstans_surface_attach_buffer(surf, buf);
     (void) xstans_surface_commit(surf);
 
-    /* Update scene node geometry & accumulate per-output damage. */
+    /* Update scene node geometry (for top-level windows) & accumulate damage
+     * on the window or its top-level ancestor frame. */
     xstans_scene_t *scene = xstans_server_scene(srv);
     if (scene) {
+        WindowPtr dmg_win = pWin;
+        while (dmg_win && dmg_win->parent && dmg_win->parent != screen->root)
+            dmg_win = dmg_win->parent;
+
         xstans_scene_node_t *node =
             xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id);
         if (node) {
             if (node->surface != surf)
                 xstans_scene_node_attach_surface(node, surf);
-            uint32_t lw = surf->logical_width ? surf->logical_width : pWin->drawable.width;
-            uint32_t lh = surf->logical_height ? surf->logical_height : pWin->drawable.height;
-            xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y, lw, lh);
+            if (is_toplevel) {
+                int bw = (int) wBorderWidth(pWin);
+                uint32_t lw = (uint32_t) pWin->drawable.width + (uint32_t) (2 * bw);
+                uint32_t lh = (uint32_t) pWin->drawable.height + (uint32_t) (2 * bw);
+                xstans_scene_node_set_geometry(node,
+                                               (int32_t) pWin->drawable.x - bw,
+                                               (int32_t) pWin->drawable.y - bw,
+                                               lw, lh);
+            }
+        }
 
+        if (dmg_win) {
             size_t nout = xstans_server_output_count(srv);
             if (nout > 0) {
                 xstans_output_t outs[XSTANS_MAX_OUTPUTS];
@@ -419,11 +446,12 @@ xstans_surface_attach_present_pixmap(WindowPtr pWin,
                         outs[filled++] = *o;
                 }
                 if (filled > 0) {
+                    int bw = (int) wBorderWidth(dmg_win);
                     xstans_rect_t dmg = {
-                        .x = node->logical_x,
-                        .y = node->logical_y,
-                        .width = node->logical_width,
-                        .height = node->logical_height,
+                        .x = (int32_t) dmg_win->drawable.x - bw,
+                        .y = (int32_t) dmg_win->drawable.y - bw,
+                        .width = (uint32_t) dmg_win->drawable.width + (uint32_t) (2 * bw),
+                        .height = (uint32_t) dmg_win->drawable.height + (uint32_t) (2 * bw),
                     };
                     xstans_scene_add_damage(scene, outs, filled, dmg);
                 }

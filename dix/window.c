@@ -195,10 +195,45 @@ xstans_scene_mark_window_damaged(WindowPtr pWin, xstans_rect_t rect)
         xstans_scene_add_damage(scene, outs, filled, rect);
 }
 
+static bool
+xstans_window_is_compositable_toplevel(WindowPtr pWin)
+{
+    return pWin != NULL &&
+           pWin->drawable.pScreen != NULL &&
+           pWin->parent == pWin->drawable.pScreen->root &&
+           pWin->drawable.class == InputOutput;
+}
+
+static xstans_rect_t
+xstans_window_backing_rect(WindowPtr pWin)
+{
+    int bw = (int) wBorderWidth(pWin);
+    xstans_rect_t r = {
+        .x = (int32_t) pWin->drawable.x - bw,
+        .y = (int32_t) pWin->drawable.y - bw,
+        .width = (uint32_t) pWin->drawable.width + (uint32_t) (2 * bw),
+        .height = (uint32_t) pWin->drawable.height + (uint32_t) (2 * bw),
+    };
+    return r;
+}
+
+static WindowPtr
+xstans_window_toplevel_ancestor(WindowPtr pWin)
+{
+    if (!pWin || !pWin->drawable.pScreen)
+        return NULL;
+    WindowPtr root = pWin->drawable.pScreen->root;
+    WindowPtr cur = pWin;
+    while (cur && cur->parent && cur->parent != root)
+        cur = cur->parent;
+    return (cur && cur->parent == root) ? cur : NULL;
+}
+
 static void
 xstans_scene_sync_sibling_z(WindowPtr pParent)
 {
-    if (!pParent)
+    if (!pParent || !pParent->drawable.pScreen ||
+        pParent != pParent->drawable.pScreen->root)
         return;
 
     xstans_server_t *srv = xstans_server_default();
@@ -215,9 +250,60 @@ xstans_scene_sync_sibling_z(WindowPtr pParent)
             continue;
         xstans_scene_node_t *node =
             xstans_scene_find_by_window(scene, (uint32_t) pChild->drawable.id);
-        if (node)
+        if (!node)
+            continue;
+        if (pChild->drawable.class == InputOutput)
             xstans_scene_node_set_z_order(node, z++);
+        else
+            xstans_scene_node_set_z_order(node, 0);
     }
+}
+
+static void
+xstans_scene_sync_window_node(WindowPtr pWin, bool sync_z)
+{
+    if (!pWin || pWin->drawable.id == None)
+        return;
+
+    xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+    xstans_scene_node_t *node =
+        scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
+    if (!node)
+        return;
+
+    xstans_rect_t rect = xstans_window_backing_rect(pWin);
+    xstans_scene_node_set_geometry(node, rect.x, rect.y, rect.width, rect.height);
+
+    if (xstans_window_is_compositable_toplevel(pWin)) {
+        xstans_scene_node_set_visible(node, pWin->viewable != FALSE);
+        if (sync_z)
+            xstans_scene_sync_sibling_z(pWin->parent);
+    } else {
+        /* Child subwindows and InputOnly windows do not own independent
+         * Composite backing pixmaps; they render into their top-level
+         * ancestor's backing pixmap and must never be composited separately. */
+        xstans_scene_node_set_visible(node, false);
+        xstans_scene_node_set_z_order(node, 0);
+    }
+}
+
+void
+xstans_scene_notify_shape_changed(WindowPtr pWin)
+{
+    if (!pWin || !pWin->drawable.pScreen)
+        return;
+    if (pWin->optional && pWin->optional->boundingShape) {
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        xstans_scene_node_t *node =
+            scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
+        if (node && node->surface) {
+            node->surface->committed.has_opaque_rect = false;
+            node->surface->pending.has_opaque_rect = false;
+        }
+    }
+    WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+    if (top && top->viewable && top->drawable.class == InputOutput)
+        xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
 }
 
 
@@ -1003,9 +1089,10 @@ dixCreateWindow(Window wid, WindowPtr pParent, int x, int y, unsigned w,
             xstans_scene_node_t *node =
                 xstans_scene_add_node(scene, parent_node, XSTANS_SCENE_NODE_SURFACE, (uint32_t) wid);
             if (node) {
+                xstans_rect_t init_rect = xstans_window_backing_rect(pWin);
                 xstans_scene_node_set_owner_client(node, client ? (uint32_t) client->index : 0u);
-                xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
-                                               pWin->drawable.width, pWin->drawable.height);
+                xstans_scene_node_set_geometry(node, init_rect.x, init_rect.y,
+                                               init_rect.width, init_rect.height);
                 xstans_scene_node_set_visible(node, false);
             }
         }
@@ -1147,8 +1234,22 @@ DeleteWindow(void *value, XID wid)
         xstans_input_on_window_gone((uint32_t) pWin->drawable.id,
                                     XSTANS_INPUT_REASON_WINDOW_UNMAPPED);
         xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
-        if (scene)
+        if (scene) {
+            xstans_scene_node_t *node =
+                xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id);
+            if (node && node->visible) {
+                xstans_rect_t gone_rect = {
+                    node->logical_x, node->logical_y,
+                    node->logical_width, node->logical_height
+                };
+                xstans_scene_mark_window_damaged(pWin, gone_rect);
+            } else {
+                WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+                if (top && top != pWin && top->viewable)
+                    xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
+            }
             xstans_scene_remove_by_window(scene, (uint32_t) pWin->drawable.id);
+        }
     }
 
     FreeWindowResources(pWin);
@@ -2472,19 +2573,22 @@ ConfigureWindow(WindowPtr pWin, Mask mask, XID *vlist, ClientPtr client)
         xstans_scene_node_t *node =
             scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
         if (node) {
+            bool was_visible = node->visible;
             xstans_rect_t old_rect = {
                 node->logical_x, node->logical_y,
                 node->logical_width, node->logical_height
             };
-            xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
-                                           pWin->drawable.width, pWin->drawable.height);
-            xstans_scene_sync_sibling_z(pWin->parent);
-            xstans_scene_mark_window_damaged(pWin, old_rect);
-            xstans_rect_t new_rect = {
-                pWin->drawable.x, pWin->drawable.y,
-                pWin->drawable.width, pWin->drawable.height
-            };
-            xstans_scene_mark_window_damaged(pWin, new_rect);
+            xstans_scene_sync_window_node(pWin, true);
+            if (xstans_window_is_compositable_toplevel(pWin)) {
+                if (was_visible)
+                    xstans_scene_mark_window_damaged(pWin, old_rect);
+                if (pWin->viewable)
+                    xstans_scene_mark_window_damaged(pWin, xstans_window_backing_rect(pWin));
+            } else {
+                WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+                if (top && top->viewable)
+                    xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
+            }
         }
     }
     return Success;
@@ -2552,6 +2656,15 @@ CirculateWindow(WindowPtr pParent, int direction, ClientPtr client)
     ReflectStackChange(pWin,
                        (direction == RaiseLowest) ? pFirst : NullWindow,
                        VTStack);
+
+    xstans_scene_sync_sibling_z(pParent);
+    if (xstans_window_is_compositable_toplevel(pWin) && pWin->viewable) {
+        xstans_scene_mark_window_damaged(pWin, xstans_window_backing_rect(pWin));
+    } else {
+        WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+        if (top && top->viewable)
+            xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
+    }
 
     return Success;
 }
@@ -2652,6 +2765,32 @@ ReparentWindow(WindowPtr pWin, WindowPtr pParent,
     ResizeChildrenWinSize(pWin, 0, 0, 0, 0);
 
     CheckWindowOptionalNeed(pWin);
+
+    if (pWin->drawable.id != None) {
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        xstans_scene_node_t *node =
+            scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
+        if (node) {
+            bool was_visible = node->visible;
+            xstans_rect_t old_rect = {
+                node->logical_x, node->logical_y,
+                node->logical_width, node->logical_height
+            };
+            xstans_scene_node_t *new_parent_node =
+                (pParent && pParent != pScreen->root)
+                    ? xstans_scene_find_by_window(scene, (uint32_t) pParent->drawable.id)
+                    : NULL;
+            xstans_scene_reparent_node(scene, node, new_parent_node);
+            xstans_scene_sync_window_node(pWin, true);
+            if (pPriorParent == pScreen->root || pParent == pScreen->root)
+                xstans_scene_sync_sibling_z(pScreen->root);
+            if (was_visible)
+                xstans_scene_mark_window_damaged(pWin, old_rect);
+            WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+            if (top && top->viewable)
+                xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
+        }
+    }
 
     if (WasMapped)
         MapWindow(pWin, client);
@@ -2781,19 +2920,13 @@ MapWindow(WindowPtr pWin, ClientPtr client)
     }
 
     if (pWin->drawable.id != None) {
-        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
-        xstans_scene_node_t *node =
-            scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
-        if (node) {
-            xstans_scene_node_set_geometry(node, pWin->drawable.x, pWin->drawable.y,
-                                           pWin->drawable.width, pWin->drawable.height);
-            xstans_scene_node_set_visible(node, pWin->viewable != FALSE);
-            xstans_scene_sync_sibling_z(pWin->parent);
-            xstans_rect_t map_rect = {
-                pWin->drawable.x, pWin->drawable.y,
-                pWin->drawable.width, pWin->drawable.height
-            };
-            xstans_scene_mark_window_damaged(pWin, map_rect);
+        xstans_scene_sync_window_node(pWin, true);
+        if (xstans_window_is_compositable_toplevel(pWin) && pWin->viewable) {
+            xstans_scene_mark_window_damaged(pWin, xstans_window_backing_rect(pWin));
+        } else {
+            WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+            if (top && top->viewable)
+                xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
         }
     }
 
@@ -2857,6 +2990,18 @@ MapSubwindows(WindowPtr pParent, ClientPtr client)
                                               VTMap);
         }
         WindowsRestructured();
+        if (pParent == pScreen->root) {
+            for (WindowPtr pChild = pParent->firstChild; pChild; pChild = pChild->nextSib) {
+                xstans_scene_sync_window_node(pChild, false);
+                if (xstans_window_is_compositable_toplevel(pChild) && pChild->viewable)
+                    xstans_scene_mark_window_damaged(pChild, xstans_window_backing_rect(pChild));
+            }
+            xstans_scene_sync_sibling_z(pParent);
+        } else {
+            WindowPtr top = xstans_window_toplevel_ancestor(pParent);
+            if (top && top->viewable)
+                xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
+        }
     }
 }
 
@@ -2947,12 +3092,19 @@ UnmapWindow(WindowPtr pWin, Bool fromConfigure)
         xstans_scene_node_t *node =
             scene ? xstans_scene_find_by_window(scene, (uint32_t) pWin->drawable.id) : NULL;
         if (node) {
+            bool was_visible = node->visible;
             xstans_rect_t unmap_rect = {
                 node->logical_x, node->logical_y,
                 node->logical_width, node->logical_height
             };
             xstans_scene_node_set_visible(node, false);
-            xstans_scene_mark_window_damaged(pWin, unmap_rect);
+            if (was_visible) {
+                xstans_scene_mark_window_damaged(pWin, unmap_rect);
+            } else {
+                WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+                if (top && top->viewable)
+                    xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
+            }
         }
     }
     return Success;
@@ -3022,6 +3174,27 @@ UnmapSubwindows(WindowPtr pWin)
     if (wasRealized) {
         WindowsRestructured();
         WindowGone(pWin);
+    }
+    if (pWin == pScreen->root) {
+        xstans_scene_t *scene = xstans_server_scene(xstans_server_default());
+        for (WindowPtr pChild = pWin->firstChild; pChild; pChild = pChild->nextSib) {
+            if (pChild->drawable.id == None)
+                continue;
+            xstans_scene_node_t *node =
+                scene ? xstans_scene_find_by_window(scene, (uint32_t) pChild->drawable.id) : NULL;
+            if (node && node->visible && !pChild->viewable) {
+                xstans_rect_t r = {
+                    node->logical_x, node->logical_y,
+                    node->logical_width, node->logical_height
+                };
+                xstans_scene_node_set_visible(node, false);
+                xstans_scene_mark_window_damaged(pChild, r);
+            }
+        }
+    } else {
+        WindowPtr top = xstans_window_toplevel_ancestor(pWin);
+        if (top && top->viewable)
+            xstans_scene_mark_window_damaged(top, xstans_window_backing_rect(top));
     }
 }
 

@@ -517,6 +517,69 @@ test_session_lock_multi_monitor_owner_and_dead_locked(void)
     xstans_scene_fini(&scene);
 }
 
+static void
+test_scene_reparent_and_toplevel_isolation(void)
+{
+    xstans_scene_t scene;
+    xstans_scene_init(&scene);
+
+    xstans_output_t out;
+    memset(&out, 0, sizeof(out));
+    out.id = 1u;
+    out.logical_width = 1920u;
+    out.logical_height = 1080u;
+    out.physical_width = 1920u;
+    out.physical_height = 1080u;
+    out.connected = true;
+
+    xstans_surface_t client_surf;
+    xstans_surface_init(&client_surf, 7001u, 12u);
+
+    /* Client creates top-level window W and attaches surface before WM reparents */
+    xstans_scene_node_t *win =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x7001u);
+    xstans_scene_node_attach_surface(win, &client_surf);
+    xstans_scene_node_set_geometry(win, 100, 100, 640, 480);
+    xstans_scene_node_set_z_order(win, 1);
+    xstans_scene_node_set_visible(win, true);
+
+    /* WM creates decoration frame F and reparents W into F */
+    xstans_scene_node_t *frame =
+        xstans_scene_add_node(&scene, NULL, XSTANS_SCENE_NODE_SURFACE, 0x7002u);
+    xstans_scene_node_set_geometry(frame, 96, 72, 648, 512);
+    xstans_scene_node_set_z_order(frame, 2);
+    xstans_scene_node_set_visible(frame, true);
+
+    /* Cycle rejection: cannot reparent frame under itself or a descendant */
+    assert(!xstans_scene_reparent_node(&scene, frame, frame));
+    assert(xstans_scene_reparent_node(&scene, win, frame));
+    assert(win->parent == frame);
+    assert(win->surface == &client_surf);
+    assert(!xstans_scene_reparent_node(&scene, frame, win));
+
+    /* Mirror dix/window.c top-level invariant: reparented child is hidden */
+    xstans_scene_node_set_visible(win, false);
+    xstans_scene_node_set_z_order(win, 0);
+
+    xstans_scene_update_visibility(&scene, &out, 1);
+    xstans_scene_node_t *vis[8];
+    assert(xstans_scene_collect_visible_for_output(&scene, 0, vis, 8) == 1u);
+    assert(vis[0] == frame);
+
+    /* Unreparent W back to root: surface stays intact and W becomes visible again */
+    assert(xstans_scene_reparent_node(&scene, win, NULL));
+    assert(win->parent == scene.root);
+    assert(win->surface == &client_surf);
+    xstans_scene_node_set_visible(win, true);
+    xstans_scene_node_set_z_order(win, 3);
+    xstans_scene_update_visibility(&scene, &out, 1);
+    assert(xstans_scene_collect_visible_for_output(&scene, 0, vis, 8) == 2u);
+    assert(vis[0] == frame && vis[1] == win);
+
+    xstans_surface_fini(&client_surf);
+    xstans_scene_fini(&scene);
+}
+
 int
 main(void)
 {
@@ -526,6 +589,7 @@ main(void)
     test_buffer_explicit_sync_fences_and_release();
     test_client_buffer_direct_scanout_and_plane_alloc();
     test_session_lock_multi_monitor_owner_and_dead_locked();
-    printf("xstans:scene-object-unit: buffer/surface/scene-graph/explicit-sync/lock & scanout passed\n");
+    test_scene_reparent_and_toplevel_isolation();
+    printf("xstans:scene-object-unit: buffer/surface/scene-graph/explicit-sync/lock/reparent & scanout passed\n");
     return 0;
 }

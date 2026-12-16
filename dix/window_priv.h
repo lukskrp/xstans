@@ -90,5 +90,6 @@ int DoCreateWindowReq(ClientPtr client, xCreateWindowReq *stuff, XID *xids);
 
 void PrintPassiveGrabs(void);
 void PrintWindowTree(void);
+void xstans_scene_notify_shape_changed(WindowPtr pWin);
 
 #endif /* _XSERVER_DIX_WINDOW_PRIV_H */

@@ -674,6 +674,7 @@ miSetShape(WindowPtr pWin, int kind)
                                                   VTOther);
             }
         }
+        xstans_scene_notify_shape_changed(pWin);
     }
     if (pWin->realized)
         WindowsRestructured();

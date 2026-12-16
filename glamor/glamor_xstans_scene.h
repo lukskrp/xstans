@@ -33,4 +33,16 @@ bool glamor_xstans_scene_render_pass(glamor_xstans_scene_ctx_t *ctx,
                                      uint32_t *out_fb_id,
                                      struct gbm_bo **out_bo);
 
+/* Track scanout BO ownership across async KMS pageflips so the renderer never
+ * draws into a GBM scanout buffer currently being scanned out or queued. */
+void glamor_xstans_scene_note_flip_submitted(glamor_xstans_scene_ctx_t *ctx,
+                                             size_t crtc_idx,
+                                             uint32_t fb_id);
+void glamor_xstans_scene_note_flip_completed(glamor_xstans_scene_ctx_t *ctx,
+                                             size_t crtc_idx,
+                                             uint32_t fb_id);
+void glamor_xstans_scene_note_flip_aborted(glamor_xstans_scene_ctx_t *ctx,
+                                           size_t crtc_idx,
+                                           uint32_t fb_id);
+
 #endif /* GLAMOR_XSTANS_SCENE_H */

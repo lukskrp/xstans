@@ -221,8 +221,8 @@ is_safe_root_read_property(const char *name)
     return false;
 }
 
-static bool
-is_own_reparented_frame(ClientPtr client, WindowPtr pWin)
+bool
+xstans_cap_is_own_reparented_frame(ClientPtr client, WindowPtr pWin)
 {
     if (!pWin || !client)
         return false;
@@ -401,10 +401,16 @@ cap_hook_resource_access(CallbackListPtr *pcbl, void *unused, void *calldata)
         return;
     }
 
-    /* Reparenting-WM frame tolerance for own window geometry/coords (PR #4074) */
+    /* Reparenting-WM frame tolerance for own window geometry, attributes,
+     * and pointer tree walks (PR #4074 + GTK3 gdk_x11_device_xi2_window_at_position). */
     if (param->rtype == X11_RESTYPE_WINDOW &&
-        (client->majorOp == X_TranslateCoords || client->majorOp == X_GetGeometry) &&
-        is_own_reparented_frame(client, (WindowPtr) param->res)) {
+        (client->majorOp == X_TranslateCoords ||
+         client->majorOp == X_GetGeometry ||
+         client->majorOp == X_GetWindowAttributes ||
+         client->majorOp == X_QueryPointer ||
+         (client->majorOp == EXTENSION_MAJOR_XINPUT &&
+          client->minorOp == X_XIQueryPointer)) &&
+        xstans_cap_is_own_reparented_frame(client, (WindowPtr) param->res)) {
         return;
     }
 
@@ -572,15 +578,34 @@ client_can_query_pointer_window(ClientPtr client, XID win_id)
     WindowPtr pWin = NULL;
     if (dixLookupWindow(&pWin, win_id, serverClient, DixGetAttrAccess) != Success || !pWin)
         return false;
-    /* A client querying pointer coordinates relative to its own window is
-     * required by GTK3/Qt/Xlib (e.g., gdk_x11_device_xi2_query_state). */
-    if (xstans_cap_same_principal(client, dixClientForWindow(pWin)))
+    /* A client querying pointer coordinates relative to its own window or its
+     * reparenting WM frame is required by GTK3/Qt/Xlib (e.g.,
+     * gdk_x11_device_xi2_query_state and gdk_x11_device_xi2_window_at_position). */
+    if (xstans_cap_same_principal(client, dixClientForWindow(pWin)) ||
+        xstans_cap_is_own_reparented_frame(client, pWin))
         return true;
     /* Allow root-window pointer queries only while this client holds keyboard
      * focus or currently contains the pointer sprite (blocks background spies). */
     if (is_root_window(pWin))
         return client_owns_keyboard_focus(client) || client_owns_pointer_sprite(client);
     return false;
+}
+
+static bool
+client_can_grab_own_window(ClientPtr client, XID win_id)
+{
+    if (!client || win_id == None)
+        return false;
+    WindowPtr pWin = NULL;
+    if (dixLookupWindow(&pWin, win_id, serverClient, DixGetAttrAccess) != Success || !pWin)
+        return false;
+    if (is_root_window(pWin))
+        return false;
+    if (!xstans_cap_same_principal(client, dixClientForWindow(pWin)))
+        return false;
+    /* Only the actively focused or pointer-hovered foreground client may take
+     * transient menu/popup/drag grabs on its own window (blocks background spies). */
+    return client_owns_keyboard_focus(client) || client_owns_pointer_sprite(client);
 }
 
 static void
@@ -655,13 +680,33 @@ cap_hook_device_access(CallbackListPtr *pcbl, void *unused, void *calldata)
         param->status = xstans_cap_enforce_client(client, "display.introspect", 0);
         return;
 
-    /* Classic X11 keylogger vector + global input grabs */
+    /* Classic X11 keylogger vector + global passive key grabs */
     case X_QueryKeymap:
     case X_GrabKey:
+        if (xstans_cap_client_has_cap(client, "window.manage", 0))
+            return;
+        param->status = xstans_cap_enforce_client(client, "input.hotkey", 0);
+        return;
+
     case X_GrabKeyboard:
+        if (xstans_cap_client_has_cap(client, "window.manage", 0))
+            return;
+        if (client->requestBuffer) {
+            const xGrabKeyboardReq *req = (const xGrabKeyboardReq *) client->requestBuffer;
+            if (client_can_grab_own_window(client, req->grabWindow))
+                return;
+        }
+        param->status = xstans_cap_enforce_client(client, "input.hotkey", 0);
+        return;
+
     case X_GrabPointer:
         if (xstans_cap_client_has_cap(client, "window.manage", 0))
             return;
+        if (client->requestBuffer) {
+            const xGrabPointerReq *req = (const xGrabPointerReq *) client->requestBuffer;
+            if (client_can_grab_own_window(client, req->grabWindow))
+                return;
+        }
         param->status = xstans_cap_enforce_client(client, "input.hotkey", 0);
         return;
 
@@ -737,6 +782,15 @@ cap_hook_device_access(CallbackListPtr *pcbl, void *unused, void *calldata)
             param->status = xstans_cap_enforce_client(client, "input.inject", 0);
             return;
         case X_XIGrabDevice:
+            if (xstans_cap_client_has_cap(client, "window.manage", 0))
+                return;
+            if (client->requestBuffer) {
+                const xXIGrabDeviceReq *req = (const xXIGrabDeviceReq *) client->requestBuffer;
+                if (client_can_grab_own_window(client, req->grab_window))
+                    return;
+            }
+            param->status = xstans_cap_enforce_client(client, "input.hotkey", 0);
+            return;
         case X_XIPassiveGrabDevice:
         case X_GrabDevice:
         case X_GrabDeviceKey:

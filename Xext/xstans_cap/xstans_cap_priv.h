@@ -21,6 +21,7 @@ int  xstans_cap_enforce_client(ClientPtr client,
                                const char *capability,
                                uint64_t target_object_id);
 bool xstans_cap_client_can_see_window(ClientPtr client, WindowPtr pWin);
+bool xstans_cap_is_own_reparented_frame(ClientPtr client, WindowPtr pWin);
 bool xstans_cap_is_wm_client(ClientPtr client);
 
 /* Wire protocol extension helpers (xstans_cap_ext.c) */

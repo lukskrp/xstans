@@ -166,6 +166,7 @@ Equipment Corporation.
 #include "eventstr.h"
 #include "enterleave.h"
 #include "mi.h"
+#include "Xext/xstans_cap/xstans_cap_priv.h"
 
 #define _XkbWantsDetectableAutoRepeat(c) \
         ((c)->xkbClientFlags&XkbPCF_DetectableAutoRepeatMask)
@@ -5067,7 +5068,11 @@ ProcQueryPointer(ClientPtr client)
         reply.winY = pSprite->hot.y - pWin->drawable.y;
         for (WindowPtr t = pSprite->win; t; t = t->parent)
             if (t->parent == pWin) {
-                reply.child = t->drawable.id;
+                if (!xstans_cap_enforcement_active() ||
+                    xstans_cap_client_can_see_window(client, t) ||
+                    xstans_cap_is_own_reparented_frame(client, t)) {
+                    reply.child = t->drawable.id;
+                }
                 break;
             }
     }

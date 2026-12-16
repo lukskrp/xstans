@@ -659,7 +659,7 @@ main(int argc, char **argv)
             assert(err[0] == 0 && err[1] == 10);
         }
 
-        /* 1c. GrabKeyboard on root -> BadAccess (10) */
+        /* 1c. GrabKeyboard on root & unfocused own-window GrabKeyboard/GrabPointer -> BadAccess (10) */
         {
             struct {
                 uint8_t  opcode, owner_events;
@@ -670,6 +670,25 @@ main(int argc, char **argv)
             } req = { 31, 0, 4, a_root, 0, 1, 1, 0 };
             write_all(afd, &req, sizeof(req));
             uint8_t err[32];
+            read_all(afd, err, sizeof(err));
+            assert(err[0] == 0 && err[1] == 10);
+
+            /* Unfocused own-window GrabKeyboard must remain denied */
+            req.grab_window = win_att;
+            write_all(afd, &req, sizeof(req));
+            read_all(afd, err, sizeof(err));
+            assert(err[0] == 0 && err[1] == 10);
+
+            /* Unfocused own-window GrabPointer must remain denied */
+            struct {
+                uint8_t  opcode, owner_events;
+                uint16_t length;
+                uint32_t grab_window;
+                uint16_t event_mask;
+                uint8_t  ptr_mode, kbd_mode;
+                uint32_t confine_to, cursor, time;
+            } preq = { 26, 0, 6, win_att, 0, 1, 1, 0, 0, 0 };
+            write_all(afd, &preq, sizeof(preq));
             read_all(afd, err, sizeof(err));
             assert(err[0] == 0 && err[1] == 10);
         }
@@ -969,12 +988,22 @@ main(int argc, char **argv)
         assert(ev.status == XSTANS_CAP_STATUS_GRANTED);
         assert(ev.cap_id == XSTANS_CAP_ID_WINDOW_MANAGE);
 
-        /* Create WM frame F and reparent Victim's win_v1 into F (PR #4074 test) */
+        /* Create WM frame F, reparent Victim's win_v1 into F (PR #4074), and
+         * focus win_v1 so Victim can verify active own-window grabs + frame queries. */
         uint32_t wm_frame = w_rid + 1u;
         x11_create_window(wfd, wm_frame, w_root, 0, 0, 100, 100);
         x11_map_window(wfd, wm_frame);
         x11_reparent_window(wfd, win_v1, wm_frame, 4, 20);
+        {
+            struct {
+                uint8_t  opcode, revert_to;
+                uint16_t length;
+                uint32_t focus, time;
+            } sf = { 42, 1, 3, win_v1, 0 }; /* X_SetInputFocus */
+            write_all(wfd, &sf, sizeof(sf));
+        }
         x11_sync(wfd);
+        write_all(p_w2v[1], &wm_frame, sizeof(wm_frame));
 
         /* Wave 6A: holding ONLY window.manage must NOT authorize display.configure */
         {
@@ -1032,6 +1061,9 @@ main(int argc, char **argv)
     close(p_v2w[0]);
     close(p_w2v[1]);
 
+    uint32_t wm_frame_id = 0;
+    read_all(p_w2v[0], &wm_frame_id, sizeof(wm_frame_id));
+    assert(wm_frame_id != 0);
     assert(sync_barrier_recv(p_w2v[0]) == 1);
 
     /* --- 4. PR #4074 Reparenting-WM Projection Checks from Victim's perspective --- */
@@ -1057,6 +1089,65 @@ main(int argc, char **argv)
         uint8_t rep[32];
         read_all(vfd, rep, sizeof(rep));
         assert(rep[0] == 1);
+
+        /* v1.0.3: QueryPointer & GetWindowAttributes on own reparenting WM frame succeed */
+        struct {
+            uint8_t  opcode, pad0;
+            uint16_t length;
+            uint32_t window;
+        } qp = { 38, 0, 2, wm_frame_id }; /* X_QueryPointer */
+        write_all(vfd, &qp, sizeof(qp));
+        read_all(vfd, rep, sizeof(rep));
+        assert(rep[0] == 1);
+
+        struct {
+            uint8_t  opcode, pad0;
+            uint16_t length;
+            uint32_t window;
+        } gwa = { 3, 0, 2, wm_frame_id }; /* X_GetWindowAttributes */
+        write_all(vfd, &gwa, sizeof(gwa));
+        uint8_t attr_rep[44];
+        read_all(vfd, attr_rep, sizeof(attr_rep));
+        assert(attr_rep[0] == 1);
+
+        /* v1.0.3: Focused Victim can GrabPointer & GrabKeyboard on its OWN window */
+        struct {
+            uint8_t  opcode, owner_events;
+            uint16_t length;
+            uint32_t grab_window;
+            uint16_t event_mask;
+            uint8_t  ptr_mode, kbd_mode;
+            uint32_t confine_to, cursor, time;
+        } gp_req = { 26, 0, 6, win_v1, 0, 1, 1, 0, 0, 0 }; /* X_GrabPointer */
+        write_all(vfd, &gp_req, sizeof(gp_req));
+        read_all(vfd, rep, sizeof(rep));
+        assert(rep[0] == 1);
+
+        struct {
+            uint8_t  opcode, pad0;
+            uint16_t length;
+            uint32_t time;
+        } ugp_req = { 27, 0, 2, 0 }; /* X_UngrabPointer */
+        write_all(vfd, &ugp_req, sizeof(ugp_req));
+
+        struct {
+            uint8_t  opcode, owner_events;
+            uint16_t length;
+            uint32_t grab_window, time;
+            uint8_t  ptr_mode, kbd_mode;
+            uint16_t pad0;
+        } gk_req = { 31, 0, 4, win_v1, 0, 1, 1, 0 }; /* X_GrabKeyboard */
+        write_all(vfd, &gk_req, sizeof(gk_req));
+        read_all(vfd, rep, sizeof(rep));
+        assert(rep[0] == 1);
+
+        struct {
+            uint8_t  opcode, pad0;
+            uint16_t length;
+            uint32_t time;
+        } ugk_req = { 32, 0, 2, 0 }; /* X_UngrabKeyboard */
+        write_all(vfd, &ugk_req, sizeof(ugk_req));
+        x11_sync(vfd);
     }
 
     /* Let Attacker verify GrantPeer(allow), then have WM revoke it */
